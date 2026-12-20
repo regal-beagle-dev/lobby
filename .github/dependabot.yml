@@ -1,0 +1,28 @@
+# Every version in this repository is pinned, so nothing moves by itself.
+# Dependabot proposes each new one as a pull request, and merging it is the upgrade.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # React's packages only work as a matched set, so they arrive in one pull request.
+      react:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+
+  # The Dockerfile's two images. A new Node there also needs the same version in mise.toml,
+  # which Dependabot can't change: bin/check-node-version fails until it is.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
