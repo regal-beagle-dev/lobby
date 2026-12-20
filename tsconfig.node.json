@@ -1,0 +1,15 @@
+{
+  // What runs in Node: the build's config files, the unit tests and the browser tests.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "*.config.ts",
+    "tests",
+    "lobby/**/*.test.ts",
+    "lobby/**/*.test.tsx",
+    "jamma/**/*.test.ts"
+  ],
+  "exclude": []
+}

@@ -1,0 +1,33 @@
+{
+  // The code that runs in a browser: the lobby and jamma.
+  // Tests and the build's own config files run in Node, and are checked by tsconfig.node.json.
+  "compilerOptions": {
+    // Vite does the building; TypeScript only checks.
+    "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+
+    // What a browser offers. Nothing newer than ES2022, so an older iPad still runs it.
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": ["vite/client"],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+
+    // Only syntax that disappears when the types are removed, so each file builds by itself.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true
+  },
+  "include": ["lobby", "jamma"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
+}
