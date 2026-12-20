@@ -14,7 +14,8 @@
     "format": "biome check --write",
     "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.node.json",
     "test": "vitest run",
-    "test:browser": "pnpm run build && playwright test"
+    "build:tests": "vite build --config vite.tests.config.ts",
+    "test:browser": "pnpm run build && pnpm run build:tests && playwright test"
   },
   "dependencies": {
     "@tanstack/react-router": "1.171.0",

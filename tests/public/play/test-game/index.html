@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>Test game</title>
+  </head>
+  <body>
+    <!-- A stand-in for a game, for the browser tests only. It does what the contract tells a
+         game to do, and nothing else, so the tests see jamma as a real game would. -->
+    <h1>Test game</h1>
+    <script type="module">
+      const { jamma } = await import('/jamma.js').catch(() => ({}));
+      window.jamma = jamma;
+      document.body.dataset.jamma = jamma ? 'loaded' : 'missing';
+    </script>
+  </body>
+</html>
