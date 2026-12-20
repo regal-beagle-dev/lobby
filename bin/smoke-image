@@ -68,4 +68,9 @@ echo "ok: /$script is kept by the browser"
 [ "$(status /no-such-file.js)" = 404 ] || fail "a missing file didn't answer 404"
 echo "ok: a missing file answers 404"
 
+# What `pnpm build:tests` makes is for the browser tests and must never ship.
+[ "$(status /test-hooks.js)" = 404 ] || fail "the image holds the tests' hooks, /test-hooks.js"
+[ "$(status /play/test-game/)" = 404 ] || fail "the image holds the tests' stand-in game"
+echo "ok: nothing built for the tests is in the image"
+
 echo "The image passes."
