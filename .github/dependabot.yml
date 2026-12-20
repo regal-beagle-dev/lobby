@@ -2,6 +2,7 @@
 # Dependabot proposes each new one as a pull request, and merging it is the upgrade.
 version: 2
 updates:
+  # The packages in package.json and pnpm-lock.yaml. Dependabot files pnpm under npm.
   - package-ecosystem: npm
     directory: /
     schedule:

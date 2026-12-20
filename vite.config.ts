@@ -11,7 +11,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
   },
-  // `npm run preview` serves dist/ as the image would. The browser tests use it.
+  // `pnpm preview` serves dist/ as the image would. The browser tests use it.
   preview: {
     port: 4173,
     strictPort: true,

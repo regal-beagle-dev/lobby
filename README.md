@@ -26,30 +26,31 @@ Unit tests sit beside the code they test, as `*.test.ts`.
 
 ## Run it
 
-You need [mise](https://mise.jdx.dev/), which installs the Node named in `mise.toml`, and
-Docker for the image.
+You need [mise](https://mise.jdx.dev/), which installs the Node named in `mise.toml`,
+[pnpm](https://pnpm.io/installation), and Docker for the image. Any pnpm 12 will do: it
+switches itself to the version `package.json` names.
 
 ```sh
 mise install
-npm ci
-npm run dev                         # the lobby, rebuilt as you edit
+pnpm install
+pnpm dev                            # the lobby, rebuilt as you edit
 ```
 
-`npm run dev` doesn't serve `/jamma.js`. To see everything as the image serves it:
+`pnpm dev` doesn't serve `/jamma.js`. To see everything as the image serves it:
 
 ```sh
-npm run build                       # the lobby, then jamma, into dist/
-npm run preview                     # serves dist/ at http://localhost:4173
+pnpm build                          # the lobby, then jamma, into dist/
+pnpm preview                        # serves dist/ at http://localhost:4173
 ```
 
 ## Check it
 
 ```sh
-npm run lint                        # Biome: lint and format. `npm run format` fixes what it can
-npm run typecheck
-npm test                            # unit tests, with Vitest
-npx playwright install chromium webkit   # once, and again after Playwright changes version
-npm run test:browser                # builds, then runs the browser tests
+pnpm lint                           # Biome: lint and format. `pnpm format` fixes what it can
+pnpm typecheck
+pnpm test                           # unit tests, with Vitest
+pnpm exec playwright install chromium webkit   # once, and again after Playwright changes version
+pnpm test:browser                   # builds, then runs the browser tests
 ```
 
 CI runs the same commands on every pull request, then builds the image and checks it.
@@ -76,9 +77,12 @@ arm64, after every check has passed.
 
 ## Versions
 
-Every version is pinned: packages in `package-lock.json`, images in the `Dockerfile`, and
+Every version is pinned: packages in `pnpm-lock.yaml`, images in the `Dockerfile`, and
 actions in `.github/workflows/` by commit. Dependabot proposes new ones each week, and
 merging its pull request is the upgrade.
+
+pnpm's own version is the `packageManager` line in `package.json`. CI and the image's build
+both read it from there, and `pnpm-lock.yaml` records it too.
 
 Node's version is written twice, in `mise.toml` and in the `Dockerfile`, and Dependabot can
 only change the second. `bin/check-node-version` fails in CI until the two match, so a pull

@@ -6,10 +6,13 @@
 # Node's version is also in mise.toml: change both together.
 FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /lobby
-COPY package.json package-lock.json .npmrc ./
-RUN npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm, at the version package.json names, so it is written down once. pnpm's install
+# script puts its real program in place, and npm only runs such a script when told it may.
+RUN npm install --global --allow-scripts=pnpm "$(node --print "require('./package.json').packageManager")"
+RUN pnpm install --frozen-lockfile
 COPY . .
-RUN npm run build
+RUN pnpm run build
 
 # Nothing below runs a command, so the arm64 image needs no emulation to build.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03

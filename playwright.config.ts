@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The browser tests run against the built files, served the way `npm run preview` serves them.
+// The browser tests run against the built files, served the way `pnpm preview` serves them.
 const origin = 'http://localhost:4173';
 
 export default defineConfig({
@@ -19,7 +19,7 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: 'npm run preview',
+    command: 'pnpm run preview',
     url: origin,
     reuseExistingServer: !process.env.CI,
   },

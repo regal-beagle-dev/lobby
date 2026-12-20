@@ -3,6 +3,7 @@
   "description": "The arcade's front page, and jamma, the script every game loads",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --config vite.jamma.config.ts",
@@ -11,7 +12,7 @@
     "format": "biome check --write",
     "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.node.json",
     "test": "vitest run",
-    "test:browser": "npm run build && playwright test"
+    "test:browser": "pnpm run build && playwright test"
   },
   "dependencies": {
     "@tanstack/react-router": "1.171.0",
