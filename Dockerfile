@@ -16,6 +16,9 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /lobby/dist /srv/lobby
 
+# Ties the published image to this repository on GitHub.
+LABEL org.opencontainers.image.source="https://github.com/regal-beagle-dev/lobby"
+
 # The base image already runs as nginx, user 101, and listens on 8080.
 # Both are said again here because the arcade counts on them.
 USER 101
