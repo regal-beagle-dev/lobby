@@ -1,0 +1,4 @@
+# The Node that builds and tests the lobby, here and in CI.
+# The Dockerfile's build stage names the same version: change both together.
+[tools]
+node = "26.15.1"
