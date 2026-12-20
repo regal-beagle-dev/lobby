@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Runs a built image and checks what the arcade counts on:
+# port 8080, a user other than root, the lobby at /, and jamma at /jamma.js with no-cache.
+#
+#   docker build -t lobby:dev .
+#   bin/smoke-image lobby:dev
+#
+# The container gets a read-only filesystem and no capabilities, the strictest way a
+# cluster would run it, so passing here means it runs there too.
+set -euo pipefail
+
+image="${1:?usage: bin/smoke-image <image>}"
+
+container="$(docker run --detach --read-only --tmpfs /tmp --cap-drop ALL \
+  --publish 127.0.0.1::8080 "$image")"
+trap 'docker rm --force "$container" >/dev/null' EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  echo "--- the container's log ---" >&2
+  docker logs "$container" >&2 || true
+  exit 1
+}
+
+# status <path>: the status code.  header <path> <name>: one response header's value.
+status() { curl --silent --output /dev/null --write-out '%{http_code}' "$url$1"; }
+header() {
+  curl --silent --output /dev/null --dump-header - "$url$1" |
+    tr -d '\r' | awk -F': ' -v name="$2" 'tolower($1) == tolower(name) { print $2 }'
+}
+
+port="$(docker port "$container" 8080/tcp | head -n 1 | sed 's/.*://')"
+[ -n "$port" ] || fail "the container doesn't publish port 8080"
+url="http://127.0.0.1:$port"
+
+for _ in $(seq 1 50); do
+  [ "$(status /)" = 200 ] && break
+  sleep 0.2
+done
+[ "$(status /)" = 200 ] || fail "/ didn't answer 200 on port 8080 within 10 seconds"
+echo "ok: / answers 200 on port 8080"
+
+user="$(docker exec "$container" id -u)"
+[ "$user" != 0 ] || fail "the container runs as root"
+echo "ok: runs as user $user, not root"
+
+page="$(curl --silent "$url/")"
+[[ "$(header / Content-Type)" == text/html* ]] || fail "/ isn't served as HTML"
+[[ "$page" == *'<div id="root">'* ]] || fail "/ isn't the lobby's page"
+[ "$(header / Cache-Control)" = no-cache ] || fail "/ isn't served with Cache-Control: no-cache"
+echo "ok: / is the lobby's page, with no-cache"
+
+[ "$(status /jamma.js)" = 200 ] || fail "/jamma.js didn't answer 200"
+[[ "$(header /jamma.js Content-Type)" == application/javascript* ]] ||
+  fail "/jamma.js isn't served as JavaScript, so a browser won't import it"
+[ "$(header /jamma.js Cache-Control)" = no-cache ] ||
+  fail "/jamma.js isn't served with Cache-Control: no-cache"
+[[ "$(curl --silent "$url/jamma.js")" == *jamma* ]] || fail "/jamma.js doesn't export jamma"
+echo "ok: /jamma.js is a JavaScript module, with no-cache"
+
+script="$(grep --only-matching --max-count 1 'assets/[^"]*\.js' <<<"$page" || true)"
+[ -n "$script" ] || fail "the lobby's page loads no script from assets/"
+[ "$(status "/$script")" = 200 ] || fail "/$script didn't answer 200"
+[[ "$(header "/$script" Cache-Control)" == *immutable* ]] ||
+  fail "/$script, a hashed file, isn't served as immutable"
+echo "ok: /$script is kept by the browser"
+
+[ "$(status /no-such-file.js)" = 404 ] || fail "a missing file didn't answer 404"
+echo "ok: a missing file answers 404"
+
+echo "The image passes."
