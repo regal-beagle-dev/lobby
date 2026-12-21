@@ -28,6 +28,11 @@ export type Write = {
   queuedAt: string;
   /** Set once conduit has refused it for good. It is kept, and never sent again. */
   refused?: Refusal;
+  /**
+   * Set on a run recorded with nobody playing, and on its events. They wait here, unsent,
+   * until the lobby has asked whose game it was.
+   */
+  nobodyPlaying?: true;
 };
 
 export type Refusal = {
@@ -140,13 +145,38 @@ export async function rememberJoined(): Promise<void> {
   await finished(transaction);
 }
 
-/** Writes it down, at the back of the queue. Sending is the outbox's job. */
-export async function queue(write: NewWrite): Promise<Write> {
+/**
+ * Writes it down, at the back of the queue. Sending is the outbox's job.
+ * `nobodyPlaying` is for a run started with nobody picked: it waits until someone claims it.
+ */
+export async function queue(write: NewWrite, nobodyPlaying = false): Promise<Write> {
   const transaction = await changing('outbox');
-  const record = { ...write, queuedAt: new Date().toISOString() };
+  const record = {
+    ...write,
+    queuedAt: new Date().toISOString(),
+    ...(nobodyPlaying ? { nobodyPlaying: true as const } : {}),
+  };
   const n = (await answer(transaction.objectStore('outbox').add(record))) as number;
   await finished(transaction);
   return { ...record, n };
+}
+
+/**
+ * Writes down an event of a run that was started with nobody playing. It waits with its run
+ * for as long as the run is waiting. Once the lobby has given the run to a player, even
+ * while the game is still being played, the event goes out like any other.
+ */
+export async function queueBehindRun(run: Id<'run'>, write: NewWrite): Promise<void> {
+  const transaction = await changing('outbox');
+  const outbox = transaction.objectStore('outbox');
+  const writes = (await answer(outbox.getAll())) as Write[];
+  const runIsWaiting = writes.some((held) => held.nobodyPlaying && held.path === `/runs/${run}`);
+  outbox.add({
+    ...write,
+    queuedAt: new Date().toISOString(),
+    ...(runIsWaiting ? { nobodyPlaying: true as const } : {}),
+  });
+  await finished(transaction);
 }
 
 /** Everything the device is still holding, oldest first, refused writes included. */
@@ -157,20 +187,21 @@ export async function held(): Promise<Write[]> {
   return writes;
 }
 
-/** Forgets a write. Only for one conduit has confirmed. */
-export async function forget(n: number): Promise<void> {
+/** Forgets writes. Only for ones conduit has confirmed. */
+export async function forget(...ns: number[]): Promise<void> {
   const transaction = await changing('outbox');
-  transaction.objectStore('outbox').delete(n);
+  for (const n of ns) transaction.objectStore('outbox').delete(n);
   await finished(transaction);
 }
 
-/** Marks a write as refused for good, with conduit's reason, and keeps it. */
-export async function refuse(n: number, status: number, reason: string): Promise<void> {
+/** Marks writes as refused for good, with conduit's reason, and keeps them. */
+export async function refuse(ns: number | number[], status: number, reason: string): Promise<void> {
   const transaction = await changing('outbox');
   const outbox = transaction.objectStore('outbox');
-  const found = (await answer(outbox.get(n))) as Write | undefined;
-  if (found) {
-    outbox.put({ ...found, refused: { status, reason, at: new Date().toISOString() } });
+  const refused = { status, reason, at: new Date().toISOString() };
+  for (const n of [ns].flat()) {
+    const found = (await answer(outbox.get(n))) as Write | undefined;
+    if (found) outbox.put({ ...found, refused });
   }
   await finished(transaction);
 }

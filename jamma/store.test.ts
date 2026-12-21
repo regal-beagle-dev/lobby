@@ -1,7 +1,16 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, expect, test } from 'vitest';
-import { close, device, forget, held, queue, refuse, rememberJoined } from './store';
+import {
+  close,
+  device,
+  forget,
+  held,
+  queue,
+  queueBehindRun,
+  refuse,
+  rememberJoined,
+} from './store';
 
 // Each test gets a browser that has never opened the arcade.
 beforeEach(() => {
@@ -77,4 +86,61 @@ test('a refused write is kept, with the reason', async () => {
     status: 422,
     reason: 'startedAt must be a time like 2026-12-17T18:30:00Z',
   });
+});
+
+test('several writes can be forgotten, or refused, at once', async () => {
+  const [one, two, three] = [
+    await queue(session(1)),
+    await queue(session(2)),
+    await queue(session(3)),
+  ];
+
+  await forget(one.n, three.n);
+  expect((await held()).map((write) => write.path)).toEqual(['/sessions/ses_2']);
+
+  const four = await queue(session(4));
+  await refuse([two.n, four.n], 404, 'No such player');
+  expect((await held()).map((write) => write.refused?.reason)).toEqual([
+    'No such player',
+    'No such player',
+  ]);
+});
+
+// A run recorded with nobody playing
+
+const run = { method: 'PUT', path: '/runs/run_a', body: { session: null } } as const;
+const event = {
+  method: 'POST',
+  path: '/runs/run_a/events',
+  body: { events: [{ seq: 1 }] },
+} as const;
+const waiting = async () => (await held()).map((write) => write.nobodyPlaying ?? false);
+
+test('a run can be marked as recorded with nobody playing', async () => {
+  await queue(run, true);
+  await queue(session(1));
+  expect(await waiting()).toEqual([true, false]);
+});
+
+test("an event waits with its run while the run is nobody's", async () => {
+  await queue(run, true);
+  await queueBehindRun('run_a', event);
+  expect(await waiting()).toEqual([true, true]);
+});
+
+test('once the run has been given to someone, its next event waits for nobody', async () => {
+  const nobodys = await queue(run, true);
+  // What the lobby does when it is told whose game it was: the run is queued again, theirs.
+  await forget(nobodys.n);
+  await queue({ ...run, body: { session: 'ses_theirs' } });
+
+  await queueBehindRun('run_a', event);
+
+  expect(await waiting()).toEqual([false, false]);
+});
+
+test("another run's waiting doesn't hold an event back", async () => {
+  await queue({ ...run, path: '/runs/run_b' }, true);
+  await queueBehindRun('run_a', event);
+  expect(await waiting()).toEqual([true, false]);
 });
