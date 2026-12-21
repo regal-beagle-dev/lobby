@@ -5,6 +5,7 @@ import {
   close,
   device,
   forget,
+  giveRunTo,
   held,
   keepSave,
   knownSave,
@@ -212,4 +213,84 @@ test('a copy is kept for each player in each game, and one for nobody', async ()
   expect((await knownSave('moria', undefined))?.data).toEqual({ chapter: 'bridge' });
   expect((await knownSave('tic-tac-toe', 'plr_ada'))?.data).toEqual({ chapter: 'none' });
   expect(await knownSave('tic-tac-toe', 'plr_bo')).toBeUndefined();
+});
+
+// Whose game was it?
+
+const nobodysRun = {
+  method: 'PUT',
+  path: '/runs/run_a',
+  body: {
+    session: null,
+    room: null,
+    game: 'moria',
+    version: 'v1',
+    startedAt: '2026-12-20T18:00:00Z',
+  },
+} as const;
+const nobodysEvent = (seq: number) =>
+  ({ method: 'POST', path: '/runs/run_a/events', body: { events: [{ seq }] } }) as const;
+
+test('a run given to a player is queued behind a session of theirs, with its events', async () => {
+  await queue(nobodysRun, true);
+  await queueBehindRun('run_a', nobodysEvent(1));
+  await queue(session(9));
+  await queueBehindRun('run_a', nobodysEvent(2));
+  const { id } = await device();
+
+  expect(await giveRunTo('run_a', 'plr_ada')).toBe(true);
+
+  const writes = await held();
+  expect(writes.map((write) => write.path)).toEqual([
+    '/sessions/ses_9',
+    expect.stringMatching(/^\/sessions\/ses_[0-9A-Za-z]{24}$/),
+    '/runs/run_a',
+    '/runs/run_a/events',
+    '/runs/run_a/events',
+  ]);
+  const [, made, run, first, second] = writes;
+  // A session for them on this device, from the moment the run started.
+  expect(made?.body).toEqual({ device: id, player: 'plr_ada', startedAt: '2026-12-20T18:00:00Z' });
+  expect(run?.body).toEqual({ ...nobodysRun.body, session: made?.path.replace('/sessions/', '') });
+  expect([first?.body, second?.body]).toEqual([nobodysEvent(1).body, nobodysEvent(2).body]);
+  expect(writes.some((write) => write.nobodyPlaying)).toBe(false);
+});
+
+test('each write still says when it was first written down', async () => {
+  const run = await queue(nobodysRun, true);
+
+  await giveRunTo('run_a', 'plr_ada');
+
+  expect((await held()).find((write) => write.path === '/runs/run_a')?.queuedAt).toBe(run.queuedAt);
+});
+
+test("giving one run away leaves another nobody's run waiting", async () => {
+  await queue(nobodysRun, true);
+  await queue({ ...nobodysRun, path: '/runs/run_b' }, true);
+  await queueBehindRun('run_b', { ...nobodysEvent(1), path: '/runs/run_b/events' });
+
+  await giveRunTo('run_a', 'plr_ada');
+
+  const stillWaiting = (await held()).filter((write) => write.nobodyPlaying);
+  expect(stillWaiting.map((write) => write.path)).toEqual(['/runs/run_b', '/runs/run_b/events']);
+});
+
+test('a run that is not waiting cannot be given away, and nothing changes', async () => {
+  await queue({ ...nobodysRun, body: { ...nobodysRun.body, session: 'ses_theirs' } });
+  const before = await held();
+
+  expect(await giveRunTo('run_a', 'plr_ada')).toBe(false);
+  expect(await giveRunTo('run_never', 'plr_ada')).toBe(false);
+
+  expect(await held()).toEqual(before);
+});
+
+test('a run can only be given away once', async () => {
+  await queue(nobodysRun, true);
+
+  expect(await giveRunTo('run_a', 'plr_ada')).toBe(true);
+  expect(await giveRunTo('run_a', 'plr_bo')).toBe(false);
+
+  const sessions = (await held()).filter((write) => write.path.startsWith('/sessions/'));
+  expect(sessions.map((write) => (write.body as { player: string }).player)).toEqual(['plr_ada']);
 });
