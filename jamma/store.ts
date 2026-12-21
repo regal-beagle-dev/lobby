@@ -1,8 +1,9 @@
 // The device's own store: the browser's IndexedDB. The lobby and every game share it,
 // because they share one address.
 //
-// It holds two things. `settings` remembers which device this is. `outbox` holds every
-// write, in the order it was made, from before it is sent until conduit says it has it.
+// It holds two things. `settings` remembers which device this is, who is playing on it, and
+// the device's copy of the players. `outbox` holds every write, in the order it was made,
+// from before it is sent until conduit says it has it.
 // The contract calls the device a waiting room, not a store: this is the waiting room.
 
 import { type Id, newId } from './ids';
@@ -37,6 +38,24 @@ export type Refusal = {
 };
 
 export type NewWrite = Pick<Write, 'method' | 'path' | 'body'>;
+
+/** A player, as the contract's `GET /players` and `GET /profile` give one. */
+export type Player = {
+  id: string;
+  nickname: string;
+  avatar: Record<string, unknown>;
+  timeZone: string;
+};
+
+/** Who is playing on this device: one player, in one session, from the moment they picked. */
+export type Playing = {
+  session: Id<'ses'>;
+  player: Player;
+  /** When they picked themselves, in UTC. */
+  startedAt: string;
+  /** The last key press, click or tap the device knows of, in milliseconds since 1970. */
+  lastInputAt: number;
+};
 
 let opening: Promise<IDBDatabase> | undefined;
 
@@ -154,4 +173,66 @@ export async function refuse(n: number, status: number, reason: string): Promise
     outbox.put({ ...found, refused: { status, reason, at: new Date().toISOString() } });
   }
   await finished(transaction);
+}
+
+/** The device's copy of the group's players, or nothing if it has never fetched them. */
+export async function knownPlayers(): Promise<Player[] | undefined> {
+  const transaction = (await open()).transaction('settings', 'readonly');
+  const players = (await answer(transaction.objectStore('settings').get('players'))) as
+    | Player[]
+    | undefined;
+  await finished(transaction);
+  return players;
+}
+
+export async function rememberPlayers(players: Player[]): Promise<void> {
+  const transaction = await changing('settings');
+  transaction.objectStore('settings').put(players, 'players');
+  await finished(transaction);
+}
+
+/** Who is playing on this device, if anyone. Whether they have gone quiet is the caller's to judge. */
+export async function playing(): Promise<Playing | undefined> {
+  const transaction = (await open()).transaction('settings', 'readonly');
+  const found = (await answer(transaction.objectStore('settings').get('playing'))) as
+    | Playing
+    | undefined;
+  await finished(transaction);
+  return found;
+}
+
+/**
+ * A player picked themselves. Records who is playing and queues the write that tells conduit
+ * about the session, in one transaction, so the device never has one without the other.
+ */
+export async function beginPlaying(record: Playing, session: NewWrite): Promise<void> {
+  const transaction = (await open()).transaction(['settings', 'outbox'], 'readwrite', {
+    durability: 'strict',
+  });
+  transaction.objectStore('settings').put(record, 'playing');
+  transaction.objectStore('outbox').add({ ...session, queuedAt: new Date().toISOString() });
+  await finished(transaction);
+}
+
+/** Notes that the player is still there. Does nothing if that session is no longer the one playing. */
+export async function stillPlaying(session: Id<'ses'>, lastInputAt: number): Promise<void> {
+  const transaction = await changing('settings');
+  const settings = transaction.objectStore('settings');
+  const found = (await answer(settings.get('playing'))) as Playing | undefined;
+  if (found?.session === session) settings.put({ ...found, lastInputAt }, 'playing');
+  await finished(transaction);
+}
+
+/**
+ * Ends that session, leaving nobody playing. If someone else has picked themselves since, it
+ * leaves them be and says false.
+ */
+export async function stopPlaying(session: Id<'ses'>): Promise<boolean> {
+  const transaction = await changing('settings');
+  const settings = transaction.objectStore('settings');
+  const found = (await answer(settings.get('playing'))) as Playing | undefined;
+  const wasPlaying = found?.session === session;
+  if (wasPlaying) settings.delete('playing');
+  await finished(transaction);
+  return wasPlaying;
 }
