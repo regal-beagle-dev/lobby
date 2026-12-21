@@ -94,7 +94,14 @@ async function changing(store: 'settings' | 'outbox'): Promise<IDBTransaction> {
 
 /** This device, which makes its own id the first time it is asked. */
 export async function device(): Promise<Device> {
-  // One transaction, so two tabs opening at once still agree on a single id.
+  // Almost always it is already there, and every write asks, so look without locking first.
+  const reading = (await open()).transaction('settings', 'readonly');
+  const known = (await answer(reading.objectStore('settings').get('device'))) as Device | undefined;
+  await finished(reading);
+  if (known) return known;
+
+  // Look again and make it inside one transaction, so two tabs opening at the same moment
+  // still agree on a single id.
   const transaction = await changing('settings');
   const settings = transaction.objectStore('settings');
   let found = (await answer(settings.get('device'))) as Device | undefined;
