@@ -10,12 +10,20 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
 ## What works so far
 
 - The lobby, at `/`, is a placeholder where the shelf of games will be.
-- `jamma`, at `/jamma.js`, is a module a game can import. It has no calls yet.
+- `jamma`, at `/jamma.js`, is a module a game can import.
 - The device store. Opening the lobby, or any game that loads `jamma`, joins the device to
   the arcade under an id it made itself, and sends whatever the device is holding. A write
   goes into the browser's IndexedDB before it is sent, and is forgotten only once conduit
   has it. With no connection it waits, and is sent when the connection is back or a page is
   next opened. One that conduit refuses for good is kept, marked with conduit's reason.
+- Who is playing. A game's main menu lists `jamma.players()` and calls `jamma.pick(player)`,
+  which starts a session. `jamma.player()` says who is playing, `jamma.stop()` ends the
+  session, and after 30 minutes with no key press, click or tap `jamma` ends it itself and
+  calls the function the game gave `jamma.onIdle`. All of it works with no connection, from
+  the device's own copy of the players, and the session is sent when it can be.
+
+`tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
+and a Stop button. The browser tests play it, and it is never in the image.
 
 ## What is where
 
