@@ -2,8 +2,8 @@
 // because they share one address.
 //
 // It holds two things. `settings` remembers which device this is, who is playing on it, and
-// the device's copy of the players. `outbox` holds every write, in the order it was made,
-// from before it is sent until conduit says it has it.
+// the device's copies of the players and of each player's newest save. `outbox` holds every
+// write, in the order it was made, from before it is sent until conduit says it has it.
 // The contract calls the device a waiting room, not a store: this is the waiting room.
 
 import { type Id, newId } from './ids';
@@ -60,6 +60,14 @@ export type Playing = {
   startedAt: string;
   /** The last key press, click or tap the device knows of, in milliseconds since 1970. */
   lastInputAt: number;
+};
+
+/** The device's copy of a save: the newest it knows of for one player in one game. */
+export type Save = {
+  /** When it was made, in UTC. The contract's `savedAt`. */
+  savedAt: string;
+  /** Whatever the game saved. */
+  data: unknown;
 };
 
 let opening: Promise<IDBDatabase> | undefined;
@@ -266,4 +274,57 @@ export async function stopPlaying(session: Id<'ses'>): Promise<boolean> {
   if (wasPlaying) settings.delete('playing');
   await finished(transaction);
   return wasPlaying;
+}
+
+// One copy for each player in each game, and one for a game played with nobody picked.
+const saveKey = (game: string, player: string | undefined) => `save:${game}:${player ?? 'nobody'}`;
+
+/** The newest save the device knows of for that player in that game. */
+export async function knownSave(
+  game: string,
+  player: string | undefined,
+): Promise<Save | undefined> {
+  const transaction = (await open()).transaction('settings', 'readonly');
+  const save = (await answer(transaction.objectStore('settings').get(saveKey(game, player)))) as
+    | Save
+    | undefined;
+  await finished(transaction);
+  return save;
+}
+
+/**
+ * Keeps a save made here as the device's copy, and queues `write`, the call that tells
+ * conduit about it, in the same transaction: the device never has a save of a player's that
+ * isn't also on its way. A save made with nobody picked has no `write`, and stays here.
+ */
+export async function keepSave(
+  game: string,
+  player: string | undefined,
+  save: Save,
+  write?: NewWrite,
+): Promise<void> {
+  const transaction = (await open()).transaction(['settings', 'outbox'], 'readwrite', {
+    durability: 'strict',
+  });
+  const settings = transaction.objectStore('settings');
+  const key = saveKey(game, player);
+  const known = (await answer(settings.get(key))) as Save | undefined;
+  // Made at the same moment as the copy, it is still the later of the two.
+  if (!known || Date.parse(known.savedAt) <= Date.parse(save.savedAt)) settings.put(save, key);
+  if (write)
+    transaction.objectStore('outbox').add({ ...write, queuedAt: new Date().toISOString() });
+  await finished(transaction);
+}
+
+/**
+ * Takes conduit's current save as the device's copy, if it is newer than the copy. One from
+ * the same moment changes nothing: conduit may simply not have this device's newest yet.
+ */
+export async function rememberSave(game: string, player: string, save: Save): Promise<void> {
+  const transaction = await changing('settings');
+  const settings = transaction.objectStore('settings');
+  const key = saveKey(game, player);
+  const known = (await answer(settings.get(key))) as Save | undefined;
+  if (!known || Date.parse(known.savedAt) < Date.parse(save.savedAt)) settings.put(save, key);
+  await finished(transaction);
 }

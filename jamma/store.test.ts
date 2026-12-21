@@ -6,10 +6,13 @@ import {
   device,
   forget,
   held,
+  keepSave,
+  knownSave,
   queue,
   queueBehindRun,
   refuse,
   rememberJoined,
+  rememberSave,
 } from './store';
 
 // Each test gets a browser that has never opened the arcade.
@@ -143,4 +146,70 @@ test("another run's waiting doesn't hold an event back", async () => {
   await queue({ ...run, path: '/runs/run_b' }, true);
   await queueBehindRun('run_a', event);
   expect(await waiting()).toEqual([true, false]);
+});
+
+// The device's copy of a save
+
+const at = (time: string, chapter: string) => ({
+  savedAt: `2026-12-20T${time}Z`,
+  data: { chapter },
+});
+const copy = async () => (await knownSave('moria', 'plr_ada'))?.data;
+
+test('a save made here is kept with the call that sends it, or with neither', async () => {
+  const write = {
+    method: 'PUT',
+    path: '/players/plr_ada/games/moria/saves/sav_1',
+    body: {},
+  } as const;
+
+  await keepSave('moria', 'plr_ada', at('18:00:00', 'maze'), write);
+
+  expect(await copy()).toEqual({ chapter: 'maze' });
+  expect((await held()).map((held) => held.path)).toEqual([write.path]);
+});
+
+test('a save made here replaces the copy, also when both are from the same moment', async () => {
+  await keepSave('moria', 'plr_ada', at('18:00:00', 'maze'));
+  await keepSave('moria', 'plr_ada', at('18:00:00', 'tomb'));
+  expect(await copy()).toEqual({ chapter: 'tomb' });
+
+  await keepSave('moria', 'plr_ada', at('18:00:01', 'bridge'));
+  expect(await copy()).toEqual({ chapter: 'bridge' });
+});
+
+test('a save made here does not replace a newer copy, just as conduit would not make it current', async () => {
+  // From a computer whose clock runs ahead, say.
+  await rememberSave('moria', 'plr_ada', at('19:00:00', 'balrog'));
+
+  await keepSave('moria', 'plr_ada', at('18:00:00', 'maze'));
+
+  expect(await copy()).toEqual({ chapter: 'balrog' });
+});
+
+test("conduit's save replaces the copy only when it is newer", async () => {
+  await keepSave('moria', 'plr_ada', at('18:00:00', 'tomb'));
+
+  await rememberSave('moria', 'plr_ada', at('17:00:00', 'maze'));
+  expect(await copy()).toEqual({ chapter: 'tomb' });
+
+  // From the same moment: conduit may not have this device's newest yet.
+  await rememberSave('moria', 'plr_ada', at('18:00:00', 'maze'));
+  expect(await copy()).toEqual({ chapter: 'tomb' });
+
+  await rememberSave('moria', 'plr_ada', at('19:00:00', 'balrog'));
+  expect(await copy()).toEqual({ chapter: 'balrog' });
+});
+
+test('a copy is kept for each player in each game, and one for nobody', async () => {
+  await keepSave('moria', 'plr_ada', at('18:00:00', 'tomb'));
+  await keepSave('moria', 'plr_bo', at('18:00:00', 'maze'));
+  await keepSave('moria', undefined, at('18:00:00', 'bridge'));
+  await keepSave('tic-tac-toe', 'plr_ada', at('18:00:00', 'none'));
+
+  expect((await knownSave('moria', 'plr_ada'))?.data).toEqual({ chapter: 'tomb' });
+  expect((await knownSave('moria', 'plr_bo'))?.data).toEqual({ chapter: 'maze' });
+  expect((await knownSave('moria', undefined))?.data).toEqual({ chapter: 'bridge' });
+  expect((await knownSave('tic-tac-toe', 'plr_ada'))?.data).toEqual({ chapter: 'none' });
+  expect(await knownSave('tic-tac-toe', 'plr_bo')).toBeUndefined();
 });
