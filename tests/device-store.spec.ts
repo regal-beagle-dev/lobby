@@ -29,12 +29,31 @@ async function openAsNewDevice(page: Page, address: string): Promise<string> {
   );
   await page.goto(address);
   expect((await joined).status()).toBe(204);
+  await skipWhereTheCookieIsDropped(page);
 
   await page.evaluate(async () => {
     const address = '/test-hooks.js';
     window.hooks = await import(address);
   });
   return (await page.evaluate(() => window.hooks.device())).id;
+}
+
+/**
+ * conduit marks its cookie Secure, and these tests run over plain http://localhost.
+ * Chromium keeps the cookie there, and so does WebKit on a Mac. WebKit on Linux, which CI
+ * runs, drops it, so nothing after the join can work and the test is skipped.
+ *
+ * It goes by what the browser did, not only by its name: where WebKit keeps the cookie the
+ * test runs in full. In Chromium a dropped cookie is never skipped, and fails the test.
+ * In the arcade the pages are served over https, where every browser keeps the cookie.
+ */
+async function skipWhereTheCookieIsDropped(page: Page): Promise<void> {
+  const { status } = await conduit(page, 'GET', '/devices');
+  test.skip(
+    test.info().project.name === 'webkit' && status === 401,
+    'This WebKit drops a Secure cookie over plain http://localhost',
+  );
+  expect(status).toBe(200);
 }
 
 /** A call to conduit made by the page itself, so it carries the device's cookie. */

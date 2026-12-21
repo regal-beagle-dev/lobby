@@ -71,6 +71,10 @@ The browser tests need Docker. They start conduit themselves and stop it afterwa
 the one `pnpm conduit` started. They also build two things only they use, test hooks and a
 stand-in game, which `pnpm build` leaves out, so neither is in the image.
 
+conduit marks its cookie `Secure`, and the tests run over plain `http://localhost`. Chromium
+keeps the cookie there, and so does WebKit on a Mac. WebKit on Linux drops it, so in CI the
+tests that need conduit run in Chromium and are skipped in WebKit. On a Mac they run in both.
+
 CI runs the same commands on every pull request, then builds the image and checks it.
 
 ## The container
