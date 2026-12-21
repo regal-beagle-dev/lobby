@@ -8,6 +8,7 @@
 // Every call here returns at once. What it records is written to the device first, in the
 // order the game called, and the outbox sends it when it can.
 
+import { gameHere } from './game';
 import { newId } from './ids';
 import { send } from './outbox';
 import { nowPlaying } from './playing';
@@ -56,12 +57,6 @@ export const noRun: Run = {
   ask: () => ({ pick() {}, timeUp() {} }),
   finish() {},
 };
-
-/** A game's name is its folder in the address: `/play/<game>/`. */
-export function gameHere(): string | undefined {
-  const address = globalThis.location?.pathname ?? '';
-  return /^\/play\/([a-z0-9-]{1,63})(\/|$)/.exec(address)?.[1];
-}
 
 export function startRun(about?: { version?: unknown }): Run {
   const game = gameHere();

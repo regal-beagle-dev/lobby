@@ -420,19 +420,6 @@ test('a page that is not a game records nothing', async () => {
   expect(await store.held()).toEqual([]);
 });
 
-test.each([
-  ['/play/tic-tac-toe/', 'tic-tac-toe'],
-  ['/play/tic-tac-toe/index.html', 'tic-tac-toe'],
-  ['/play/moria2', 'moria2'],
-  ['/', undefined],
-  ['/play/', undefined],
-  ['/play/Not_A_Game/', undefined],
-  ['/elsewhere/play/tic-tac-toe/', undefined],
-])('at %s the game is %s', async (address, game) => {
-  await openPage(address);
-  expect(runs.gameHere()).toBe(game);
-});
-
 test('what JSON cannot carry is left out of the event, not the event out of the run', async () => {
   await playing.pick(ada.id);
   const run = runs.startRun();
