@@ -14,8 +14,21 @@ test('the module exports jamma, the one name a game imports', () => {
 
 test('jamma has the calls the contract gives a game so far', () => {
   // docs/api.md, "For games". The rest arrive in later stages.
-  expect(Object.keys(jamma).sort()).toEqual(['onIdle', 'pick', 'player', 'players', 'stop']);
+  expect(Object.keys(jamma).sort()).toEqual([
+    'onIdle',
+    'pick',
+    'player',
+    'players',
+    'start',
+    'stop',
+  ]);
   for (const call of Object.values(jamma)) expect(call).toBeTypeOf('function');
+});
+
+test('a run has the calls the contract gives it, and so does a question', () => {
+  const run = jamma.start({ version: 'v1' });
+  expect(Object.keys(run).sort()).toEqual(['ask', 'finish', 'level']);
+  expect(Object.keys(run.ask({})).sort()).toEqual(['pick', 'timeUp']);
 });
 
 test('no call throws or rejects, even when nothing works', async () => {
@@ -32,4 +45,13 @@ test('no call throws or rejects, even when nothing works', async () => {
   expect(await jamma.player()).toBeNull();
   expect(jamma.stop()).toBeUndefined();
   expect(jamma.onIdle(() => {})).toBeUndefined();
+
+  vi.stubGlobal('location', { pathname: '/play/test-game/' });
+  const run = jamma.start({ version: 'v1' });
+  expect(run.level('maze', 'started')).toBeUndefined();
+  const question = run.ask({ question: '7 × 8', correct: '56' });
+  expect(question.pick('54')).toBeUndefined();
+  expect(question.timeUp()).toBeUndefined();
+  expect(run.finish({ outcome: 'lost' })).toBeUndefined();
+  await new Promise((resolve) => setTimeout(resolve, 20));
 });
