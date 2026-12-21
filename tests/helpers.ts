@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { newId } from '../jamma/ids';
 import type * as Hooks from './hooks';
 
@@ -97,3 +97,43 @@ export const heldPaths = async (page: Page) => (await held(page)).map((write) =>
 
 /** What a game queuing a write does: tell the page's jamma there is something to send. */
 export const nudge = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('online')));
+
+// The stand-in game at /play/test-game/, and its "who is playing" menu.
+
+export const game = '/play/test-game/';
+export const menu = (page: Page) => page.getByRole('heading', { name: 'Who is playing?' });
+export const nameInMenu = (page: Page, nickname: string) =>
+  page.getByRole('button', { name: nickname, exact: true });
+export const playingAs = (page: Page, nickname: string) => page.getByText(`Playing as ${nickname}`);
+
+/** Opens the game on a new device, with two players in the group for its menu to list. */
+export async function openGame(page: Page) {
+  const device = await openAsNewDevice(page, game);
+  const kid = await addPlayer(page);
+  const sibling = await addPlayer(page);
+
+  // The menu was drawn before they were added. Opening the game again lists them.
+  await page.reload();
+  await loadHooks(page);
+  await expect(menu(page)).toBeVisible();
+  return { device, kid, sibling };
+}
+
+export async function pick(page: Page, nickname: string) {
+  await nameInMenu(page, nickname).click();
+  await expect(playingAs(page, nickname)).toBeVisible();
+}
+
+/**
+ * conduit's admin page, in a tab of its own, signed in as the grown-up tests/compose.yaml
+ * makes. It is where the arcade's grown-ups read what was recorded.
+ */
+export async function openAdmin(context: BrowserContext): Promise<Page> {
+  const admin = await context.newPage();
+  await admin.goto('/admin/');
+  await admin.getByLabel('Username').fill('grown-up');
+  await admin.getByLabel('Password').fill('a-passphrase-only-for-tests');
+  await admin.getByRole('button', { name: 'Log in' }).click();
+  await expect(admin.getByRole('link', { name: 'Runs' }).first()).toBeVisible();
+  return admin;
+}

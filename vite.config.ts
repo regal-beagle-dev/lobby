@@ -21,6 +21,9 @@ export default defineConfig({
     proxy: {
       // The Host header goes through as the browser sent it, because conduit checks it.
       '/api': { target: 'http://127.0.0.1:4174', changeOrigin: false },
+      // conduit's admin page and its style sheets, which the arcade's gateway also sends on.
+      '/admin': { target: 'http://127.0.0.1:4174', changeOrigin: false },
+      '/static': { target: 'http://127.0.0.1:4174', changeOrigin: false },
     },
   },
   // `pnpm preview` serves dist/ as the image would. The browser tests use it.

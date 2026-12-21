@@ -32,6 +32,10 @@ services:
       # to conduit. conduit refuses writes from anywhere else.
       DJANGO_ALLOWED_HOSTS: localhost
       ARCADE_ORIGIN: http://localhost:4173
+      # A grown-up for the tests to sign in to the admin page as, to read there what a
+      # game recorded, the way the arcade's own grown-ups will.
+      FIRST_ADMIN_USERNAME: grown-up
+      FIRST_ADMIN_PASSWORD: a-passphrase-only-for-tests
     ports:
       - "127.0.0.1:4174:8080"
     healthcheck:

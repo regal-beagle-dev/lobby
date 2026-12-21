@@ -1,35 +1,20 @@
 import { expect, type Page, test } from '@playwright/test';
-import { addPlayer, conduit, heldPaths, loadHooks, openAsNewDevice, toConduit } from './helpers';
+import {
+  conduit,
+  heldPaths,
+  menu,
+  nameInMenu,
+  openGame,
+  pick,
+  playingAs,
+  toConduit,
+} from './helpers';
 
 // Who is playing, in real browsers, against the real conduit. The stand-in game at
-// /play/test-game/ has the menu the contract gives every game, and nothing else.
+// /play/test-game/ has the menu the contract gives every game.
 
-const game = '/play/test-game/';
-
-/** Opens the game on a new device, with two players in the group for its menu to list. */
-async function openGame(page: Page) {
-  const device = await openAsNewDevice(page, game);
-  const kid = await addPlayer(page);
-  const sibling = await addPlayer(page);
-
-  // The menu was drawn before they were added. Opening the game again lists them.
-  await page.reload();
-  await loadHooks(page);
-  await expect(page.getByRole('heading', { name: 'Who is playing?' })).toBeVisible();
-  return { device, kid, sibling };
-}
-
-const menu = (page: Page) => page.getByRole('heading', { name: 'Who is playing?' });
-const nameInMenu = (page: Page, nickname: string) =>
-  page.getByRole('button', { name: nickname, exact: true });
-const playingAs = (page: Page, nickname: string) => page.getByText(`Playing as ${nickname}`);
 const whoJammaSays = (page: Page) => page.evaluate(() => window.jamma.player());
 const whoConduitSays = (page: Page) => conduit(page, 'GET', '/profile');
-
-async function pick(page: Page, nickname: string) {
-  await nameInMenu(page, nickname).click();
-  await expect(playingAs(page, nickname)).toBeVisible();
-}
 
 test('a game lists the players, and one picks themselves', async ({ page }) => {
   const { device, kid, sibling } = await openGame(page);

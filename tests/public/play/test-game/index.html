@@ -7,7 +7,8 @@
   </head>
   <body>
     <!-- A stand-in for a game, for the browser tests only. It uses jamma the way the contract
-         tells a game to, and does nothing else, so the tests see jamma as a real game would. -->
+         tells a game to, and does nothing else, so the tests see jamma as a real game would.
+         The game itself is one level with one question. -->
     <h1>Test game</h1>
 
     <section id="menu" hidden>
@@ -17,6 +18,14 @@
 
     <section id="game" hidden>
       <p id="who"></p>
+      <button id="play" type="button">Play</button>
+      <div id="question" hidden>
+        <p id="asked"></p>
+        <div id="choices"></div>
+        <!-- Stands in for a timer running out. -->
+        <button id="time-up" type="button">Time is up</button>
+      </div>
+      <p id="result"></p>
       <button id="stop" type="button">Stop</button>
     </section>
 
@@ -52,9 +61,55 @@
       async function showGame() {
         const player = await jamma?.player();
         document.getElementById('who').textContent = `Playing as ${player?.nickname ?? 'nobody'}`;
+        document.getElementById('question').hidden = true;
+        document.getElementById('result').textContent = '';
         menu.hidden = true;
         game.hidden = false;
       }
+
+      // One run: a level with a single question. Right wins, and time running out loses.
+      function play() {
+        const asked = {
+          skill: 'math.multiply',
+          question: '7 × 8',
+          choices: ['54', '56', '63', '48'],
+          correct: '56',
+        };
+        const run = jamma?.start({ version: 'v0.0.1' });
+        run?.level('quiz', 'started');
+        const question = run?.ask(asked);
+        let tries = 0;
+
+        const over = (outcome, words) => {
+          run?.level('quiz', outcome === 'won' ? 'passed' : 'failed');
+          const score = outcome === 'won' ? { score: 100 - 10 * tries } : {};
+          run?.finish({ outcome, ...score, stats: { tries } });
+          document.getElementById('question').hidden = true;
+          document.getElementById('result').textContent = words;
+        };
+
+        document.getElementById('asked').textContent = asked.question;
+        document.getElementById('choices').replaceChildren(
+          ...asked.choices.map((choice) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = choice;
+            button.addEventListener('click', () => {
+              question?.pick(choice);
+              tries += 1;
+              if (choice === asked.correct) over('won', 'You won');
+            });
+            return button;
+          }),
+        );
+        document.getElementById('time-up').onclick = () => {
+          question?.timeUp();
+          over('lost', 'Out of time');
+        };
+        document.getElementById('result').textContent = '';
+        document.getElementById('question').hidden = false;
+      }
+      document.getElementById('play').addEventListener('click', play);
 
       document.getElementById('stop').addEventListener('click', () => {
         jamma?.stop();
