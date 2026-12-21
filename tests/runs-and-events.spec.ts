@@ -18,11 +18,14 @@ import {
 // /play/test-game/ is one level with one question: 7 × 8, with 56 the right choice.
 
 const choice = (page: Page, text: string) => page.getByRole('button', { name: text, exact: true });
-const play = (page: Page) => page.getByRole('button', { name: 'Play' }).click();
+const play = (page: Page) => page.getByRole('button', { name: 'Start new' }).click();
 const report = async (page: Page, player: string) =>
   (await conduit(page, 'GET', `/players/${player}/report`)).body;
 const nothingHeld = (page: Page) =>
   expect.poll(() => heldPaths(page), { timeout: 20_000 }).toEqual([]);
+/** Waits until conduit's report for the player says this. What a game records takes a moment to arrive. */
+const reported = (page: Page, player: string, expected: Record<string, unknown>) =>
+  expect.poll(() => report(page, player), { timeout: 20_000 }).toMatchObject(expected);
 
 test('a played run shows as complete on the admin page, with every answer', async ({
   page,
@@ -35,7 +38,7 @@ test('a played run shows as complete on the admin page, with every answer', asyn
   await choice(page, '54').click();
   await choice(page, '56').click();
   await expect(page.getByText('You won')).toBeVisible();
-  await nothingHeld(page);
+  await reported(page, kid.id, { games: [{ won: 1 }] });
 
   // As a grown-up would: sign in, look the player up among the runs, and open the run.
   const admin = await openAdmin(context);
@@ -50,6 +53,7 @@ test('a played run shows as complete on the admin page, with every answer', asyn
 
   await row.getByRole('link', { name: 'test-game' }).click();
   const happened = admin.getByRole('group', { name: 'What happened, in order' });
+  await expect(happened.locator('pre')).toHaveCount(5);
   const events = (await happened.locator('pre').allTextContents()).map((sent) => JSON.parse(sent));
 
   const asked = {
@@ -81,9 +85,8 @@ test('what a run recorded is what conduit reports for the player', async ({ page
   await play(page);
   await choice(page, '54').click();
   await choice(page, '56').click();
-  await nothingHeld(page);
 
-  expect(await report(page, kid.id)).toMatchObject({
+  await reported(page, kid.id, {
     runs: 1,
     games: [{ game: 'test-game', runs: 1, won: 1, incomplete: 0, abandoned: 0, bestScore: 80 }],
     skills: [
@@ -104,9 +107,8 @@ test('running out of time is a miss with nothing picked, and the run is lost', a
   await play(page);
   await page.getByRole('button', { name: 'Time is up' }).click();
   await expect(page.getByText('Out of time')).toBeVisible();
-  await nothingHeld(page);
 
-  expect(await report(page, kid.id)).toMatchObject({
+  await reported(page, kid.id, {
     games: [{ game: 'test-game', runs: 1, won: 0, lost: 1, bestScore: null }],
     skills: [{ answers: 1, percentCorrect: 0, missed: [{ times: 1, mostPicked: null }] }],
   });
@@ -132,9 +134,8 @@ test("an answer's time leaves out the time the page was hidden", async ({ page }
   await becomes('visible');
   await page.clock.fastForward(1_210);
   await choice(page, '56').click();
-  await nothingHeld(page);
 
-  expect(await report(page, kid.id)).toMatchObject({
+  await reported(page, kid.id, {
     skills: [{ skill: 'math.multiply', answers: 1, percentCorrect: 100, medianMs: 4210 }],
   });
 });
@@ -152,8 +153,11 @@ test('with no connection a whole run is kept, and arrives in one piece once it i
   await choice(page, '63').click();
   await choice(page, '56').click();
   await expect(page.getByText('You won')).toBeVisible();
+  // The run and its five events. (The game's save is waiting there too.)
   await expect
-    .poll(async () => (await held(page)).map((write) => write.method))
+    .poll(async () =>
+      (await held(page)).filter((write) => write.path.includes('/runs/')).map((w) => w.method),
+    )
     .toEqual(['PUT', 'POST', 'POST', 'POST', 'POST', 'POST']);
 
   const calls: { path: string; accepted?: number }[] = [];

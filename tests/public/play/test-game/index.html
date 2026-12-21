@@ -8,7 +8,7 @@
   <body>
     <!-- A stand-in for a game, for the browser tests only. It uses jamma the way the contract
          tells a game to, and does nothing else, so the tests see jamma as a real game would.
-         The game itself is one level with one question. -->
+         The game itself is one level with one question, and its save counts the wins. -->
     <h1>Test game</h1>
 
     <section id="menu" hidden>
@@ -18,7 +18,9 @@
 
     <section id="game" hidden>
       <p id="who"></p>
-      <button id="play" type="button">Play</button>
+      <p id="saved"></p>
+      <button id="start-new" type="button">Start new</button>
+      <button id="continue" type="button" hidden>Continue</button>
       <div id="question" hidden>
         <p id="asked"></p>
         <div id="choices"></div>
@@ -63,12 +65,23 @@
         document.getElementById('who').textContent = `Playing as ${player?.nickname ?? 'nobody'}`;
         document.getElementById('question').hidden = true;
         document.getElementById('result').textContent = '';
+        await offerToPlay();
         menu.hidden = true;
         game.hidden = false;
       }
 
+      // "Start new", and "Continue" when this player has a save in this game.
+      let saved = null;
+      async function offerToPlay() {
+        saved = (await jamma?.load()) ?? null;
+        document.getElementById('saved').textContent = saved
+          ? `Saved: ${saved.wins} won`
+          : 'No save yet';
+        document.getElementById('continue').hidden = !saved;
+      }
+
       // One run: a level with a single question. Right wins, and time running out loses.
-      function play() {
+      function play(state) {
         const asked = {
           skill: 'math.multiply',
           question: '7 × 8',
@@ -84,8 +97,13 @@
           run?.level('quiz', outcome === 'won' ? 'passed' : 'failed');
           const score = outcome === 'won' ? { score: 100 - 10 * tries } : {};
           run?.finish({ outcome, ...score, stats: { tries } });
+          if (outcome === 'won') {
+            state.wins += 1;
+            jamma?.save(state);
+          }
           document.getElementById('question').hidden = true;
-          document.getElementById('result').textContent = words;
+          document.getElementById('result').textContent = `${words}. Won so far: ${state.wins}`;
+          offerToPlay();
         };
 
         document.getElementById('asked').textContent = asked.question;
@@ -109,7 +127,8 @@
         document.getElementById('result').textContent = '';
         document.getElementById('question').hidden = false;
       }
-      document.getElementById('play').addEventListener('click', play);
+      document.getElementById('start-new').addEventListener('click', () => play({ wins: 0 }));
+      document.getElementById('continue').addEventListener('click', () => play({ ...saved }));
 
       document.getElementById('stop').addEventListener('click', () => {
         jamma?.stop();
