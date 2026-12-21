@@ -75,7 +75,14 @@ script="$(grep --only-matching --max-count 1 'assets/[^"]*\.js' <<<"$page" || tr
 echo "ok: /$script is kept by the browser"
 
 [ "$(status /no-such-file.js)" = 404 ] || fail "a missing file didn't answer 404"
+[ "$(status /no-such-page)" = 404 ] || fail "a page the lobby doesn't have didn't answer 404"
 echo "ok: a missing file answers 404"
+
+# The lobby's other page is the same page at another address.
+[ "$(status /unsent)" = 200 ] || fail "/unsent didn't answer 200"
+[[ "$(curl --silent "$url/unsent")" == *'<div id="root">'* ]] || fail "/unsent isn't the lobby's page"
+[ "$(header /unsent Cache-Control)" = no-cache ] || fail "/unsent isn't served with no-cache"
+echo "ok: /unsent is the lobby's page too"
 
 [ "$(status /games.json)" = 200 ] || fail "/games.json isn't served from /srv/arcade"
 [[ "$(header /games.json Content-Type)" == application/json* ]] ||
