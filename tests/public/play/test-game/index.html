@@ -73,6 +73,8 @@
       // "Start new", and "Continue" when this player has a save in this game.
       let saved = null;
       async function offerToPlay() {
+        // Not offered again until the newest save is in hand.
+        document.getElementById('continue').hidden = true;
         saved = (await jamma?.load()) ?? null;
         document.getElementById('saved').textContent = saved
           ? `Saved: ${saved.wins} won`

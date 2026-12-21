@@ -87,7 +87,7 @@ will do: it switches itself to the version `package.json` names.
 mise install
 pnpm install
 pnpm conduit                        # the real conduit and its database, in Docker
-pnpm dev                            # the lobby at http://localhost:4173, rebuilt as you edit
+pnpm dev                            # the lobby at https://localhost:4173, rebuilt as you edit
 ```
 
 `pnpm conduit` runs `ghcr.io/regal-beagle-dev/conduit` from `tests/compose.yaml`, with a
@@ -96,11 +96,15 @@ The dev server passes `/api/` on to it, so the lobby and the API share one origi
 in the arcade. conduit refuses a write from any other origin, so that port can't be changed
 in one place only.
 
+It is served over https, as the arcade is, because conduit marks its cookies `Secure`. The
+certificate is made on your machine and no browser trusts it, so the first visit shows a
+warning to click through.
+
 `pnpm dev` doesn't serve `/jamma.js`. To see everything as the image serves it:
 
 ```sh
 pnpm build                          # the lobby, then jamma, into dist/
-pnpm preview                        # serves dist/ at http://localhost:4173
+pnpm preview                        # serves dist/ at https://localhost:4173
 ```
 
 Never point any of this at the arcade itself. Everything conduit receives is kept forever.
@@ -122,11 +126,11 @@ stand-in game, which `pnpm build` leaves out, so neither is in the image.
 That conduit has one grown-up, `grown-up`, whose password is in `tests/compose.yaml`. The
 tests sign in to its admin page as them, to read a run there the way the arcade's grown-ups
 will. With `pnpm conduit` and `pnpm preview` running, so can you, at
-`http://localhost:4173/admin/`.
+`https://localhost:4173/admin/`.
 
-conduit marks its cookie `Secure`, and the tests run over plain `http://localhost`. Chromium
-keeps the cookie there, and so does WebKit on a Mac. WebKit on Linux drops it, so in CI the
-tests that need conduit run in Chromium and are skipped in WebKit. On a Mac they run in both.
+The tests run over https with that same untrusted certificate, which they are told to
+accept. Every test runs in both browsers, here and in CI. Over plain http, WebKit on Linux
+throws away conduit's `Secure` cookie, and CI used to skip most of the WebKit tests.
 
 CI runs the same commands on every pull request, then builds the image and checks it.
 

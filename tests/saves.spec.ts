@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 import {
   conduit,
   game,
@@ -28,6 +28,15 @@ const savedAtConduit = (page: Page, player: string, wins: number) =>
     .poll(async () => (await currentSave(page, player)).body?.data?.wins, { timeout: 20_000 })
     .toBe(wins);
 
+/** A browser of its own, with nothing of the first one's in it, opened like the first. */
+async function anotherComputer(browser: Browser, baseURL: string | undefined) {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    ...(baseURL ? { baseURL } : {}),
+  });
+  return context.newPage();
+}
+
 /** Wins a round: the right answer to the one question. */
 async function win(page: Page, wonSoFar: number) {
   await page.getByRole('button', { name: '56', exact: true }).click();
@@ -45,7 +54,7 @@ test('a save made in one browser continues in another', async ({ page, browser, 
   await savedAtConduit(page, kid.id, 1);
 
   // Another computer: its own browser, with nothing of the first one's in it.
-  const elsewhere = await (await browser.newContext({ ...(baseURL ? { baseURL } : {}) })).newPage();
+  const elsewhere = await anotherComputer(browser, baseURL);
   await openAsNewDevice(elsewhere, game);
   await nameInMenu(elsewhere, kid.nickname).click();
   await expect(playingAs(elsewhere, kid.nickname)).toBeVisible();
@@ -107,7 +116,7 @@ test('an old save sent late does not replace a newer one from another computer',
     .toBe(true);
 
   // Meanwhile, on another computer: a longer game, saved after the one above.
-  const elsewhere = await (await browser.newContext({ ...(baseURL ? { baseURL } : {}) })).newPage();
+  const elsewhere = await anotherComputer(browser, baseURL);
   await openAsNewDevice(elsewhere, game);
   await nameInMenu(elsewhere, kid.nickname).click();
   await startNew(elsewhere).click();
