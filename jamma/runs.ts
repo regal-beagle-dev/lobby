@@ -99,10 +99,11 @@ export function startRun(about?: { version?: unknown }): Run {
     // marks the run incomplete, which is the truth.
     seq += 1;
     const event = { id: newId('evt'), seq, at: new Date().toISOString(), type, ...fields };
+    // Through JSON and back, here and now. What is stored is then exactly what will be sent,
+    // a value the store can't hold, such as a function, never costs the whole event, and a
+    // game that goes on to change the list or object it passed doesn't change the record.
+    const body = { events: [JSON.parse(JSON.stringify(event))] };
     write(async () => {
-      // Through JSON and back, so what is stored is exactly what will be sent, and a value
-      // the store can't hold, such as a function, never costs the whole event.
-      const body = { events: [JSON.parse(JSON.stringify(event))] };
       const events = { method: 'POST' as const, path: `${path}/events`, body };
       await (nobodyPlaying ? queueBehindRun(run, events) : queue(events));
     });
@@ -143,12 +144,15 @@ export function startRun(about?: { version?: unknown }): Run {
 
     finish(result) {
       quietly(() => {
-        record('finish', {
-          outcome: result?.outcome,
-          score: result?.score,
-          stats: result?.stats,
-        });
-        over = true;
+        try {
+          record('finish', {
+            outcome: result?.outcome,
+            score: result?.score,
+            stats: result?.stats,
+          });
+        } finally {
+          over = true;
+        }
       });
     },
   };

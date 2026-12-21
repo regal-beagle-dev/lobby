@@ -443,6 +443,38 @@ test('what JSON cannot carry is left out of the event, not the event out of the 
   expect(sentEvents()).toEqual([expect.objectContaining({ seq: 1, stats: { goblins: 12 } })]);
 });
 
+test('an event is taken down as it was when the game called, whatever the game does next', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+  const choices = ['54', '56', '63', '48'];
+  const stats = { goblins: 12 };
+
+  const question = run.ask({ question: '7 × 8', choices, correct: '56' });
+  question.pick('56');
+  choices.reverse();
+  run.finish({ outcome: 'won', stats });
+  stats.goblins = 0;
+  await settle();
+
+  expect(sentEvents().map((event) => event.choices ?? event.stats)).toEqual([
+    ['54', '56', '63', '48'],
+    { goblins: 12 },
+  ]);
+});
+
+test('a finish that cannot be written down still ends the run', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+  const loop: Record<string, unknown> = {};
+  loop.self = loop;
+
+  run.finish({ outcome: 'won', stats: loop as Record<string, number> });
+  run.level('maze', 'passed');
+  await settle();
+
+  expect(sentEvents()).toEqual([]);
+});
+
 test('an event that cannot be written down leaves a gap in the numbers, and the rest still go', async () => {
   await playing.pick(ada.id);
   const run = runs.startRun();
