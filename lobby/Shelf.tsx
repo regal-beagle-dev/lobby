@@ -1,11 +1,12 @@
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import type { Game } from './games';
 
 const route = getRouteApi('/');
 
 /** The shelf of games: the lobby's front page. Picking a player happens in each game. */
 export function Shelf() {
-  const games = route.useLoaderData();
+  const { games, unsent } = route.useLoaderData();
+  const holding = unsent.nobodys.length + unsent.waiting + unsent.refused.length;
   return (
     <main>
       <h1>The Arcade</h1>
@@ -19,6 +20,18 @@ export function Shelf() {
             </li>
           ))}
         </ul>
+      )}
+      {/* Only there when the device is holding something, and loudest when it needs a person. */}
+      {unsent.nobodys.length > 0 ? (
+        <Link to="/unsent" className="notice">
+          Someone played without saying who. Whose game was it?
+        </Link>
+      ) : (
+        holding > 0 && (
+          <Link to="/unsent" className="back">
+            {holding === 1 ? '1 thing is' : `${holding} things are`} still on this device
+          </Link>
+        )
       )}
     </main>
   );
@@ -58,6 +71,9 @@ export function ShelfUnreachable() {
       <button type="button" onClick={() => location.reload()}>
         Try again
       </button>
+      <Link to="/unsent" className="back">
+        What is still on this device
+      </Link>
     </main>
   );
 }
