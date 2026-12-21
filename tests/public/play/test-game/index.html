@@ -6,13 +6,63 @@
     <title>Test game</title>
   </head>
   <body>
-    <!-- A stand-in for a game, for the browser tests only. It does what the contract tells a
-         game to do, and nothing else, so the tests see jamma as a real game would. -->
+    <!-- A stand-in for a game, for the browser tests only. It uses jamma the way the contract
+         tells a game to, and does nothing else, so the tests see jamma as a real game would. -->
     <h1>Test game</h1>
+
+    <section id="menu" hidden>
+      <h2>Who is playing?</h2>
+      <ul id="players"></ul>
+    </section>
+
+    <section id="game" hidden>
+      <p id="who"></p>
+      <button id="stop" type="button">Stop</button>
+    </section>
+
     <script type="module">
       const { jamma } = await import('/jamma.js').catch(() => ({}));
       window.jamma = jamma;
       document.body.dataset.jamma = jamma ? 'loaded' : 'missing';
+
+      const menu = document.getElementById('menu');
+      const game = document.getElementById('game');
+
+      // The main menu: who is playing?
+      async function showMainMenu() {
+        game.hidden = true;
+        const players = (await jamma?.players()) ?? [];
+        document.getElementById('players').replaceChildren(
+          ...players.map((player) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = player.nickname;
+            button.addEventListener('click', async () => {
+              await jamma?.pick(player.id);
+              showGame();
+            });
+            const item = document.createElement('li');
+            item.append(button);
+            return item;
+          }),
+        );
+        menu.hidden = false;
+      }
+
+      async function showGame() {
+        const player = await jamma?.player();
+        document.getElementById('who').textContent = `Playing as ${player?.nickname ?? 'nobody'}`;
+        menu.hidden = true;
+        game.hidden = false;
+      }
+
+      document.getElementById('stop').addEventListener('click', () => {
+        jamma?.stop();
+        showMainMenu();
+      });
+      jamma?.onIdle(showMainMenu);
+
+      showMainMenu();
     </script>
   </body>
 </html>
