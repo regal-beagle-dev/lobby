@@ -6,19 +6,35 @@
  *     const { jamma } = await import('/jamma.js').catch(() => ({}));
  *
  * Loading it is enough to join this device to the arcade and to send whatever the device is
- * still holding. It has no calls yet. They arrive stage by stage, each one after
- * `docs/api.md` in the arcade repository describes it.
+ * still holding. Its calls arrive stage by stage, each one after `docs/api.md` in the arcade
+ * repository describes it.
  */
 
+import { onIdle, pick, player, players, stop } from './playing';
 import { start } from './start';
 
-export const jamma = {};
+// A game never waits on jamma, and is never broken by it. Every call returns at once, with
+// a promise where there is something to wait for, and none of them throws or rejects.
+export const jamma = {
+  /** The group's players, for the "who is playing" menu. */
+  players: () => players().catch(() => []),
+  /** Starts playing as that player, in a new session. Give it a player or a player's id. */
+  pick: (who: string | { id: string }) => pick(who).catch(() => null),
+  /** Who is playing on this device, or null. */
+  player: () => player().catch(() => null),
+  /** The game's Stop button: ends the session. */
+  stop: (): void => quietly(stop),
+  /** Names the function that returns the game to its menu after 30 minutes with no input. */
+  onIdle: (back: () => void): void => quietly(() => onIdle(back)),
+};
 
-// Only in a browser, and never at the cost of the game that loaded it.
-if (typeof window !== 'undefined') {
+function quietly(work: () => void): void {
   try {
-    start();
+    work();
   } catch {
     // The game plays on without jamma.
   }
 }
+
+// Only in a browser, and never at the cost of the game that loaded it.
+if (typeof window !== 'undefined') quietly(start);
