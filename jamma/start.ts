@@ -5,6 +5,7 @@ import { join } from './device';
 import { sendNow } from './outbox';
 import { checkQuiet, listenForInput } from './playing';
 import { device } from './store';
+import { watchView } from './view';
 
 let started = false;
 
@@ -30,6 +31,9 @@ export function start(): void {
 
   // A key press, click or tap keeps a session going. Thirty minutes without one ends it.
   listenForInput(window);
+
+  // An answer's time leaves out the time the page was hidden.
+  watchView();
 }
 
 function wake(): void {
