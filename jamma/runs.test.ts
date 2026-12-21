@@ -224,6 +224,28 @@ test('with no connection everything is kept in order, and arrives once it is bac
   expect(await store.held()).toEqual([]);
 });
 
+test('a burst of events is written down together, each without waiting for the one before', async () => {
+  await playing.pick(ada.id);
+  await settle();
+  conduit = () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const run = runs.startRun();
+  await settle();
+
+  // What the last moment of a game looks like: the answer, the level and the finish at once.
+  run.ask({ question: '7 × 8', correct: '56' }).pick('56');
+  run.level('maze', 'passed');
+  run.finish({ outcome: 'won' });
+  // One turn of the store, however many events there are: not one turn for each.
+  for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setImmediate(resolve));
+
+  const types = (await store.held())
+    .filter((write) => write.method === 'POST')
+    .map((write) => (write.body as { events: Event[] }).events[0]?.type);
+  expect(types).toEqual(['answer', 'level', 'finish']);
+});
+
 // Answers
 
 test("an answer's time leaves out the time the page was hidden", async () => {

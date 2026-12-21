@@ -72,21 +72,16 @@ export function startRun(about?: { version?: unknown }): Run {
   let seq = 0;
   let over = false;
 
-  // One thing at a time, in the order the game called: the run first, then each event.
-  // A step that fails is given up on, and the next still gets its turn.
-  let writing: Promise<void> = Promise.resolve();
-  const write = (step: () => Promise<unknown>) => {
-    writing = writing.then(step).then(send, () => {});
-  };
-
-  write(async () => {
-    const playing = await nowPlaying();
-    // With nobody picked there is no session to record it under. It waits on the device,
-    // with its events, until the lobby has asked whose game it was.
-    nobodyPlaying = !playing;
-    const body = { session: playing?.session ?? null, room: null, game, version, startedAt };
-    await queue({ method: 'PUT', path, body }, nobodyPlaying);
-  });
+  // The run is written down first, so it sits ahead of its events in the outbox.
+  const runWritten = nowPlaying()
+    .then(async (playing) => {
+      // With nobody picked there is no session to record it under. It waits on the device,
+      // with its events, until the lobby has asked whose game it was.
+      nobodyPlaying = !playing;
+      const body = { session: playing?.session ?? null, room: null, game, version, startedAt };
+      await queue({ method: 'PUT', path, body }, nobodyPlaying);
+    })
+    .then(send, () => {});
 
   function record(type: string, fields: Record<string, unknown>): void {
     if (over) return;
@@ -98,10 +93,15 @@ export function startRun(about?: { version?: unknown }): Run {
     // a value the store can't hold, such as a function, never costs the whole event, and a
     // game that goes on to change the list or object it passed doesn't change the record.
     const body = { events: [JSON.parse(JSON.stringify(event))] };
-    write(async () => {
-      const events = { method: 'POST' as const, path: `${path}/events`, body };
-      await (nobodyPlaying ? queueBehindRun(run, events) : queue(events));
-    });
+    // Each event waits for the run to be written down, and for nothing else: the last
+    // events of a game are on the device as soon as they can be, before the tab is closed.
+    // The store takes them in the order they are handed over, which is the order here.
+    runWritten
+      .then(async () => {
+        const events = { method: 'POST' as const, path: `${path}/events`, body };
+        await (nobodyPlaying ? queueBehindRun(run, events) : queue(events));
+      })
+      .then(send, () => {});
   }
 
   return {
