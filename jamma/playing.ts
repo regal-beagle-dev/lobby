@@ -71,7 +71,17 @@ const after = (ms: number) => new Promise<undefined>((resolve) => setTimeout(res
  * Starts playing as that player, in a new session. Takes a player or a player's id.
  * It answers with the player, or null if the group has no such player.
  */
-export async function pick(who: string | { id: string }): Promise<Player | null> {
+export function pick(who: string | { id: string }): Promise<Player | null> {
+  const picked = pickOnce(who);
+  picking = picked.catch(() => {});
+  return picked;
+}
+
+// A game may pick and start a run in one breath, without waiting in between. Whoever asks
+// who is playing waits for a pick that is under way.
+let picking: Promise<unknown> = Promise.resolve();
+
+async function pickOnce(who: string | { id: string }): Promise<Player | null> {
   const id = typeof who === 'string' ? who : who.id;
   const player = await find(id);
   if (!player) return null;
@@ -111,11 +121,17 @@ async function find(id: string): Promise<Player | undefined> {
 
 /** Who is playing on this device, or null. Thirty quiet minutes means nobody is. */
 export async function player(): Promise<Player | null> {
+  return (await nowPlaying())?.player ?? null;
+}
+
+/** The same, with the session they are playing in: what a run or a save is recorded under. */
+export async function nowPlaying(): Promise<Playing | undefined> {
+  await picking;
   const found = await playing();
-  if (!found) return null;
-  if (Date.now() - lastHeardFrom(found) < QUIET_MS) return found.player;
+  if (!found) return undefined;
+  if (Date.now() - lastHeardFrom(found) < QUIET_MS) return found;
   await end(found.session);
-  return null;
+  return undefined;
 }
 
 // This page hears its own player's every press. For a session another page picked, it has
