@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('the lobby shows its placeholder', async ({ page }) => {
+test('the lobby opens with nothing wrong on the page', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
