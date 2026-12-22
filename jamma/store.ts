@@ -187,6 +187,46 @@ export async function queueBehindRun(run: Id<'run'>, write: NewWrite): Promise<v
   await finished(transaction);
 }
 
+/**
+ * The lobby has been told whose game a run was. It was recorded with nobody playing, so it
+ * has no session: this makes one for that player, on this device, from the moment the run
+ * started, and queues the session, the run under it and the run's events, in that order.
+ * It says false if no such run is waiting.
+ */
+export async function giveRunTo(run: Id<'run'>, player: string): Promise<boolean> {
+  const { id } = await device();
+  const transaction = await changing('outbox');
+  const outbox = transaction.objectStore('outbox');
+  const writes = (await answer(outbox.getAll())) as Write[];
+  const waiting = writes.filter(
+    (write) => write.nobodyPlaying && [`/runs/${run}`, `/runs/${run}/events`].includes(write.path),
+  );
+  const started = waiting.find((write) => write.path === `/runs/${run}`);
+  if (started) {
+    const about = started.body as { startedAt: string };
+    const session = newId('ses');
+    outbox.add({
+      method: 'PUT',
+      path: `/sessions/${session}`,
+      body: { device: id, player, startedAt: about.startedAt },
+      queuedAt: new Date().toISOString(),
+    });
+    // Taken out and put back behind the session, in the order they were recorded, each
+    // still saying when it was first written down.
+    for (const write of waiting) {
+      outbox.delete(write.n);
+      outbox.add({
+        method: write.method,
+        path: write.path,
+        body: write === started ? { ...about, session } : write.body,
+        queuedAt: write.queuedAt,
+      });
+    }
+  }
+  await finished(transaction);
+  return started !== undefined;
+}
+
 /** Everything the device is still holding, oldest first, refused writes included. */
 export async function held(): Promise<Write[]> {
   const transaction = (await open()).transaction('outbox', 'readonly');

@@ -130,6 +130,80 @@ button {
   overflow-wrap: anywhere;
 }
 
+h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+section {
+  width: min(100%, 34rem);
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+
+button.quiet {
+  background: var(--tile-hover);
+  color: var(--ink);
+}
+
+/* What the device is holding: one tile for each thing. */
+.held {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.held li {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1rem;
+  border-radius: 1.2rem;
+  background: var(--tile);
+}
+
+.held .when,
+.held .reason {
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.held .reason {
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+}
+
+.back,
+.notice {
+  color: var(--soft);
+  font-size: 1rem;
+  text-underline-offset: 0.2em;
+}
+
+.notice {
+  padding: 0.9rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--tile);
+  color: var(--warm);
+  font-size: 1.125rem;
+  text-decoration: none;
+}
+
+.notice:hover {
+  background: var(--tile-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card {
     transition: none;

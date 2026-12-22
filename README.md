@@ -13,6 +13,20 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   then each game's own `/play/<game>/arcade.json` for its title and picture. A game opens at
   `/play/<game>/`. A game that says nothing about itself is still on the shelf, under its
   folder's name. Picking a player happens in each game, so the shelf doesn't ask.
+- What the device is still holding, at `/unsent`. The shelf links to it only when there is
+  something to show.
+  - **Whose game was it?** A run played with nobody picked is listed with its game, when it
+    was played and how it ended. Picking a name, and then confirming it, gives the run to
+    that player: it gets a session of theirs from the moment it started, and is sent with
+    its events. Results are kept for good and a run can't be taken back, which is why the
+    name is confirmed. A game given away while it is still being played is whole once it
+    ends.
+  - **Waiting to be sent** counts what is only waiting for the arcade to be reachable, with
+    a button to try now.
+  - **The arcade wouldn't take these** lists what conduit refused, with its reason.
+  - **Keep a copy** downloads everything held as a JSON file: the device's id, and each
+    write as it would have been sent. It is for a computer that can't reach the arcade
+    again.
 - `jamma`, at `/jamma.js`, is a module a game can import.
 - The device store. Opening the lobby, or any game that loads `jamma`, joins the device to
   the arcade under an id it made itself, and sends whatever the device is holding. A write
@@ -55,7 +69,7 @@ Stop button. The browser tests play it, and it is never in the image.
 
 | Path                   | What it is                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------- |
-| `lobby/`               | The lobby: React, with TanStack Router for its pages. `index.html` loads it      |
+| `lobby/`               | The lobby: React, with TanStack Router for its two pages. `index.html` loads it  |
 | `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module              |
 | `tests/`               | Browser tests, run by Playwright in Chromium and WebKit against the real conduit |
 | `nginx/`, `Dockerfile` | The image: nginx serving the built files                                         |
@@ -133,7 +147,9 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - Everything is served with `Cache-Control: no-cache`, so a new `jamma` reaches every game
   as soon as it ships. Only the lobby's own files under `/assets/`, which have a hash in
   their names, are kept by the browser.
-- A file that isn't there is a 404.
+- `/unsent` is the lobby too: every page the lobby has is listed in `nginx/default.conf`,
+  as well as in `lobby/router.tsx`, so that opening or reloading it finds the lobby.
+- A file that isn't there is a 404, and so is a page the lobby doesn't have.
 - It runs with a read-only filesystem, as long as `/tmp` can be written to.
 - It needs no settings and reads nothing from the environment.
 
