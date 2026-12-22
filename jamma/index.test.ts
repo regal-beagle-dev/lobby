@@ -15,10 +15,12 @@ test('the module exports jamma, the one name a game imports', () => {
 test('jamma has the calls the contract gives a game so far', () => {
   // docs/api.md, "For games". The rest arrive in later stages.
   expect(Object.keys(jamma).sort()).toEqual([
+    'load',
     'onIdle',
     'pick',
     'player',
     'players',
+    'save',
     'start',
     'stop',
   ]);
@@ -53,5 +55,18 @@ test('no call throws or rejects, even when nothing works', async () => {
   expect(question.pick('54')).toBeUndefined();
   expect(question.timeUp()).toBeUndefined();
   expect(run.finish({ outcome: 'lost' })).toBeUndefined();
+
+  expect(jamma.save({ chapter: 'bridge' })).toBeUndefined();
+  expect(await jamma.load()).toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 20));
+});
+
+test('saving what JSON cannot carry does not throw, and saves nothing', async () => {
+  vi.stubGlobal('location', { pathname: '/play/test-game/' });
+  const loop: Record<string, unknown> = {};
+  loop.self = loop;
+
+  expect(jamma.save(loop)).toBeUndefined();
+  expect(jamma.save(10n)).toBeUndefined();
+  expect(await jamma.load()).toBeNull();
 });

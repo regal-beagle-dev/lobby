@@ -12,6 +12,7 @@
 
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
+import { load, save } from './saves';
 import { start } from './start';
 
 // A game never waits on jamma, and is never broken by it. Every call returns at once, with
@@ -27,6 +28,10 @@ export const jamma = {
   stop: (): void => quietly(stop),
   /** Names the function that returns the game to its menu after 30 minutes with no input. */
   onIdle: (back: () => void): void => quietly(() => onIdle(back)),
+  /** What this game last saved for whoever is playing, or null. */
+  load: () => load().catch(() => null),
+  /** Keeps a new version of the save for whoever is playing, in this game. */
+  save: (data: unknown): void => quietly(() => save(data)),
   /** Starts a run: one game played once. What the game calls on it is recorded. */
   start: (about?: { version?: string }): Run => {
     try {

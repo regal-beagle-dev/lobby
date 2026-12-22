@@ -33,10 +33,20 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A run started with nobody picked is kept on the device, with its events, and not sent.
     The lobby will ask whose game it was.
   - On a page that isn't at `/play/<game>/`, `start` gives a run that records nothing.
+- Saves. `jamma.save(data)` keeps a new version of the save for whoever is playing, in this
+  game, and `jamma.load()` gives back the newest, or `null`. The device keeps a copy of the
+  newest save it knows of, so both work with no connection, and `load` answers with whichever
+  is newer, conduit's or the copy.
+  - `load` waits up to five seconds for conduit when the device has a copy, and for conduit's
+    answer when it has none, rather than guess that there is no save.
+  - With nobody picked, a save stays on that device, and `load` gives it back there. It is
+    never sent.
+  - A save conduit refuses, such as one over 64 KB, is kept on the device with the reason.
+    It still loads there, and nowhere else.
 
 `tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu,
-one level with one question, and a Stop button. The browser tests play it, and it is never
-in the image.
+"Start new" and "Continue", one level with one question, a save that counts the wins, and a
+Stop button. The browser tests play it, and it is never in the image.
 
 ## What is where
 
