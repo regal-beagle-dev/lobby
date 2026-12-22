@@ -1,3 +1,4 @@
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -6,7 +7,10 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   // Relative links, so the built pages don't care what address they are served from.
   base: './',
-  plugins: [react()],
+  // conduit marks its cookies Secure, as it should, and the arcade is served over https. So
+  // the dev and preview servers are too, with a certificate made here that no browser
+  // trusts: over plain http, Safari on anything but a Mac throws those cookies away.
+  plugins: [react(), basicSsl()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -14,7 +18,7 @@ export default defineConfig({
   // In the arcade a gateway sends /api/ to conduit. Here the dev and preview servers do,
   // to the conduit that tests/compose.yaml runs, so the pages and the API share one origin.
   // conduit refuses a write from any other, and tests/compose.yaml tells it that origin is
-  // http://localhost:4173. So `pnpm dev` and `pnpm preview` both use that port, one at a time.
+  // https://localhost:4173. So `pnpm dev` and `pnpm preview` both use that port, one at a time.
   server: {
     port: 4173,
     strictPort: true,

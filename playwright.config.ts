@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The browser tests run against the built files, served the way `pnpm preview` serves them.
-const origin = 'http://localhost:4173';
+// The browser tests run against the built files, served the way `pnpm preview` serves them:
+// over https, as the arcade is, with a certificate made on the spot that nothing trusts.
+const origin = 'https://localhost:4173';
 
 export default defineConfig({
   testDir: 'tests',
@@ -13,6 +14,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: origin,
+    ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
   },
   // WebKit stands in for Safari on the iPads and phones.
@@ -23,6 +25,7 @@ export default defineConfig({
   webServer: {
     command: 'pnpm run preview',
     url: origin,
+    ignoreHTTPSErrors: true,
     reuseExistingServer: !process.env.CI,
   },
 });
