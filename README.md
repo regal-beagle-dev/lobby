@@ -21,9 +21,22 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   session, and after 30 minutes with no key press, click or tap `jamma` ends it itself and
   calls the function the game gave `jamma.onIdle`. All of it works with no connection, from
   the device's own copy of the players, and the session is sent when it can be.
+- Runs and events. `jamma.start({ version })` starts a run, in the session of whoever is
+  playing, for the game named in the page's address, `/play/<game>/`. On the run, `level`,
+  `ask` and `finish` record what happens, and on a question, `pick` and `timeUp`. `jamma`
+  numbers the events, stamps the time on each, counts the tries at a question, and times each
+  answer from the moment the question was asked, leaving out any time the page was hidden.
+  Each event is written to the device as it happens, and a run's events are sent together,
+  up to a hundred in a call.
+  - Once a question is answered right, or its time is up, it is over: another click on it is
+    not another try. After `finish`, nothing more is recorded on that run.
+  - A run started with nobody picked is kept on the device, with its events, and not sent.
+    The lobby will ask whose game it was.
+  - On a page that isn't at `/play/<game>/`, `start` gives a run that records nothing.
 
-`tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
-and a Stop button. The browser tests play it, and it is never in the image.
+`tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu,
+one level with one question, and a Stop button. The browser tests play it, and it is never
+in the image.
 
 ## What is where
 
@@ -78,6 +91,11 @@ pnpm test:browser                   # builds, then runs the browser tests
 The browser tests need Docker. They start conduit themselves and stop it afterwards, or use
 the one `pnpm conduit` started. They also build two things only they use, test hooks and a
 stand-in game, which `pnpm build` leaves out, so neither is in the image.
+
+That conduit has one grown-up, `grown-up`, whose password is in `tests/compose.yaml`. The
+tests sign in to its admin page as them, to read a run there the way the arcade's grown-ups
+will. With `pnpm conduit` and `pnpm preview` running, so can you, at
+`http://localhost:4173/admin/`.
 
 conduit marks its cookie `Secure`, and the tests run over plain `http://localhost`. Chromium
 keeps the cookie there, and so does WebKit on a Mac. WebKit on Linux drops it, so in CI the

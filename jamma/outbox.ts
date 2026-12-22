@@ -7,10 +7,15 @@
 //   first, and stops at the first write it can't get an answer for.
 // - Sent when it can be: `send` tries again by itself, after longer and longer waits.
 // - Never thrown away: a write conduit refuses for good is marked and kept.
+// - Held if nobody had picked themselves: a run recorded with nobody playing is left alone
+//   here, with its events, until the lobby has asked whose game it was.
+//
+// A run's events are each written down by themselves, and sent together: up to a hundred in
+// one call, which is what conduit takes.
 
 import { sentence } from './api';
 import { callAsDevice } from './device';
-import { forget, held, refuse } from './store';
+import { forget, held, refuse, type Write } from './store';
 
 const FIRST_WAIT_MS = 5_000;
 const LONGEST_WAIT_MS = 5 * 60_000;
@@ -20,6 +25,10 @@ const LONGEST_WAIT_MS = 5 * 60_000;
 // Every other failure is about the moment, not the write, and the write is tried again.
 const REFUSALS = new Set([404, 413, 422]);
 
+// conduit takes up to 100 events in a call, and a body of up to a megabyte.
+const MOST_EVENTS = 100;
+const MOST_BYTES = 900_000;
+
 export type Outcome =
   /** Everything that can be sent has been. */
   | { finished: true }
@@ -28,12 +37,18 @@ export type Outcome =
 
 /** One go through the outbox, oldest first. */
 export async function pass(): Promise<Outcome> {
-  for (const write of await held()) {
-    if (write.refused) continue;
+  const toSend = (await held()).filter((write) => !write.refused && !write.nobodyPlaying);
+  const dealtWith = new Set<number>();
+
+  for (const write of toSend) {
+    if (dealtWith.has(write.n)) continue;
+    const together = eventsOf(write) ? sameRunsEvents(write, toSend, dealtWith) : [write];
+    const body = together.length > 1 ? { events: together.flatMap(eventsOf) } : write.body;
+    const ns = together.map((sent) => sent.n);
 
     let answer: Awaited<ReturnType<typeof callAsDevice>>;
     try {
-      answer = await callAsDevice(write.method, write.path, write.body);
+      answer = await callAsDevice(write.method, write.path, body);
     } catch {
       // No connection, no answer in time, or the device couldn't join. Later writes may
       // depend on this one, so none of them go ahead of it.
@@ -41,17 +56,50 @@ export async function pass(): Promise<Outcome> {
     }
 
     if (answer.status >= 200 && answer.status < 300) {
-      await forget(write.n);
+      // For events, conduit says how many it accepted and which it set aside. It has kept
+      // every one of them either way, so the device can forget them all.
+      await forget(...ns);
     } else if (REFUSALS.has(answer.status)) {
-      await refuse(write.n, answer.status, sentence(answer));
+      await refuse(ns, answer.status, sentence(answer));
     } else {
       return {
         finished: false,
         ...(answer.retryAfter ? { waitMs: answer.retryAfter * 1000 } : {}),
       };
     }
+    for (const n of ns) dealtWith.add(n);
   }
   return { finished: true };
+}
+
+/** The events a write holds, if it is one for `POST /runs/<run>/events`. */
+function eventsOf(write: Write): unknown[] | undefined {
+  if (write.method !== 'POST' || !write.path.endsWith('/events')) return undefined;
+  const events = (write.body as { events?: unknown } | null)?.events;
+  return Array.isArray(events) ? events : undefined;
+}
+
+// Every event still waiting for the same run as `first`, oldest first, for as many as one
+// call can carry. The order between runs doesn't matter to conduit, only the run before its
+// events, and the run's own write was queued ahead of all of them.
+function sameRunsEvents(first: Write, toSend: Write[], dealtWith: Set<number>): Write[] {
+  const together: Write[] = [];
+  let events = 0;
+  let bytes = 0;
+  for (const write of toSend) {
+    if (write.path !== first.path || dealtWith.has(write.n)) continue;
+    const more = eventsOf(write);
+    if (!more) continue;
+    const size = new TextEncoder().encode(JSON.stringify(more)).length;
+    // The first goes whatever its size: if it is too big by itself, conduit says so.
+    if (together.length > 0 && (events + more.length > MOST_EVENTS || bytes + size > MOST_BYTES)) {
+      break;
+    }
+    together.push(write);
+    events += more.length;
+    bytes += size;
+  }
+  return together;
 }
 
 let running = false;
