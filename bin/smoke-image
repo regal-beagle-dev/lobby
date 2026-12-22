@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs a built image and checks what the arcade counts on:
-# port 8080, a user other than root, the lobby at /, and jamma at /jamma.js with no-cache.
+# port 8080, a user other than root, the lobby at /, jamma at /jamma.js with no-cache,
+# and the arcade's own list of games at /games.json.
 #
 #   docker build -t lobby:dev .
 #   bin/smoke-image lobby:dev
@@ -11,9 +12,17 @@ set -euo pipefail
 
 image="${1:?usage: bin/smoke-image <image>}"
 
+# The arcade mounts its list of games at /srv/arcade, read-only. This stands in for it.
+# The folder is made where Docker can always see it, and opened up for the image's user.
+arcade="$(mktemp -d "${TMPDIR:-/tmp}/lobby-smoke.XXXXXX")"
+chmod 755 "$arcade"
+echo '{"games": ["tic-tac-toe"]}' >"$arcade/games.json"
+
 container="$(docker run --detach --read-only --tmpfs /tmp --cap-drop ALL \
+  --volume "$arcade:/srv/arcade:ro" --publish 127.0.0.1::8080 "$image")"
+bare="$(docker run --detach --read-only --tmpfs /tmp --cap-drop ALL \
   --publish 127.0.0.1::8080 "$image")"
-trap 'docker rm --force "$container" >/dev/null' EXIT
+trap 'docker rm --force "$container" "$bare" >/dev/null; rm -rf "$arcade"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -67,6 +76,26 @@ echo "ok: /$script is kept by the browser"
 
 [ "$(status /no-such-file.js)" = 404 ] || fail "a missing file didn't answer 404"
 echo "ok: a missing file answers 404"
+
+[ "$(status /games.json)" = 200 ] || fail "/games.json isn't served from /srv/arcade"
+[[ "$(header /games.json Content-Type)" == application/json* ]] ||
+  fail "/games.json isn't served as JSON"
+[ "$(header /games.json Cache-Control)" = no-cache ] ||
+  fail "/games.json isn't served with Cache-Control: no-cache"
+[[ "$(curl --silent "$url/games.json")" == *tic-tac-toe* ]] ||
+  fail "/games.json isn't the list the arcade mounted"
+echo "ok: /games.json is the list the arcade mounts at /srv/arcade, with no-cache"
+
+# Without the list, the lobby still comes up, and says there is none.
+bare_port="$(docker port "$bare" 8080/tcp | head -n 1 | sed 's/.*://')"
+url="http://127.0.0.1:$bare_port"
+for _ in $(seq 1 50); do
+  [ "$(status /)" = 200 ] && break
+  sleep 0.2
+done
+[ "$(status /)" = 200 ] || fail "with no list of games mounted, / didn't answer 200"
+[ "$(status /games.json)" = 404 ] || fail "with no list of games mounted, /games.json isn't 404"
+echo "ok: with nothing mounted, the lobby is up and /games.json answers 404"
 
 # What `pnpm build:tests` makes is for the browser tests and must never ship.
 [ "$(status /test-hooks.js)" = 404 ] || fail "the image holds the tests' hooks, /test-hooks.js"

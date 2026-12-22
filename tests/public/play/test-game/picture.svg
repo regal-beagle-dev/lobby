@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Test Game</title>
+  <rect width="100" height="100" rx="22" fill="#10131f"/>
+  <path d="M30 62 46 38l12 16 6-8 10 16z" fill="#4fd1b5"/>
+  <circle cx="36" cy="34" r="7" fill="#ff7a59"/>
+</svg>

@@ -9,7 +9,10 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
 
 ## What works so far
 
-- The lobby, at `/`, is a placeholder where the shelf of games will be.
+- The lobby, at `/`, is the shelf of games. It reads the arcade's list, `/games.json`, and
+  then each game's own `/play/<game>/arcade.json` for its title and picture. A game opens at
+  `/play/<game>/`. A game that says nothing about itself is still on the shelf, under its
+  folder's name. Picking a player happens in each game, so the shelf doesn't ask.
 - `jamma`, at `/jamma.js`, is a module a game can import.
 - The device store. Opening the lobby, or any game that loads `jamma`, joins the device to
   the arcade under an id it made itself, and sends whatever the device is holding. A write
@@ -123,6 +126,10 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 ```
 
 - `/` is the lobby and `/jamma.js` is jamma.
+- `/games.json` is not in the image. The arcade keeps that list, and mounts it into the
+  container as `/srv/arcade/games.json`. It looks like `{"games": ["tic-tac-toe"]}`: each
+  name a game's folder under `/play/`, in the order they go on the shelf. Without it the
+  lobby still comes up, with an empty shelf.
 - Everything is served with `Cache-Control: no-cache`, so a new `jamma` reaches every game
   as soon as it ships. Only the lobby's own files under `/assets/`, which have a hash in
   their names, are kept by the browser.

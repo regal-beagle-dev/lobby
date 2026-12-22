@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
-import { Shelf } from './Shelf';
+import { shelf } from './games';
+import { Shelf, ShelfLoading, ShelfUnreachable } from './Shelf';
 
 // The lobby's pages. There is one so far: the shelf, at /.
 const rootRoute = createRootRoute();
@@ -7,7 +8,10 @@ const rootRoute = createRootRoute();
 const shelfRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  loader: shelf,
   component: Shelf,
+  pendingComponent: ShelfLoading,
+  errorComponent: ShelfUnreachable,
 });
 
 export const router = createRouter({
