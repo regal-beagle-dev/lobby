@@ -3,6 +3,7 @@
 
 import { join } from './device';
 import { sendNow } from './outbox';
+import { checkQuiet, listenForInput } from './playing';
 import { device } from './store';
 
 let started = false;
@@ -19,9 +20,16 @@ export function start(): void {
   // lobby is next opened. Coming back to a tab that was left open counts as opening it.
   addEventListener('online', wake);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') wake();
+    if (document.visibilityState !== 'visible') return;
+    wake();
+    // A laptop that was shut, or a tab left in the background, may have been quiet for
+    // longer than its timers know.
+    checkQuiet();
   });
   wake();
+
+  // A key press, click or tap keeps a session going. Thirty minutes without one ends it.
+  listenForInput(window);
 }
 
 function wake(): void {

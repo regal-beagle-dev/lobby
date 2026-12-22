@@ -8,8 +8,19 @@ import { device, rememberJoined } from './store';
 
 const NOT_JOINED = "This device hasn't joined the arcade";
 
+let joining: Promise<void> | undefined;
+
 /** Joins, or joins again. It rejects if conduit can't be reached or won't have the device. */
-export async function join(): Promise<void> {
+export function join(): Promise<void> {
+  // A page that has just opened can want to join for two reasons at once: because it opened,
+  // and because a game asked for the players. One join does for both.
+  joining ??= joinOnce().finally(() => {
+    joining = undefined;
+  });
+  return joining;
+}
+
+async function joinOnce(): Promise<void> {
   const { id } = await device();
   const answer = await call('PUT', `/devices/${id}`);
   if (answer.status !== 204) {
