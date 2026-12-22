@@ -1,3 +1,89 @@
 # lobby
 
 The arcade's front page, and the home of `jamma`, the script every game loads.
+
+What both do is written down in the arcade repository, in
+[`docs/api.md`](https://github.com/regal-beagle-dev/arcade/blob/main/docs/api.md). That page
+is the contract: it changes first, and this code follows. How they are built, and in what
+order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWzwubp9Xq4BAivNg).
+
+## What works so far
+
+- The lobby, at `/`, is a placeholder where the shelf of games will be.
+- `jamma`, at `/jamma.js`, is a module a game can import. It has no calls yet.
+
+## What is where
+
+| Path                   | What it is                                                                  |
+| ---------------------- | --------------------------------------------------------------------------- |
+| `lobby/`               | The lobby: React, with TanStack Router for its pages. `index.html` loads it |
+| `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module         |
+| `tests/`               | Browser tests, run by Playwright in Chromium and WebKit                     |
+| `nginx/`, `Dockerfile` | The image: nginx serving the built files                                    |
+| `bin/`                 | Scripts that check the image and the pinned versions                        |
+
+Unit tests sit beside the code they test, as `*.test.ts`.
+
+## Run it
+
+You need [mise](https://mise.jdx.dev/), which installs the Node named in `mise.toml`,
+[pnpm](https://pnpm.io/installation), and Docker for the image. Any pnpm 12 will do: it
+switches itself to the version `package.json` names.
+
+```sh
+mise install
+pnpm install
+pnpm dev                            # the lobby, rebuilt as you edit
+```
+
+`pnpm dev` doesn't serve `/jamma.js`. To see everything as the image serves it:
+
+```sh
+pnpm build                          # the lobby, then jamma, into dist/
+pnpm preview                        # serves dist/ at http://localhost:4173
+```
+
+## Check it
+
+```sh
+pnpm lint                           # Biome: lint and format. `pnpm format` fixes what it can
+pnpm typecheck
+pnpm test                           # unit tests, with Vitest
+pnpm exec playwright install chromium webkit   # once, and again after Playwright changes version
+pnpm test:browser                   # builds, then runs the browser tests
+```
+
+CI runs the same commands on every pull request, then builds the image and checks it.
+
+## The container
+
+One image of plain files, served by nginx on port 8080 as user 101. Nothing in it runs Node.
+
+```sh
+docker build -t lobby:dev .
+bin/smoke-image lobby:dev           # runs the image and checks what the arcade counts on
+```
+
+- `/` is the lobby and `/jamma.js` is jamma.
+- Everything is served with `Cache-Control: no-cache`, so a new `jamma` reaches every game
+  as soon as it ships. Only the lobby's own files under `/assets/`, which have a hash in
+  their names, are kept by the browser.
+- A file that isn't there is a 404.
+- It runs with a read-only filesystem, as long as `/tmp` can be written to.
+- It needs no settings and reads nothing from the environment.
+
+A tag such as `v1.0.0` publishes `ghcr.io/regal-beagle-dev/lobby:v1.0.0`, for amd64 and
+arm64, after every check has passed.
+
+## Versions
+
+Every version is pinned: packages in `pnpm-lock.yaml`, images in the `Dockerfile`, and
+actions in `.github/workflows/` by commit. Dependabot proposes new ones each week, and
+merging its pull request is the upgrade.
+
+pnpm's own version is the `packageManager` line in `package.json`. CI and the image's build
+both read it from there, and `pnpm-lock.yaml` records it too.
+
+Node's version is written twice, in `mise.toml` and in the `Dockerfile`, and Dependabot can
+only change the second. `bin/check-node-version` fails in CI until the two match, so a pull
+request that moves Node needs the same version put in `mise.toml`.

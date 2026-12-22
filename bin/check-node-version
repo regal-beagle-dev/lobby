@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Node's version is written twice: in mise.toml, for laptops and CI, and in the Dockerfile,
+# for the image's build. Dependabot can only change the Dockerfile's. This fails when the
+# two differ, so the tests never run on one Node while the image is built with another.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+in_mise="$(sed -n 's/^node = "\(.*\)"$/\1/p' mise.toml)"
+in_image="$(sed -n 's/^FROM .*node:\([0-9][0-9.]*\)-.*/\1/p' Dockerfile)"
+
+[ -n "$in_mise" ] || { echo "Found no Node version in mise.toml" >&2; exit 1; }
+[ -n "$in_image" ] || { echo "Found no Node version in the Dockerfile" >&2; exit 1; }
+
+if [ "$in_mise" != "$in_image" ]; then
+  echo "Node is $in_mise in mise.toml and $in_image in the Dockerfile. Make them the same." >&2
+  exit 1
+fi
+echo "Node is $in_mise in both mise.toml and the Dockerfile."

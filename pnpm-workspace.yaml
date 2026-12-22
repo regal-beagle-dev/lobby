@@ -1,0 +1,4 @@
+# pnpm's settings for this project. There is one package and no workspace.
+
+# Every version is pinned: `pnpm add <package>` writes the exact version, with no ^ or ~.
+saveExact: true
