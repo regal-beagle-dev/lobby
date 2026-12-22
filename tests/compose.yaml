@@ -1,0 +1,46 @@
+# The real conduit and its database, for the browser tests, here and in CI.
+# Nothing is kept: the database lives in memory and is gone when the containers stop.
+# Never point a test at the arcade itself. Everything conduit receives is kept forever.
+name: lobby-tests
+
+services:
+  conduit-db:
+    # Postgres stays at 18.7 by hand, to match the lab. Dependabot is told to leave it.
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_USER: conduit
+      POSTGRES_PASSWORD: conduit
+      POSTGRES_DB: conduit
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # Over TCP, which Postgres only answers once it has finished setting itself up.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username conduit --dbname conduit"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  conduit:
+    image: ghcr.io/regal-beagle-dev/conduit:v1.0.0@sha256:51092c45c0e89ebaf5c6b516544c49c326facbbea9dcb87e55eeabb910336f81
+    depends_on:
+      conduit-db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: only-for-tests-and-never-a-real-key
+      DATABASE_URL: postgres://conduit:conduit@conduit-db:5432/conduit
+      # The lobby and conduit share one origin: the preview server, which passes /api/ on
+      # to conduit. conduit refuses writes from anywhere else.
+      DJANGO_ALLOWED_HOSTS: localhost
+      ARCADE_ORIGIN: http://localhost:4173
+    ports:
+      - "127.0.0.1:4174:8080"
+    healthcheck:
+      # conduit brings its database up to date before it serves, so "started" isn't "ready".
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"
+      interval: 1s
+      timeout: 3s
+      retries: 60

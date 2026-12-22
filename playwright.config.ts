@@ -5,6 +5,8 @@ const origin = 'http://localhost:4173';
 
 export default defineConfig({
   testDir: 'tests',
+  // The real conduit, which the preview server passes /api/ on to.
+  globalSetup: './tests/conduit.ts',
   fullyParallel: true,
   // A test.only left in by mistake fails CI, so it can't quietly skip the rest.
   forbidOnly: !!process.env.CI,

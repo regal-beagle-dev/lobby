@@ -23,6 +23,15 @@ updates:
     schedule:
       interval: weekly
 
+  # The conduit the browser tests run against, in tests/compose.yaml.
+  - package-ecosystem: docker-compose
+    directory: /tests
+    schedule:
+      interval: weekly
+    ignore:
+      # Postgres stays at 18.7 by hand, to match the lab.
+      - dependency-name: postgres
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

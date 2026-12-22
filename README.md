@@ -11,30 +11,42 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
 
 - The lobby, at `/`, is a placeholder where the shelf of games will be.
 - `jamma`, at `/jamma.js`, is a module a game can import. It has no calls yet.
+- The device store. Opening the lobby, or any game that loads `jamma`, joins the device to
+  the arcade under an id it made itself, and sends whatever the device is holding. A write
+  goes into the browser's IndexedDB before it is sent, and is forgotten only once conduit
+  has it. With no connection it waits, and is sent when the connection is back or a page is
+  next opened. One that conduit refuses for good is kept, marked with conduit's reason.
 
 ## What is where
 
-| Path                   | What it is                                                                  |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `lobby/`               | The lobby: React, with TanStack Router for its pages. `index.html` loads it |
-| `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module         |
-| `tests/`               | Browser tests, run by Playwright in Chromium and WebKit                     |
-| `nginx/`, `Dockerfile` | The image: nginx serving the built files                                    |
-| `bin/`                 | Scripts that check the image and the pinned versions                        |
+| Path                   | What it is                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `lobby/`               | The lobby: React, with TanStack Router for its pages. `index.html` loads it      |
+| `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module              |
+| `tests/`               | Browser tests, run by Playwright in Chromium and WebKit against the real conduit |
+| `nginx/`, `Dockerfile` | The image: nginx serving the built files                                         |
+| `bin/`                 | Scripts that check the image and the pinned versions                             |
 
 Unit tests sit beside the code they test, as `*.test.ts`.
 
 ## Run it
 
 You need [mise](https://mise.jdx.dev/), which installs the Node named in `mise.toml`,
-[pnpm](https://pnpm.io/installation), and Docker for the image. Any pnpm 12 will do: it
-switches itself to the version `package.json` names.
+[pnpm](https://pnpm.io/installation), and Docker, for conduit and for the image. Any pnpm 12
+will do: it switches itself to the version `package.json` names.
 
 ```sh
 mise install
 pnpm install
-pnpm dev                            # the lobby, rebuilt as you edit
+pnpm conduit                        # the real conduit and its database, in Docker
+pnpm dev                            # the lobby at http://localhost:4173, rebuilt as you edit
 ```
+
+`pnpm conduit` runs `ghcr.io/regal-beagle-dev/conduit` from `tests/compose.yaml`, with a
+database that lives in memory and is empty every time. `pnpm conduit:stop` takes it down.
+The dev server passes `/api/` on to it, so the lobby and the API share one origin, as they do
+in the arcade. conduit refuses a write from any other origin, so that port can't be changed
+in one place only.
 
 `pnpm dev` doesn't serve `/jamma.js`. To see everything as the image serves it:
 
@@ -42,6 +54,8 @@ pnpm dev                            # the lobby, rebuilt as you edit
 pnpm build                          # the lobby, then jamma, into dist/
 pnpm preview                        # serves dist/ at http://localhost:4173
 ```
+
+Never point any of this at the arcade itself. Everything conduit receives is kept forever.
 
 ## Check it
 
@@ -52,6 +66,14 @@ pnpm test                           # unit tests, with Vitest
 pnpm exec playwright install chromium webkit   # once, and again after Playwright changes version
 pnpm test:browser                   # builds, then runs the browser tests
 ```
+
+The browser tests need Docker. They start conduit themselves and stop it afterwards, or use
+the one `pnpm conduit` started. They also build two things only they use, test hooks and a
+stand-in game, which `pnpm build` leaves out, so neither is in the image.
+
+conduit marks its cookie `Secure`, and the tests run over plain `http://localhost`. Chromium
+keeps the cookie there, and so does WebKit on a Mac. WebKit on Linux drops it, so in CI the
+tests that need conduit run in Chromium and are skipped in WebKit. On a Mac they run in both.
 
 CI runs the same commands on every pull request, then builds the image and checks it.
 
