@@ -31,7 +31,7 @@ test('jamma has the calls the contract gives a game so far', () => {
 
 test('a run has the calls the contract gives it, and so does a question', () => {
   const run = jamma.start({ version: 'v1' });
-  expect(Object.keys(run).sort()).toEqual(['ask', 'finish', 'level']);
+  expect(Object.keys(run).sort()).toEqual(['ask', 'award', 'finish', 'level']);
   expect(Object.keys(run.ask({})).sort()).toEqual(['pick', 'timeUp']);
 });
 
@@ -56,6 +56,7 @@ test('no call throws or rejects, even when nothing works', async () => {
   vi.stubGlobal('location', { pathname: '/play/test-game/' });
   const run = jamma.start({ version: 'v1' });
   expect(run.level('maze', 'started')).toBeUndefined();
+  expect(run.award('head.party-hat')).toBeUndefined();
   const question = run.ask({ question: '7 × 8', correct: '56' });
   expect(question.pick('54')).toBeUndefined();
   expect(question.timeUp()).toBeUndefined();

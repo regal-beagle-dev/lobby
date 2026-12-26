@@ -316,6 +316,39 @@ export async function stopPlaying(session: Id<'ses'>): Promise<boolean> {
   return wasPlaying;
 }
 
+/** What this device knows a player has, or nothing if it has never been told. */
+export async function knownItems(player: string): Promise<string[] | undefined> {
+  const transaction = (await open()).transaction('settings', 'readonly');
+  const items = (await answer(transaction.objectStore('settings').get(`items:${player}`))) as
+    | string[]
+    | undefined;
+  await finished(transaction);
+  return items;
+}
+
+export async function rememberItems(player: string, items: string[]): Promise<void> {
+  const transaction = await changing('settings');
+  transaction.objectStore('settings').put([...new Set(items)], `items:${player}`);
+  await finished(transaction);
+}
+
+/**
+ * Whether this device has ever been given a player's whole list. Until it has, what it
+ * knows is only what was won here, and the rest of the list would all look new.
+ */
+export async function heardAllItems(player: string): Promise<boolean> {
+  const transaction = (await open()).transaction('settings', 'readonly');
+  const heard = await answer(transaction.objectStore('settings').get(`items-heard:${player}`));
+  await finished(transaction);
+  return heard === true;
+}
+
+export async function noteAllItemsHeard(player: string): Promise<void> {
+  const transaction = await changing('settings');
+  transaction.objectStore('settings').put(true, `items-heard:${player}`);
+  await finished(transaction);
+}
+
 // One copy for each player in each game, and one for a game played with nobody picked.
 const saveKey = (game: string, player: string | undefined) => `save:${game}:${player ?? 'nobody'}`;
 

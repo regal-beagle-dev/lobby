@@ -9,9 +9,15 @@ let playing: typeof import('./playing');
 let store: typeof import('./store');
 let view: typeof import('./view');
 
+// The card draws on a page, which a unit test doesn't have. This stands in for it, and
+// keeps what it was asked to show.
+let cards: { item: { id: string }; avatar?: unknown }[];
+
 async function openPage(address = '/play/test-game/'): Promise<void> {
   vi.stubGlobal('location', { pathname: address });
   vi.resetModules();
+  cards = [];
+  vi.doMock('./card', () => ({ unlocked: (shown: (typeof cards)[number]) => cards.push(shown) }));
   store = await import('./store');
   playing = await import('./playing');
   view = await import('./view');
@@ -515,4 +521,82 @@ test('no call throws, even when the store cannot be opened', async () => {
   await settle();
 
   expect(sent()).toEqual([]);
+});
+
+test('an award is recorded as an event that carries its item', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun({ version: 'v1' });
+
+  run.level('maze', 'started');
+  run.award('head.party-hat');
+  run.finish({ outcome: 'won' });
+  await settle();
+
+  expect(sentEvents().map(({ seq, type, item }) => ({ seq, type, item }))).toEqual([
+    { seq: 1, type: 'level', item: undefined },
+    { seq: 2, type: 'award', item: 'head.party-hat' },
+    { seq: 3, type: 'finish', item: undefined },
+  ]);
+});
+
+test('an award made after the finish is lost, as the contract warns', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun({ version: 'v1' });
+
+  run.finish({ outcome: 'won' });
+  run.award('head.party-hat');
+  await settle();
+
+  expect(sentEvents().map((event) => event.type)).toEqual(['finish']);
+  expect(cards).toEqual([]);
+});
+
+test('the card shows the first time a player gets an item, wearing it, and not again', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun({ version: 'v1' });
+
+  run.award('head.party-hat');
+  await settle();
+  run.award('head.party-hat');
+  await settle();
+
+  expect(cards.map((card) => card.item.id)).toEqual(['head.party-hat']);
+  expect(cards[0]?.avatar).toEqual(ada.avatar);
+  // Both are recorded all the same.
+  expect(sentEvents().filter((event) => event.type === 'award')).toHaveLength(2);
+  expect(await store.knownItems(ada.id)).toEqual(['head.party-hat']);
+});
+
+test('a device that already knows the player has the item shows no card', async () => {
+  await store.rememberItems(ada.id, ['head.party-hat']);
+  await playing.pick(ada.id);
+
+  runs.startRun({ version: 'v1' }).award('head.party-hat');
+  await settle();
+
+  expect(cards).toEqual([]);
+});
+
+test('a free item, and one the list doesn’t have, are recorded and shown no card', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun({ version: 'v1' });
+
+  run.award('top.tee');
+  run.award('tail.fox');
+  await settle();
+
+  expect(sentEvents().map((event) => event.item)).toEqual(['top.tee', 'tail.fox']);
+  expect(cards).toEqual([]);
+});
+
+test('with nobody picked the award waits in the held run, and no card shows', async () => {
+  const run = runs.startRun({ version: 'v1' });
+
+  run.award('head.party-hat');
+  await settle();
+
+  expect(cards).toEqual([]);
+  expect(sentEvents()).toEqual([]);
+  const waiting = (await store.held()).filter((write) => write.path.endsWith('/events'));
+  expect(waiting).toHaveLength(1);
 });

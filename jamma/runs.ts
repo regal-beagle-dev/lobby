@@ -8,7 +8,10 @@
 // Every call here returns at once. What it records is written to the device first, in the
 // order the game called, and the outbox sends it when it can.
 
+import { itemCalled } from './avatar/items';
+import { unlocked } from './card';
 import { gameHere } from './game';
+import { justWon } from './held';
 import { newId } from './ids';
 import { send } from './outbox';
 import { nowPlaying } from './playing';
@@ -45,6 +48,8 @@ export type Finish = {
 export type Run = {
   /** The player reached or left a level, chapter or stage. */
   level(level: string, outcome: 'started' | 'passed' | 'failed'): void;
+  /** The player won an item for their avatar. jamma shows the card. Call it before finish. */
+  award(item: string): void;
   /** The game is showing a question. Its time starts now. */
   ask(asked: Asked): Question;
   /** The run is over. Nothing called on it afterwards is recorded. */
@@ -54,6 +59,7 @@ export type Run = {
 /** A run that records nothing, for a page that isn't a game or a jamma that can't work. */
 export const noRun: Run = {
   level() {},
+  award() {},
   ask: () => ({ pick() {}, timeUp() {} }),
   finish() {},
 };
@@ -83,6 +89,18 @@ export function startRun(about?: { version?: unknown }): Run {
     })
     .then(send, () => {});
 
+  // The card for an item this device hasn't seen this player get. With nobody picked there
+  // is nobody to show it to: the award waits in the held run for whoever the run is given to.
+  async function celebrate(item: string): Promise<void> {
+    await runWritten;
+    const playing = nobodyPlaying ? undefined : await nowPlaying();
+    const won = itemCalled(item);
+    if (!playing || !won) return;
+    const fresh = await justWon(playing.player.id, item);
+    // Everyone has a free item already, so there is nothing to unlock.
+    if (fresh && won.cost !== 0) unlocked({ item: won, avatar: playing.player.avatar });
+  }
+
   function record(type: string, fields: Record<string, unknown>): void {
     if (over) return;
     // The number is taken even if the event then can't be written down. The gap it leaves
@@ -107,6 +125,14 @@ export function startRun(about?: { version?: unknown }): Run {
   return {
     level(level, outcome) {
       quietly(() => record('level', { level, outcome }));
+    },
+
+    award(item) {
+      quietly(() => {
+        if (over) return;
+        record('award', { item });
+        celebrate(item).catch(() => {});
+      });
     },
 
     ask(asked) {

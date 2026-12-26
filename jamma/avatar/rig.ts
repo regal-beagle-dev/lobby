@@ -24,6 +24,20 @@ export const SLOTS = [
 
 export type Slot = (typeof SLOTS)[number];
 
+/** The part of the canvas that shows a slot's items close up, as `x y width height`. */
+export const VIEWS: Record<Slot, string> = {
+  body: '0 0 240 320',
+  hair: '10 4 220 220',
+  face: '50 34 140 140',
+  top: '40 130 160 160',
+  bottom: '50 180 140 140',
+  feet: '70 216 100 100',
+  head: '10 -10 220 220',
+  eyes: '50 34 140 140',
+  waist: '60 160 120 120',
+  hand: '80 50 160 270',
+};
+
 /** The dark line around every shape, so the character reads on a light page or a dark one. */
 export const LINE = '#1d2136';
 

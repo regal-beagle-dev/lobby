@@ -7,7 +7,7 @@ import { BRIGHT, HAIR, SKIN } from '../jamma/avatar/colors';
 import { PLAIN } from '../jamma/avatar/draw';
 import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn, slotOf } from '../jamma/avatar/items';
-import type { Slot } from '../jamma/avatar/rig';
+import { type Slot, VIEWS } from '../jamma/avatar/rig';
 
 /** An avatar as the contract keeps it. */
 export type Avatar = Record<string, { item: string; color?: string }>;
@@ -17,16 +17,16 @@ export type Avatar = Record<string, { item: string; color?: string }>;
  * things that are won. `view` is the part of the picture a rack's choices are shown in.
  */
 export const RACKS = [
-  { slot: 'body', name: 'Skin', view: '0 0 240 320' },
-  { slot: 'hair', name: 'Hair', view: '10 4 220 220' },
-  { slot: 'face', name: 'Face', view: '50 34 140 140' },
-  { slot: 'top', name: 'Top', view: '40 130 160 160' },
-  { slot: 'bottom', name: 'Bottom', view: '50 180 140 140' },
-  { slot: 'feet', name: 'Shoes', view: '70 216 100 100' },
-  { slot: 'head', name: 'Hat', view: '10 -10 220 220' },
-  { slot: 'eyes', name: 'Glasses', view: '50 34 140 140' },
-  { slot: 'waist', name: 'Belt', view: '60 160 120 120' },
-  { slot: 'hand', name: 'Hold', view: '80 50 160 270' },
+  { slot: 'body', name: 'Skin', view: VIEWS.body },
+  { slot: 'hair', name: 'Hair', view: VIEWS.hair },
+  { slot: 'face', name: 'Face', view: VIEWS.face },
+  { slot: 'top', name: 'Top', view: VIEWS.top },
+  { slot: 'bottom', name: 'Bottom', view: VIEWS.bottom },
+  { slot: 'feet', name: 'Shoes', view: VIEWS.feet },
+  { slot: 'head', name: 'Hat', view: VIEWS.head },
+  { slot: 'eyes', name: 'Glasses', view: VIEWS.eyes },
+  { slot: 'waist', name: 'Belt', view: VIEWS.waist },
+  { slot: 'hand', name: 'Hold', view: VIEWS.hand },
 ] as const satisfies readonly { slot: Slot; name: string; view: string }[];
 
 export type Rack = (typeof RACKS)[number];
