@@ -1,0 +1,68 @@
+import { expect, test } from 'vitest';
+import { isColor } from './colors';
+import { art, itemCalled, items, itemsIn, slotOf } from './items';
+import list from './items.json' with { type: 'json' };
+import { SLOTS } from './rig';
+
+// docs/api.md, "Items": a slot in lowercase letters, a dot, and a name of lowercase letters,
+// digits and hyphens, at most 40 characters in all.
+const ID = /^[a-z]+\.[a-z0-9-]+$/;
+
+test('every id is shaped as the contract says, and no two are the same', () => {
+  for (const item of items) {
+    expect(item.id).toMatch(ID);
+    expect(item.id.length).toBeLessThanOrEqual(40);
+  }
+  expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
+});
+
+test('every item goes in one of the contract’s slots, and every slot has something', () => {
+  for (const item of items) expect(SLOTS).toContain(slotOf(item));
+  for (const slot of SLOTS) expect(itemsIn(slot).length).toBeGreaterThan(0);
+});
+
+test('a cost is 0, a whole number of points up to 10000, or null', () => {
+  for (const { cost } of items) {
+    if (cost === null) continue;
+    expect(Number.isInteger(cost)).toBe(true);
+    expect(cost).toBeGreaterThanOrEqual(0);
+    expect(cost).toBeLessThanOrEqual(10_000);
+  }
+});
+
+test('a new player can be dressed for free, and hats, glasses, belts and held things are earned', () => {
+  for (const slot of ['body', 'hair', 'face', 'top', 'bottom', 'feet'] as const) {
+    expect(itemsIn(slot).some((item) => item.cost === 0)).toBe(true);
+  }
+  for (const slot of ['head', 'eyes', 'waist', 'hand'] as const) {
+    expect(itemsIn(slot).every((item) => item.cost !== 0)).toBe(true);
+  }
+});
+
+test('an item’s art names only the colors a picture fills in', () => {
+  const known = ['{tint}', '{shade}', '{light}', '{skin}', '{line}'];
+  for (const item of items) {
+    const art = (item.back ?? '') + item.front;
+    for (const word of art.match(/\{[^}]*\}/g) ?? []) expect(known).toContain(word);
+    if (item.color === undefined) expect(art).not.toMatch(/\{(tint|shade|light)\}/);
+    else expect(isColor(item.color)).toBe(true);
+  }
+});
+
+test('an item is found by its id, and nothing else is', () => {
+  expect(itemCalled('head.wizard-hat')?.name).toBe('Wizard hat');
+  for (const id of ['head.no-such-hat', '', null, 7, { id: 'head.cap' }]) {
+    expect(itemCalled(id)).toBeUndefined();
+  }
+});
+
+test('the list says each item’s id, name and cost, and nothing else', () => {
+  for (const listed of list.items) expect(Object.keys(listed)).toEqual(['id', 'name', 'cost']);
+  expect(list.items).toContainEqual({ id: 'top.tee', name: 'T-shirt', cost: 0 });
+  expect(list.items).toContainEqual({ id: 'head.party-hat', name: 'Party hat', cost: null });
+});
+
+test('everything on the list has been drawn, and everything drawn is on the list', () => {
+  expect(list.items.map((listed) => listed.id).sort()).toEqual(Object.keys(art).sort());
+  expect(items).toHaveLength(list.items.length);
+});

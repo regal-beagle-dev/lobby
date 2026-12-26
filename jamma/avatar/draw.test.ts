@@ -1,0 +1,101 @@
+import { expect, test } from 'vitest';
+import { picture } from './draw';
+
+const plain = picture({});
+
+test('a picture is one svg element, with every color filled in', () => {
+  expect(plain).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 240 320"/);
+  expect(plain).toMatch(/<\/svg>$/);
+  expect(plain).not.toContain('{');
+});
+
+test('a player who hasn’t dressed is the plain character, in a body, a face and clothes', () => {
+  expect(plain).toBe(
+    picture({
+      body: { item: 'body.round' },
+      face: { item: 'face.smile' },
+      top: { item: 'top.tee' },
+      bottom: { item: 'bottom.shorts' },
+    }),
+  );
+});
+
+test.each([null, undefined, 7, 'head.cap', [], [{ item: 'head.cap' }]])(
+  'an avatar that isn’t one (%j) is drawn as the plain character',
+  (avatar) => {
+    expect(picture(avatar)).toBe(plain);
+  },
+);
+
+test.each([
+  ['an item nobody has drawn', { head: { item: 'head.no-such-hat' } }],
+  ['an item in another item’s slot', { head: { item: 'hand.oak-staff' } }],
+  ['a slot the rig doesn’t have', { tail: { item: 'tail.fox' } }],
+  ['a slot with no item', { head: { color: '#6a3fa0' } }],
+  ['a slot that isn’t an object', { head: 'head.cap' }],
+])('%s is left off, and the rest is drawn', (_what, avatar) => {
+  expect(picture(avatar)).toBe(plain);
+});
+
+test('an item is drawn in the color the player chose', () => {
+  const drawn = picture({ top: { item: 'top.tee', color: '#123456' } });
+  expect(drawn).toContain('#123456');
+  expect(drawn).not.toBe(plain);
+});
+
+test('the body’s color is the skin, and a hand holding something is that color too', () => {
+  const drawn = picture({
+    body: { item: 'body.round', color: '#4a2c1a' },
+    hand: { item: 'hand.oak-staff' },
+  });
+  expect(drawn.split('#4a2c1a').length).toBeGreaterThan(10);
+  expect(drawn).not.toContain('#dea77c');
+});
+
+test.each(['red', '#12345', '"><script>alert(1)</script>', 7, null])(
+  'a color that isn’t one (%j) is ignored, and never reaches the picture',
+  (color) => {
+    expect(picture({ top: { item: 'top.tee', color } })).toBe(plain);
+  },
+);
+
+test('a hat that covers the hair hides the hair above its brim, and a crown doesn’t', () => {
+  const hair = { hair: { item: 'hair.spiky' } };
+  const capped = picture({ ...hair, head: { item: 'head.cap' } });
+  expect(capped).toMatch(/<clipPath id="(jamma-under-hat-\d+)"><rect x="0" y="74"/);
+  expect(capped.match(/clip-path="url\(#jamma-under-hat-\d+\)"/g)).toHaveLength(1);
+
+  expect(picture({ ...hair, head: { item: 'head.crown' } })).not.toContain('clip');
+});
+
+test('each picture’s clip has a name of its own', () => {
+  const capped = { hair: { item: 'hair.long' }, head: { item: 'head.cap' } };
+  const name = (drawn: string) => /clipPath id="([^"]+)"/.exec(drawn)?.[1];
+  expect(name(picture(capped))).not.toBe(name(picture(capped)));
+});
+
+test('long hair is drawn behind the body, and its fringe in front of the face', () => {
+  const drawn = picture({ hair: { item: 'hair.long', color: '#abcdef' } });
+  const body = drawn.indexOf('<ellipse cx="120" cy="98"');
+  expect(drawn.indexOf('#abcdef')).toBeLessThan(body);
+  expect(drawn.lastIndexOf('#abcdef')).toBeGreaterThan(body);
+});
+
+test('with a label the picture is an image with that name, and without one it is decoration', () => {
+  expect(picture({}, { label: 'Comet' })).toContain(' role="img" aria-label="Comet"');
+  expect(picture({}, { label: 'A "<b>" & co' })).toContain(
+    'aria-label="A &quot;&lt;b>&quot; &amp; co"',
+  );
+  expect(plain).toContain(' aria-hidden="true"');
+});
+
+test('an image says how big it is, and an element leaves that to its page', () => {
+  expect(picture({}, { size: { width: 480, height: 640 } })).toContain(
+    'viewBox="0 0 240 320" width="480" height="640"',
+  );
+  expect(plain).not.toContain('width="480"');
+});
+
+test('part of the canvas can be shown, for a close look at one slot', () => {
+  expect(picture({}, { view: '20 0 200 200' })).toContain('viewBox="20 0 200 200"');
+});
