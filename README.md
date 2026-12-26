@@ -14,9 +14,13 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   `/play/<game>/`. A game that says nothing about itself is still on the shelf, under its
   folder's name. Picking a player happens in each game, so the shelf doesn't ask. A link at
   the top, with the players' faces on it, leads to their page.
+- The arcade is light or dark as the device is set. A button at the foot of the shelf
+  changes it, and the device remembers the choice. `jamma` puts that choice on every page
+  that loads it, as `data-look` on the root element, so a game looks the way the lobby
+  does. With no choice made it sets nothing, and the page follows the device.
 - The players, at `/players`: everyone in the group, drawn, and a box to add someone. A new
-  player types their name, presses "Begin", and is made with a starting look out of what is free,
-  and the browser's time zone. Anyone at home can add one.
+  player types their name, presses "Begin", and is made with a starting look out of what
+  is free, and the browser's time zone. Anyone at home can add one.
 - A player's dressing room, at `/players/<player>`. The player stands on one side, and
   beside them is a rack for each slot: skin, hair, face, top, bottom, shoes, hat, glasses,
   belt and something to hold.
@@ -24,8 +28,10 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     it off, where a slot can go empty: a body, a face and clothes can't.
   - Colors sit under the rack, and "Any color" opens the browser's own picker.
   - "Surprise me" is a new outfit out of what the player can wear, on the same body.
-  - Every change shows at once and is saved a moment later, as the whole avatar. If it
-    can't be saved, the page says so and offers to try again.
+  - Every change shows at once and is saved a moment later, as the whole avatar. There is
+    no Save button, so the page says "Saved! Your avatar is safe." each time. If a change
+    can't be saved, it says so instead and offers to try again.
+  - "Back to the arcade" is a button, on this page and on the players' page.
   - An item that isn't free is shown locked. conduit can't yet say what a player has won,
     so for now that is every hat, pair of glasses, belt and thing to hold.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
