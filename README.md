@@ -15,7 +15,7 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   folder's name. Picking a player happens in each game, so the shelf doesn't ask. A link at
   the top, with the players' faces on it, leads to their page.
 - The players, at `/players`: everyone in the group, drawn, and a box to add someone. A new
-  player types what they are called and is made with a starting look out of what is free,
+  player types their name, presses "Begin", and is made with a starting look out of what is free,
   and the browser's time zone. Anyone at home can add one.
 - A player's dressing room, at `/players/<player>`. The player stands on one side, and
   beside them is a rack for each slot: skin, hair, face, top, bottom, shoes, hat, glasses,

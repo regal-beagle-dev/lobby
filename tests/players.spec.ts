@@ -43,8 +43,8 @@ test('a kid adds themselves and arrives in their dressing room, already dressed'
   await openAsNewDevice(page, '/players');
   const nickname = aNickname();
 
-  await page.getByLabel('What are you called?').fill(`  ${nickname} `);
-  await page.getByRole('button', { name: 'Make me' }).click();
+  await page.getByLabel("What's your name?").fill(`  ${nickname} `);
+  await page.getByRole('button', { name: 'Begin' }).click();
 
   await expect(page).toHaveURL(/\/players\/plr_[0-9A-Za-z]{24}$/);
   await expect(page.getByRole('heading', { name: nickname })).toBeVisible();
@@ -69,8 +69,8 @@ test('a nickname someone already has is refused, in conduit’s own words', asyn
   await openAsNewDevice(page, '/players');
   const taken = await addPlayer(page);
 
-  await page.getByLabel('What are you called?').fill(taken.nickname.toLowerCase());
-  await page.getByRole('button', { name: 'Make me' }).click();
+  await page.getByLabel("What's your name?").fill(taken.nickname.toLowerCase());
+  await page.getByRole('button', { name: 'Begin' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Another player already has that nickname');
   await expect(page).toHaveURL(/\/players$/);
