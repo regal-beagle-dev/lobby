@@ -1,6 +1,20 @@
+import { readFileSync } from 'node:fs';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+// The contract: the lobby keeps the list of items an avatar can wear, at /avatar/items.json.
+// It is the very file jamma reads its list from, so the two can't disagree.
+const avatarItems = (): Plugin => ({
+  name: 'avatar-items',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'avatar/items.json',
+      source: readFileSync(new URL('./jamma/avatar/items.json', import.meta.url)),
+    });
+  },
+});
 
 // The lobby: index.html and everything it loads, built into dist/.
 // jamma is built after it, into the same folder, by vite.jamma.config.ts.
@@ -10,7 +24,7 @@ export default defineConfig({
   // conduit marks its cookies Secure, as it should, and the arcade is served over https. So
   // the dev and preview servers are too, with a certificate made here that no browser
   // trusts: over plain http, Safari on anything but a Mac throws those cookies away.
-  plugins: [react(), basicSsl()],
+  plugins: [react(), basicSsl(), avatarItems()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

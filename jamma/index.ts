@@ -10,6 +10,7 @@
  * repository describes it.
  */
 
+import { avatar, avatarUrl } from './avatar';
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
 import { load, save } from './saves';
@@ -24,6 +25,16 @@ export const jamma = {
   pick: (who: string | { id: string }) => pick(who).catch(() => null),
   /** Who is playing on this device, or null. */
   player: () => player().catch(() => null),
+  /** An element that draws a player, for the menu or anywhere else on the page. */
+  avatar: (who?: { avatar?: unknown } | null): Element | undefined => {
+    try {
+      return avatar(who);
+    } catch {
+      return undefined;
+    }
+  },
+  /** The same picture as an image's address, for a canvas or an engine. */
+  avatarUrl: (who?: { avatar?: unknown } | null) => avatarUrl(who).catch(() => ''),
   /** The game's Stop button: ends the session. */
   stop: (): void => quietly(stop),
   /** Names the function that returns the game to its menu after 30 minutes with no input. */

@@ -61,8 +61,24 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A save conduit refuses, such as one over 64 KB, is kept on the device with the reason.
     It still loads there, and nowhere else.
 
-`tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu,
-"Start new" and "Continue", one level with one question, a save that counts the wins, and a
+- Avatars. A player's `avatar` says what they wear: an item in a slot, and a color where
+  they chose one. `jamma.avatar(player)` gives a game an element that draws them, which the
+  game puts on its page and sizes. `await jamma.avatarUrl(player)` gives the same picture as
+  an image's address, for a game that draws on a canvas or runs in an engine. A game never
+  reads the avatar itself, so every game shows the same character.
+  - Everything is drawn in code, as SVG, to one rig: `jamma/avatar/rig.ts` is the canvas,
+    the limbs and the order of the slots, and every item is drawn to fit it.
+  - `jamma/avatar/items.json` is the list of items: each one's id, name and cost in points.
+    A cost of 0 is free to everyone, and `null` can only be won or given. The lobby serves
+    that file as `/avatar/items.json`. How each item is drawn is in `jamma/avatar/items/`,
+    under the same id.
+  - A new item is a line in the list and a drawing under the same id. A test fails if
+    either is missing. An id is never renamed, because players keep what they wear.
+  - A player with nothing on is the plain character. An item the list doesn't have, or a
+    color that isn't `#` and six hex digits, is left off the picture.
+
+`tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
+with each player drawn on it, "Start new" and "Continue", one level with one question, a save that counts the wins, and a
 Stop button. The browser tests play it, and it is never in the image.
 
 ## What is where
@@ -71,6 +87,7 @@ Stop button. The browser tests play it, and it is never in the image.
 | ---------------------- | -------------------------------------------------------------------------------- |
 | `lobby/`               | The lobby: React, with TanStack Router for its two pages. `index.html` loads it  |
 | `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module              |
+| `jamma/avatar/`        | The character: its rig, the list of items, how each is drawn, and the picture    |
 | `tests/`               | Browser tests, run by Playwright in Chromium and WebKit against the real conduit |
 | `nginx/`, `Dockerfile` | The image: nginx serving the built files                                         |
 | `bin/`                 | Scripts that check the image and the pinned versions                             |
@@ -144,6 +161,7 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 ```
 
 - `/` is the lobby and `/jamma.js` is jamma.
+- `/avatar/items.json` is the list of items an avatar can wear, for whatever else needs it.
 - `/games.json` is not in the image. The arcade keeps that list, and mounts it into the
   container as `/srv/arcade/games.json`. It looks like `{"games": ["tic-tac-toe"]}`: each
   name a game's folder under `/play/`, in the order they go on the shelf. Without it the
