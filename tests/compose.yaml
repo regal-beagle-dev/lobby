@@ -21,7 +21,7 @@ services:
       retries: 60
 
   conduit:
-    image: ghcr.io/regal-beagle-dev/conduit:v1.0.0@sha256:51092c45c0e89ebaf5c6b516544c49c326facbbea9dcb87e55eeabb910336f81
+    image: ghcr.io/regal-beagle-dev/conduit:v1.1.0@sha256:787587eb9da6bca7b8f71ceaa043d069398892e0c5bd0cd4dd0838aa19ecdab1
     depends_on:
       conduit-db:
         condition: service_healthy
