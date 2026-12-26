@@ -93,6 +93,16 @@ echo "ok: a missing file answers 404"
 [ "$(header /unsent Cache-Control)" = no-cache ] || fail "/unsent isn't served with no-cache"
 echo "ok: /unsent is the lobby's page too"
 
+# So are the players' page and each player's dressing room.
+for page in /players /players/plr_2EPRDw3pe1X3GnxBfUpHgo30; do
+  [ "$(status "$page")" = 200 ] || fail "$page didn't answer 200"
+  [[ "$(curl --silent "$url$page")" == *'<div id="root">'* ]] || fail "$page isn't the lobby's page"
+  [ "$(header "$page" Cache-Control)" = no-cache ] || fail "$page isn't served with no-cache"
+done
+[ "$(status /players/not-a-player)" = 404 ] || fail "/players/not-a-player didn't answer 404"
+[ "$(status /players/)" = 404 ] || fail "/players/ didn't answer 404"
+echo "ok: /players and a player's dressing room are the lobby's page too"
+
 [ "$(status /games.json)" = 200 ] || fail "/games.json isn't served from /srv/arcade"
 [[ "$(header /games.json Content-Type)" == application/json* ]] ||
   fail "/games.json isn't served as JSON"

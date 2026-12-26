@@ -7,6 +7,8 @@
   --soft: #9aa3c0;
   --warm: #ff7a59;
   --cool: #4fd1b5;
+  /* Behind a player: light enough that their dark outline shows against it. */
+  --stage: radial-gradient(circle at 50% 38%, #46548a, #28315a);
   color-scheme: dark;
 }
 
@@ -211,5 +213,241 @@ button.quiet {
 
   .card:hover {
     transform: none;
+  }
+}
+
+/* The players, standing in a row. Their cards are the shelf's cards, with a person in each. */
+.players {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.players li {
+  width: clamp(8rem, calc(50% - 0.5rem), 11rem);
+}
+
+.players .card img {
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: var(--stage);
+}
+
+.new-player {
+  width: min(100%, 24rem);
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  padding: 1.25rem;
+  border-radius: 1.4rem;
+  background: var(--tile);
+}
+
+.new-player label {
+  width: 100%;
+  display: grid;
+  gap: 0.4rem;
+  color: var(--soft);
+}
+
+input:not([type="color"]) {
+  width: 100%;
+  font: inherit;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--tile-hover);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: center;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.trouble {
+  margin: 0;
+  color: var(--warm);
+}
+
+/* The dressing room. On a wide screen the player stands on the left and the racks are
+   beside them. On a phone they stand on top. */
+.dressing-room .me {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+
+.dressing-room .mirror {
+  width: min(60vw, 15rem);
+  height: auto;
+  border-radius: 1.4rem;
+  background: var(--stage);
+}
+
+.racks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.racks button {
+  padding: 0.6rem 1rem;
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.racks button[aria-selected="true"] {
+  background: var(--cool);
+  color: var(--bg);
+}
+
+.dressing-room section {
+  width: min(100%, 40rem);
+}
+
+.rack {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.6rem;
+}
+
+.tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+  padding: 0.5rem 0.4rem 0.6rem;
+  border: 3px solid transparent;
+  background: var(--tile);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.rack .tile img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 0.8rem;
+  background: var(--stage);
+}
+
+/* A locked tile stays readable: only what is on it fades, and the lock doesn't. */
+.tile:disabled {
+  opacity: 1;
+}
+
+.tile:disabled img,
+.tile:disabled span {
+  opacity: 0.4;
+}
+
+.tile[aria-pressed="true"] {
+  border-color: var(--cool);
+}
+
+.tile:hover:not(:disabled) {
+  background: var(--tile-hover);
+}
+
+.lock {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--soft);
+}
+
+.colors {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.colors legend {
+  padding: 0 0 0.4rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.swatch {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 3px solid var(--tile-hover);
+  border-radius: 50%;
+}
+
+.swatch[aria-pressed="true"] {
+  border-color: var(--ink);
+  outline: 3px solid var(--cool);
+}
+
+.any-color {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.any-color input {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+@media (min-width: 52rem) {
+  .dressing-room {
+    grid-template-columns: 17rem 1fr;
+    column-gap: 2rem;
+    align-items: start;
+  }
+
+  .dressing-room h1,
+  .dressing-room .back,
+  .dressing-room .trouble {
+    grid-column: 1 / -1;
+  }
+
+  /* The player stays in view while a long rack scrolls beside them. */
+  .dressing-room .me {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    position: sticky;
+    top: 1rem;
+  }
+
+  .dressing-room .mirror {
+    width: 100%;
+  }
+
+  .dressing-room .racks,
+  .dressing-room section {
+    grid-column: 2;
   }
 }
