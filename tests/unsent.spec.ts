@@ -207,7 +207,7 @@ test('a device holding nothing says so, and the shelf says nothing about it', as
   await expect(page.getByRole('link', { name: 'Test Game' })).toBeVisible();
 });
 
-test('with no players yet, the lobby says who can add them', async ({ page }) => {
+test('with no players yet, the lobby says where to add one', async ({ page }) => {
   await playAsNobody(page);
   // As a device that has never heard of any player.
   await page.route('**/api/v1/players', (route) => route.fulfill({ json: { players: [] } }));
@@ -215,4 +215,6 @@ test('with no players yet, the lobby says who can add them', async ({ page }) =>
 
   await expect(whose(page)).toBeVisible();
   await expect(page.getByText('There are no players yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Add the first one' }).click();
+  await expect(page).toHaveURL(/\/players$/);
 });

@@ -128,7 +128,7 @@ function Whose({ run, title, players, onGiven }: WhoseProps) {
       </span>
       {players.length === 0 ? (
         <span className="reason">
-          There are no players yet. A grown-up can add them on the admin page.
+          There are no players yet. <Link to="/players">Add the first one</Link>, then come back.
         </span>
       ) : chosen ? (
         <div className="choices">
