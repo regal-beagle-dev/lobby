@@ -6,6 +6,7 @@
 
 import { sentence } from '../jamma/api';
 import { callAsDevice } from '../jamma/device';
+import type { Held } from '../jamma/held';
 import { knownPlayers, type Player, rememberPlayers } from '../jamma/store';
 import type { Avatar } from './outfit';
 
@@ -61,4 +62,19 @@ async function noted(player: Player): Promise<void> {
   await rememberPlayers(
     at < 0 ? [...known, player] : known.map((each) => (each.id === player.id ? player : each)),
   );
+}
+
+/**
+ * Buys an item with a player's points, at the cost the list gives it. The contract:
+ * `PUT /players/<player>/items/<item>` with `cost`, safe to repeat, and never undone. It
+ * rejects with a sentence to show, such as how many points the player has.
+ */
+export async function buy(player: string, item: string, cost: number): Promise<Held> {
+  const answer = await callAsDevice('PUT', `/players/${player}/items/${item}`, { cost }).catch(
+    () => {
+      throw new Error(UNREACHABLE);
+    },
+  );
+  if (answer.status !== 200) throw new Error(sentence(answer));
+  return answer.body as Held;
 }

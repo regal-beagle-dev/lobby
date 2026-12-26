@@ -88,7 +88,7 @@ test('what a kid won is unlocked in their dressing room, and the rest says where
   // It was celebrated when it was won, so the dressing room doesn't celebrate it again.
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(tile(page, 'Party hat')).toBeEnabled();
-  await expect(tile(page, 'Crown, locked')).toBeDisabled();
+  await expect(tile(page, 'Crown, locked. 150 points')).toBeDisabled();
 
   const saved = page.waitForResponse(
     (response) =>
@@ -116,7 +116,7 @@ test('a gift from a grown-up is celebrated with its note, once, and is then thei
   await page.goto(`/players/${kid.id}`);
   await expect(page.getByRole('heading', { name: kid.nickname })).toBeVisible();
   await rack(page, 'Hold').click();
-  await expect(tile(page, 'Laser sword, locked')).toBeDisabled();
+  await expect(tile(page, 'Laser sword, locked. 150 points')).toBeDisabled();
 
   const admin = await openAdmin(context);
   await admin.goto('/admin/items/gift/add/');

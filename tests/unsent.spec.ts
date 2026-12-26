@@ -31,9 +31,11 @@ async function playAsNobody(page: Page, finish = true) {
     if (finish) run.finish({ outcome: 'won', score: 70 });
     Object.assign(window, { run });
   }, finish);
+  // The run, the level, the answer and its points, and with a finish, the win's points and
+  // the finish itself.
   await expect
     .poll(async () => (await held(page)).filter((write) => write.nobodyPlaying).length)
-    .toBe(finish ? 4 : 3);
+    .toBe(finish ? 6 : 4);
   return device;
 }
 
@@ -185,13 +187,15 @@ test('everything a device is holding can be downloaded as a file', async ({ page
     'POST',
     'POST',
     'POST',
+    'POST',
+    'POST',
   ]);
   expect(file.writes[0]).toMatchObject({
     path: expect.stringMatching(/^\/runs\/run_/),
     body: { session: null, game: 'test-game', version: 'v0.0.1' },
     nobodyPlaying: true,
   });
-  expect(file.writes[3].body.events[0]).toMatchObject({ type: 'finish', outcome: 'won' });
+  expect(file.writes[5].body.events[0]).toMatchObject({ type: 'finish', outcome: 'won' });
 });
 
 test('a device holding nothing says so, and the shelf says nothing about it', async ({ page }) => {

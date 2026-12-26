@@ -53,7 +53,8 @@ test('a played run shows as complete on the admin page, with every answer', asyn
 
   await row.getByRole('link', { name: 'test-game' }).click();
   const happened = admin.getByRole('group', { name: 'What happened, in order' });
-  await expect(happened.locator('pre')).toHaveCount(5);
+  // Five things the game reported, and the points jamma paid for two of them.
+  await expect(happened.locator('pre')).toHaveCount(7);
   const events = (await happened.locator('pre').allTextContents()).map((sent) => JSON.parse(sent));
 
   const asked = {
@@ -66,8 +67,10 @@ test('a played run shows as complete on the admin page, with every answer', asyn
     { seq: 1, type: 'level', level: 'quiz', outcome: 'started' },
     { seq: 2, type: 'answer', ...asked, picked: '54', attempt: 1 },
     { seq: 3, type: 'answer', ...asked, picked: '56', attempt: 2 },
-    { seq: 4, type: 'level', level: 'quiz', outcome: 'passed' },
-    { seq: 5, type: 'finish', outcome: 'won', score: 80, stats: { tries: 2 } },
+    { seq: 4, type: 'points', points: 1, for: 'Right in the end' },
+    { seq: 5, type: 'level', level: 'quiz', outcome: 'passed' },
+    { seq: 6, type: 'points', points: 5, for: 'Won' },
+    { seq: 7, type: 'finish', outcome: 'won', score: 80, stats: { tries: 2 } },
   ]);
   for (const event of events) {
     expect(event.id).toMatch(/^evt_[0-9A-Za-z]{24}$/);
@@ -153,12 +156,13 @@ test('with no connection a whole run is kept, and arrives in one piece once it i
   await choice(page, '63').click();
   await choice(page, '56').click();
   await expect(page.getByText('You won')).toBeVisible();
-  // The run and its five events. (The game's save is waiting there too.)
+  // The run and its seven events: five from the game, and the points for the right answer
+  // and the win. (The game's save is waiting there too.)
   await expect
     .poll(async () =>
       (await held(page)).filter((write) => write.path.includes('/runs/')).map((w) => w.method),
     )
-    .toEqual(['PUT', 'POST', 'POST', 'POST', 'POST', 'POST']);
+    .toEqual(['PUT', 'POST', 'POST', 'POST', 'POST', 'POST', 'POST', 'POST']);
 
   const calls: { path: string; accepted?: number }[] = [];
   page.on('response', async (response) => {
@@ -170,10 +174,10 @@ test('with no connection a whole run is kept, and arrives in one piece once it i
   await context.setOffline(false);
   await nothingHeld(page);
 
-  // The run first, then all five events in a single call.
+  // The run first, then all seven events in a single call.
   expect(calls).toEqual([
     { path: '/api/v1/runs/run' },
-    { path: '/api/v1/runs/run/events', accepted: 5 },
+    { path: '/api/v1/runs/run/events', accepted: 7 },
   ]);
   expect(await report(page, kid.id)).toMatchObject({
     games: [{ game: 'test-game', runs: 1, won: 1, incomplete: 0, bestScore: 80 }],
