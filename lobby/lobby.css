@@ -39,10 +39,12 @@ main {
   text-align: center;
 }
 
+/* A nickname can be one word of twenty letters, wider than a phone: it breaks where it must. */
 h1 {
   margin: 0;
   font-size: clamp(2.25rem, 8vw, 3.5rem);
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .note {

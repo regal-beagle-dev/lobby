@@ -212,7 +212,13 @@ test('an address with no player behind it says so', async ({ page }) => {
 
 test('the dressing room fits a phone held upright, with nothing off the side', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await openDressingRoom(page);
+  await openAsNewDevice(page, '/players');
+  // The longest nickname the contract allows, in the widest letters there are.
+  const nickname = `W${newId('evt').slice(4, 23)}`.toUpperCase();
+  const added = await conduit(page, 'POST', '/players', { nickname });
+  expect(added.status).toBe(201);
+  await page.goto(`/players/${added.body.id}`);
+  await expect(page.getByRole('heading', { name: nickname })).toBeVisible();
 
   for (const name of ['Skin', 'Hair', 'Hold']) {
     await rack(page, name).click();
