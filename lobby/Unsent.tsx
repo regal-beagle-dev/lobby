@@ -95,7 +95,7 @@ export function Unsent() {
       )}
 
       <Link to="/" className="back">
-        Back to the games
+        Back to the arcade
       </Link>
     </main>
   );

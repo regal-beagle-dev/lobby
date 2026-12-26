@@ -97,9 +97,12 @@ test('what a kid tries on is saved as they go: an item, its color, and taking it
   const kid = await openDressingRoom(page);
   await rack(page, 'Hair').click();
   await expect(tile(page, 'Nothing')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status')).toHaveText('Changes save by themselves.');
 
   await change(page, kid.id, () => tile(page, 'Curly').click());
   await expect(tile(page, 'Curly')).toHaveAttribute('aria-pressed', 'true');
+  // No Save button, so the page says that it has.
+  await expect(page.getByRole('status')).toHaveText('Saved! Your avatar is safe.');
   expect((await asConduitHasThem(page, kid.id)).avatar).toEqual({ hair: { item: 'hair.curly' } });
 
   await change(page, kid.id, () => page.getByRole('button', { name: 'Color 3' }).click());
@@ -129,6 +132,23 @@ test('a dressing room opens on what the player already wears', async ({ page }) 
 
   await expect(tile(page, 'Boots')).toHaveAttribute('aria-pressed', 'true');
   await expect(tile(page, 'Sneakers')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a kid who is done dressing has a clear way back to the arcade, with the last change saved', async ({
+  page,
+}) => {
+  const kid = await openDressingRoom(page);
+  await rack(page, 'Shoes').click();
+  const kept = saved(page, kid.id);
+  await tile(page, 'Boots').click();
+
+  // Straight away, before the page has had its moment to save.
+  await page.getByRole('link', { name: 'Back to the arcade' }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'The Arcade' })).toBeVisible();
+  expect((await kept).status()).toBe(200);
+  expect((await asConduitHasThem(page, kid.id)).avatar).toEqual({ feet: { item: 'feet.boots' } });
 });
 
 test('a body, a face and clothes can be changed but not taken off', async ({ page }) => {
@@ -177,6 +197,8 @@ test('when a change can’t be saved the page says so, and trying again saves it
   await expect(page.getByRole('alert')).toContainText(
     "This isn't saved yet. The arcade can't be reached right now.",
   );
+  // It never says saved while it isn't.
+  await expect(page.getByRole('status')).toHaveCount(0);
   // It still shows on the player: only conduit doesn't have it.
   await expect(tile(page, 'Mohawk')).toHaveAttribute('aria-pressed', 'true');
 
@@ -184,6 +206,7 @@ test('when a change can’t be saved the page says so, and trying again saves it
   await change(page, kid.id, () => page.getByRole('button', { name: 'Try again' }).click());
 
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Saved! Your avatar is safe.');
   expect((await asConduitHasThem(page, kid.id)).avatar).toEqual({ hair: { item: 'hair.mohawk' } });
 });
 
@@ -208,6 +231,8 @@ test('an address with no player behind it says so', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Nobody here' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to the players' }).click();
   await expect(page).toHaveURL(/\/players$/);
+  await page.getByRole('link', { name: 'Back to the arcade' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('the dressing room fits a phone held upright, with nothing off the side', async ({ page }) => {

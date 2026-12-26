@@ -30,8 +30,8 @@ export function Players() {
         </ul>
       )}
       <NewPlayer />
-      <Link to="/" className="back">
-        Back to the games
+      <Link to="/" className="door">
+        Back to the arcade
       </Link>
     </main>
   );
@@ -92,8 +92,8 @@ export function PlayersUnreachable() {
       <button type="button" onClick={() => location.reload()}>
         Try again
       </button>
-      <Link to="/" className="back">
-        Back to the games
+      <Link to="/" className="door">
+        Back to the arcade
       </Link>
     </main>
   );

@@ -188,6 +188,15 @@ button.quiet {
   padding-top: 0.35rem;
 }
 
+/* The way back, as a button nobody can miss. */
+.door {
+  padding: 0.9rem 1.5rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+}
+
 .back,
 .notice {
   color: var(--soft);
@@ -313,6 +322,17 @@ button:disabled {
   display: grid;
   gap: 1rem;
   justify-items: center;
+}
+
+.saved {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.saved.done {
+  color: var(--cool);
 }
 
 .dressing-room .mirror {
@@ -460,15 +480,19 @@ button:disabled {
   }
 
   .dressing-room h1,
+  .dressing-room .door,
   .dressing-room .back,
   .dressing-room .trouble {
     grid-column: 1 / -1;
   }
 
   /* The player stays in view while a long rack scrolls beside them. */
+  /* As wide as its column whatever it says underneath, so the player doesn't change size
+     when "Saving…" becomes "Saved!". */
   .dressing-room .me {
     grid-column: 1;
     grid-row: 2 / span 2;
+    justify-self: stretch;
     position: sticky;
     top: 1rem;
   }
