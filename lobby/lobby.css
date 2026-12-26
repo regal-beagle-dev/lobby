@@ -1,5 +1,35 @@
-/* The arcade's look: dark, rounded and big enough for small hands, as its games are. */
+/* The arcade's look: rounded and big enough for small hands, as its games are. It is light
+   or dark as the device is set, unless someone has chosen with the switch on the shelf. */
 :root {
+  --bg: #eef1f8;
+  --tile: #ffffff;
+  --tile-hover: #dfe5f4;
+  --ink: #1d2136;
+  --soft: #58628a;
+  --warm: #c2410c;
+  --cool: #08755f;
+  /* Behind a player, so their dark outline shows against it. */
+  --stage: radial-gradient(circle at 50% 38%, #ffffff, #d3dcf1);
+  color-scheme: light;
+}
+
+/* Dark is written twice, for the device's setting and for the switch. A test keeps the two
+   the same. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look="light"]) {
+    --bg: #10131f;
+    --tile: #1a2035;
+    --tile-hover: #232b47;
+    --ink: #f2f4fb;
+    --soft: #9aa3c0;
+    --warm: #ff7a59;
+    --cool: #4fd1b5;
+    --stage: radial-gradient(circle at 50% 38%, #46548a, #28315a);
+    color-scheme: dark;
+  }
+}
+
+:root[data-look="dark"] {
   --bg: #10131f;
   --tile: #1a2035;
   --tile-hover: #232b47;
@@ -7,7 +37,6 @@
   --soft: #9aa3c0;
   --warm: #ff7a59;
   --cool: #4fd1b5;
-  /* Behind a player: light enough that their dark outline shows against it. */
   --stage: radial-gradient(circle at 50% 38%, #46548a, #28315a);
   color-scheme: dark;
 }

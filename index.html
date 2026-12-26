@@ -6,6 +6,14 @@
     <!-- No picture for the tab yet. An empty one stops the browser asking for /favicon.ico. -->
     <link rel="icon" href="data:," />
     <title>The Arcade</title>
+    <!-- The look someone chose on this device, put back before anything is drawn.
+         jamma/look.ts keeps it under the same name. -->
+    <script>
+      try {
+        const look = localStorage.getItem('arcade-look');
+        if (look === 'light' || look === 'dark') document.documentElement.dataset.look = look;
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

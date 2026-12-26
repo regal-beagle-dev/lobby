@@ -2,6 +2,7 @@
 // Nothing here is awaited by the page, and nothing here throws: a game never waits on jamma.
 
 import { join } from './device';
+import { wearLook } from './look';
 import { sendNow } from './outbox';
 import { checkQuiet, listenForInput } from './playing';
 import { device } from './store';
@@ -12,6 +13,9 @@ let started = false;
 export function start(): void {
   if (started) return;
   started = true;
+
+  // The arcade's look, light or dark, on whatever page this is.
+  wearLook();
 
   // Some browsers clear a site's data after about a week without a visit. This asks them
   // not to. They may still say no, which is why the device is only a waiting room.
