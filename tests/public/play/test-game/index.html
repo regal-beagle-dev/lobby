@@ -35,6 +35,8 @@
         <button id="time-up" type="button">Time is up</button>
       </div>
       <p id="result"></p>
+      <!-- Stands in for a game's winning screen, where it gives the player an item. -->
+      <button id="win-hat" type="button">Win a hat</button>
       <button id="stop" type="button">Stop</button>
     </section>
 
@@ -140,6 +142,13 @@
       }
       document.getElementById('start-new').addEventListener('click', () => play({ wins: 0 }));
       document.getElementById('continue').addEventListener('click', () => play({ ...saved }));
+
+      // A run in which the player wins an item: award, then finish, as the contract says.
+      document.getElementById('win-hat').addEventListener('click', () => {
+        const run = jamma?.start({ version: 'v0.0.1' });
+        run?.award('head.party-hat');
+        run?.finish({ outcome: 'completed' });
+      });
 
       document.getElementById('stop').addEventListener('click', () => {
         jamma?.stop();

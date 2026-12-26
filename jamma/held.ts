@@ -19,7 +19,7 @@ export type Held = {
 };
 
 /** What conduit says a player has, or nothing if it can't be asked. */
-export async function held(player: string): Promise<Held[] | undefined> {
+export async function heldBy(player: string): Promise<Held[] | undefined> {
   try {
     const answer = await callAsDevice('GET', `/players/${player}/items`);
     const list = (answer.body as { items?: unknown } | null)?.items;

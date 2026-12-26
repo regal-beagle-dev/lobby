@@ -40,7 +40,7 @@ test('what a player has is what conduit lists for them', async () => {
     return Response.json({ items: [party] });
   };
 
-  expect(await held.held('plr_ada')).toEqual([party]);
+  expect(await held.heldBy('plr_ada')).toEqual([party]);
   expect(asked).toEqual(['GET /players/plr_ada/items']);
 });
 
@@ -51,7 +51,7 @@ test.each([
 ])('when %s there is nothing to say, and nothing throws', async (_why, answer) => {
   conduit = answer as typeof conduit;
 
-  expect(await held.held('plr_ada')).toBeUndefined();
+  expect(await held.heldBy('plr_ada')).toBeUndefined();
 });
 
 test('a device that knew nothing of a player is told quietly: nothing is news', async () => {

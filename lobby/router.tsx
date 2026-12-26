@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { heldBy } from '../jamma/held';
 import { players } from '../jamma/playing';
 import { held } from '../jamma/store';
 import { DressingRoom } from './DressingRoom';
@@ -59,9 +60,16 @@ const playersRoute = createRoute({
 const dressingRoomRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/players/$player',
-  loader: async ({ params }) => ({
-    player: (await everyone()).find((each) => each.id === params.player) ?? null,
-  }),
+  // What they have won decides what is unlocked, and the games say where the rest is won.
+  // Neither holds the room up for long or fails it: without them everything earned is locked.
+  loader: async ({ params }) => {
+    const player = (await everyone()).find((each) => each.id === params.player) ?? null;
+    const [has, games] = await Promise.all([
+      player ? heldBy(player.id) : undefined,
+      shelf().catch(() => []),
+    ]);
+    return { player, held: has, games };
+  },
   staleTime: 0,
   component: DressingRoom,
   errorComponent: PlayersUnreachable,

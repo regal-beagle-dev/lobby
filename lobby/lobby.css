@@ -426,6 +426,12 @@ button:disabled {
   background: var(--stage);
 }
 
+.tile small {
+  color: var(--soft);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
 /* A locked tile stays readable: only what is on it fades, and the lock doesn't. */
 .tile:disabled {
   opacity: 1;
