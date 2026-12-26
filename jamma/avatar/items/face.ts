@@ -30,6 +30,30 @@ export const face: Record<string, Art> = {
       cheeks +
       '<ellipse cx="120" cy="133" rx="8" ry="10" fill="#8a2f43" stroke="{line}" stroke-width="4"/>',
   },
+  'face.freckles': {
+    front:
+      eyes +
+      cheeks +
+      [
+        [84, 116],
+        [92, 121],
+        [78, 124],
+        [156, 116],
+        [148, 121],
+        [162, 124],
+      ]
+        .map(([x, y]) => dot(x as number, y as number, 2.2, '#a0522d', 0.75))
+        .join('') +
+      stroke('M106 127 Q120 140 134 127', '{line}', 4),
+  },
+  'face.silly': {
+    front:
+      eye(98) +
+      stroke('M134 106 Q142 98 150 106', '{line}', 4) +
+      cheeks +
+      stroke('M104 126 Q120 138 136 126', '{line}', 4) +
+      filled('M113 131 H127 V140 Q127 148 120 148 Q113 148 113 140 Z', '#ff6b8a', 3),
+  },
   'face.cool': {
     front:
       eyes +

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { HAIR, SKIN } from '../jamma/avatar/colors';
+import { itemCalled } from '../jamma/avatar/items';
 import { newId } from '../jamma/ids';
 import { addPlayer, conduit, game, openAsNewDevice, toConduit } from './helpers';
 
@@ -171,6 +172,9 @@ test('something that has to be won is shown locked, and can’t be put on', asyn
   await expect(tile(page, 'Wizard hat, locked')).toBeDisabled();
   await expect(tile(page, 'Party hat, locked')).toBeDisabled();
   await expect(tile(page, 'Nothing')).toHaveAttribute('aria-pressed', 'true');
+  // A free hat is there to wear, and comes before the locked ones.
+  await expect(tile(page, 'Beanie')).toBeEnabled();
+  await expect(page.locator('.rack .tile').nth(1)).toHaveText('Beanie');
 });
 
 test('a surprise changes the clothes, keeps the skin, and wears nothing that isn’t theirs', async ({
@@ -183,7 +187,13 @@ test('a surprise changes the clothes, keeps the skin, and wears nothing that isn
 
   const { avatar } = await asConduitHasThem(page, kid.id);
   expect(avatar.body).toEqual({ item: 'body.round', color: SKIN[7] });
-  expect(Object.keys(avatar).sort()).toEqual(['body', 'bottom', 'face', 'feet', 'hair', 'top']);
+  expect(Object.keys(avatar)).toEqual(
+    expect.arrayContaining(['body', 'bottom', 'face', 'feet', 'hair', 'top']),
+  );
+  // They have won nothing, so everything they were dressed in is free.
+  for (const worn of Object.values(avatar)) {
+    expect(itemCalled((worn as { item: string }).item)?.cost).toBe(0);
+  }
 });
 
 test('when a change can’t be saved the page says so, and trying again saves it', async ({

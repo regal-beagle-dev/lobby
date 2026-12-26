@@ -3,6 +3,22 @@ import { circle, dot, ellipse, filled, star, stroke } from '../shapes';
 
 // Hats. One that covers the hair sits down to the brim, and the hair above it is hidden.
 export const head: Record<string, Art> = {
+  'head.beanie': {
+    color: '#2a9d8f',
+    coversHair: true,
+    front:
+      filled('M58 78 C52 38 90 20 120 20 C150 20 188 38 182 78 Z', '{tint}') +
+      '<rect x="54" y="62" width="132" height="22" rx="10" fill="{shade}" stroke="{line}" stroke-width="4"/>' +
+      stroke('M78 66 V80 M100 66 V80 M120 66 V80 M140 66 V80 M162 66 V80', '{tint}', 3) +
+      circle(120, 18, 12, '{light}'),
+  },
+  'head.bow': {
+    color: '#ff5fa2',
+    front:
+      filled('M120 46 L84 28 Q76 46 84 64 Z', '{tint}') +
+      filled('M120 46 L156 28 Q164 46 156 64 Z', '{tint}') +
+      circle(120, 46, 9, '{shade}'),
+  },
   'head.cap': {
     color: '#d62828',
     coversHair: true,

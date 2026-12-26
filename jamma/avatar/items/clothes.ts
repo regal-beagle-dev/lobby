@@ -21,6 +21,27 @@ export const top: Record<string, Art> = {
       stroke('M111 160 V182', '#f2f4fb', 3) +
       stroke('M129 160 V182', '#f2f4fb', 3),
   },
+  'top.star-tee': {
+    color: '#fcbf49',
+    front: tee + filled(star(120, 192, 17), '#f2f4fb', 3),
+  },
+  'top.sweater': {
+    color: '#c0392b',
+    front:
+      longSleeves('{tint}') +
+      filled(torso(226), '{tint}') +
+      '<rect x="84" y="214" width="72" height="9" fill="{shade}"/>' +
+      stroke('M100 156 Q120 172 140 156', '{shade}', 6) +
+      stroke('M96 186 L104 194 L112 186 L120 194 L128 186 L136 194 L144 186', '{light}', 4),
+  },
+  'top.dress': {
+    color: '#3a86ff',
+    front:
+      shortSleeves('{tint}') +
+      filled('M82 180 Q82 150 110 150 H130 Q158 150 158 180 L178 256 Q120 270 62 256 Z', '{tint}') +
+      stroke('M84 208 H156', '{shade}', 5) +
+      stroke('M68 248 Q120 260 172 248', '{light}', 4),
+  },
   'top.wizard-robe': {
     color: '#6a3fa0',
     front:
@@ -40,6 +61,20 @@ const legs = (hem: number, outer: number) =>
 export const bottom: Record<string, Art> = {
   'bottom.trousers': { color: '#3c4c7a', front: filled(legs(284, 89), '{tint}') },
   'bottom.shorts': { color: '#f77f00', front: filled(legs(258, 86), '{tint}') },
+  'bottom.long-skirt': {
+    color: '#2a9d8f',
+    front:
+      filled('M84 214 H156 L170 282 Q120 292 70 282 Z', '{tint}') +
+      stroke('M74 272 Q120 282 166 272', '{light}', 4),
+  },
+  'bottom.tutu': {
+    color: '#ff5fa2',
+    front:
+      filled(
+        'M84 214 H156 L186 246 Q176 262 162 250 Q150 266 136 252 Q120 268 104 252 Q90 266 78 250 Q64 262 54 246 Z',
+        '{light}',
+      ) + filled('M84 212 H156 L168 232 Q120 244 72 232 Z', '{tint}'),
+  },
   'bottom.skirt': {
     color: '#ff5fa2',
     front:
@@ -56,6 +91,22 @@ export const feet: Record<string, Art> = {
       filled('M120 299 Q120 282 126 280 H140 Q158 280 156 299 Z', '{tint}') +
       stroke('M88 293 H116', '{shade}', 4) +
       stroke('M124 293 H152', '{shade}', 4),
+  },
+  'feet.sandals': {
+    color: '#7b4a24',
+    front:
+      stroke('M86 297 H119', '{tint}', 6) +
+      stroke('M121 297 H154', '{tint}', 6) +
+      stroke('M92 288 Q102 280 112 288', '{tint}', 5) +
+      stroke('M128 288 Q138 280 148 288', '{tint}', 5),
+  },
+  'feet.rain-boots': {
+    color: '#fcbf49',
+    front:
+      filled('M82 299 Q82 286 90 284 V250 H120 V299 Z', '{tint}') +
+      filled('M120 299 V250 H150 V284 Q158 286 158 299 Z', '{tint}') +
+      stroke('M92 256 H118', '{shade}', 5) +
+      stroke('M122 256 H148', '{shade}', 5),
   },
   'feet.boots': {
     color: '#7b4a24',

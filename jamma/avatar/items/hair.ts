@@ -1,5 +1,5 @@
 import type { Art } from '../item';
-import { circle, filled } from '../shapes';
+import { circle, filled, limb } from '../shapes';
 
 const BROWN = '#4a2f1b';
 
@@ -54,6 +54,54 @@ export const hair: Record<string, Art> = {
       circle(52, 98, 9, '#ff5fa2') +
       circle(188, 98, 9, '#ff5fa2'),
     front: filled(parted, '{tint}'),
+  },
+  'hair.buzz': {
+    color: BROWN,
+    front: filled(
+      'M59 96 C54 54 90 36 120 36 C150 36 186 54 181 96 C172 72 150 60 120 60 C90 60 68 72 59 96 Z',
+      '{tint}',
+    ),
+  },
+  'hair.wavy': {
+    color: BROWN,
+    back: filled(
+      'M48 96 C40 38 90 24 120 24 C150 24 200 38 192 96 C204 120 184 138 198 160 C206 180 186 196 194 218 Q160 232 150 214 H90 Q80 232 46 218 C54 196 34 180 42 160 C56 138 36 120 48 96 Z',
+      '{tint}',
+    ),
+    front: filled(swept, '{tint}'),
+  },
+  'hair.ponytail': {
+    color: BROWN,
+    back:
+      filled(
+        'M168 44 C206 36 232 70 222 112 C216 138 226 160 212 178 C204 150 190 128 184 96 Z',
+        '{tint}',
+      ) + circle(178, 52, 9, '#ff5fa2'),
+    front: filled(swept, '{tint}'),
+  },
+  'hair.bun': {
+    color: BROWN,
+    front: circle(120, 24, 23, '{tint}') + filled(parted, '{tint}'),
+  },
+  'hair.afro': {
+    color: BROWN,
+    back: circle(120, 82, 88, '{tint}'),
+    front: filled(
+      'M58 104 C52 62 86 40 120 40 C154 40 188 62 182 104 C174 84 152 70 120 70 C88 70 66 84 58 104 Z',
+      '{tint}',
+    ),
+  },
+  'hair.braids': {
+    color: BROWN,
+    front:
+      filled(parted, '{tint}') +
+      [128, 150, 172, 194]
+        .map((y) => circle(56, y, 12, '{tint}') + circle(184, y, 12, '{tint}'))
+        .join('') +
+      limb('M56 116 V124', 9, '{tint}') +
+      limb('M184 116 V124', 9, '{tint}') +
+      circle(56, 212, 7, '#ff5fa2', 3) +
+      circle(184, 212, 7, '#ff5fa2', 3),
   },
   'hair.mohawk': {
     color: '#37b877',
