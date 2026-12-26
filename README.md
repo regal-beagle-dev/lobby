@@ -12,7 +12,22 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
 - The lobby, at `/`, is the shelf of games. It reads the arcade's list, `/games.json`, and
   then each game's own `/play/<game>/arcade.json` for its title and picture. A game opens at
   `/play/<game>/`. A game that says nothing about itself is still on the shelf, under its
-  folder's name. Picking a player happens in each game, so the shelf doesn't ask.
+  folder's name. Picking a player happens in each game, so the shelf doesn't ask. A link at
+  the top, with the players' faces on it, leads to their page.
+- The players, at `/players`: everyone in the group, drawn, and a box to add someone. A new
+  player types what they are called and is made with a starting look out of what is free,
+  and the browser's time zone. Anyone at home can add one.
+- A player's dressing room, at `/players/<player>`. The player stands on one side, and
+  beside them is a rack for each slot: skin, hair, face, top, bottom, shoes, hat, glasses,
+  belt and something to hold.
+  - A tile shows the player wearing that choice, and picking it wears it. "Nothing" takes
+    it off, where a slot can go empty: a body, a face and clothes can't.
+  - Colors sit under the rack, and "Any color" opens the browser's own picker.
+  - "Surprise me" is a new outfit out of what the player can wear, on the same body.
+  - Every change shows at once and is saved a moment later, as the whole avatar. If it
+    can't be saved, the page says so and offers to try again.
+  - An item that isn't free is shown locked. conduit can't yet say what a player has won,
+    so for now that is every hat, pair of glasses, belt and thing to hold.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
   something to show.
   - **Whose game was it?** A run played with nobody picked is listed with its game, when it
@@ -85,7 +100,7 @@ Stop button. The browser tests play it, and it is never in the image.
 
 | Path                   | What it is                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------- |
-| `lobby/`               | The lobby: React, with TanStack Router for its two pages. `index.html` loads it  |
+| `lobby/`               | The lobby: React, with TanStack Router for its pages. `index.html` loads it      |
 | `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module              |
 | `jamma/avatar/`        | The character: its rig, the list of items, how each is drawn, and the picture    |
 | `tests/`               | Browser tests, run by Playwright in Chromium and WebKit against the real conduit |
@@ -169,8 +184,11 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - Everything is served with `Cache-Control: no-cache`, so a new `jamma` reaches every game
   as soon as it ships. Only the lobby's own files under `/assets/`, which have a hash in
   their names, are kept by the browser.
-- `/unsent` is the lobby too: every page the lobby has is listed in `nginx/default.conf`,
-  as well as in `lobby/router.tsx`, so that opening or reloading it finds the lobby.
+- `/unsent`, `/players` and `/players/<player>` are the lobby too: every page the lobby has
+  is listed in `nginx/default.conf`, as well as in `lobby/router.tsx`, so that opening or
+  reloading it finds the lobby.
+- The lobby's own files are linked from the top of the address, as `/assets/…`, so a page
+  one level down still finds them. It is always served from the top.
 - A file that isn't there is a 404, and so is a page the lobby doesn't have.
 - It runs with a read-only filesystem, as long as `/tmp` can be written to.
 - It needs no settings and reads nothing from the environment.
