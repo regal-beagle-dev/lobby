@@ -147,7 +147,8 @@ test('a surprise never undresses anyone, and wears what was won only some of the
   const never = <Thing>(from: readonly Thing[]) => from[from.length - 1];
 
   // [true, false] is the coin: its first side puts a won thing on, and its last leaves it off.
-  expect(surprise({}, theirs, always).head).toEqual({ item: 'head.crown', color: '#d62828' });
+  // The first hat they can wear is a free one, in the first of the bright colors.
+  expect(surprise({}, theirs, always).head).toEqual({ item: 'head.beanie', color: '#d62828' });
   const plain = surprise({}, theirs, never);
   expect(plain.head).toBeUndefined();
   expect(Object.keys(plain).sort()).toEqual(['bottom', 'face', 'feet', 'hair', 'top']);

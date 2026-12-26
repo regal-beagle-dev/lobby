@@ -10,8 +10,15 @@ const dark = (x: number) =>
   `<rect x="${x}" y="92" width="38" height="25" rx="10" fill="{tint}" stroke="{line}" stroke-width="3"/>` +
   stroke(`M${x + 8} 99 L${x + 16} 99`, '#ffffff', 3);
 
+const pane = (x: number) =>
+  `<rect x="${x}" y="89" width="36" height="29" rx="7" fill="#ffffff" fill-opacity="0.2" stroke="{tint}" stroke-width="5"/>`;
+
 // Glasses, goggles or a mask.
 export const eyes: Record<string, Art> = {
+  'eyes.square-glasses': {
+    color: '#20222e',
+    front: arms('{tint}') + bridge('{tint}') + pane(80) + pane(124),
+  },
   'eyes.round-glasses': {
     color: '#20222e',
     front: arms('{tint}') + bridge('{tint}') + lens(98) + lens(142),

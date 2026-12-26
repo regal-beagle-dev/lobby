@@ -32,8 +32,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     no Save button, so the page says "Saved! Your avatar is safe." each time. If a change
     can't be saved, it says so instead and offers to try again.
   - "Back to the arcade" is a button, on this page and on the players' page.
-  - An item that isn't free is shown locked. conduit can't yet say what a player has won,
-    so for now that is every hat, pair of glasses, belt and thing to hold.
+  - An item that isn't free is shown locked, after the free ones. conduit can't yet say
+    what a player has won, so for now that is most hats, the fancy glasses, and every belt
+    and thing to hold.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
   something to show.
   - **Whose game was it?** A run played with nobody picked is listed with its game, when it

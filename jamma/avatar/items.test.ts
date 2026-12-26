@@ -30,12 +30,25 @@ test('a cost is 0, a whole number of points up to 10000, or null', () => {
   }
 });
 
-test('a new player can be dressed for free, and hats, glasses, belts and held things are earned', () => {
+test('a new player can be dressed for free, from head to foot', () => {
   for (const slot of ['body', 'hair', 'face', 'top', 'bottom', 'feet'] as const) {
     expect(itemsIn(slot).some((item) => item.cost === 0)).toBe(true);
   }
-  for (const slot of ['head', 'eyes', 'waist', 'hand'] as const) {
+});
+
+test('ordinary glasses and a hat or two are free, and belts and held things are all earned', () => {
+  expect(itemCalled('eyes.square-glasses')?.cost).toBe(0);
+  expect(itemCalled('eyes.round-glasses')?.cost).toBe(0);
+  expect(itemsIn('head').some((item) => item.cost === 0)).toBe(true);
+  for (const slot of ['waist', 'hand'] as const) {
     expect(itemsIn(slot).every((item) => item.cost !== 0)).toBe(true);
+  }
+});
+
+test('in each slot the free things come first, ahead of what has to be earned', () => {
+  for (const slot of SLOTS) {
+    const free = itemsIn(slot).map((item) => item.cost === 0);
+    expect(free).toEqual([...free].sort((a, b) => Number(b) - Number(a)));
   }
 });
 
