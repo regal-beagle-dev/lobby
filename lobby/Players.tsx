@@ -30,8 +30,8 @@ export function Players() {
         </ul>
       )}
       <NewPlayer />
-      <Link to="/" className="back">
-        Back to the games
+      <Link to="/" className="door">
+        Back to the arcade
       </Link>
     </main>
   );
@@ -61,7 +61,7 @@ function NewPlayer() {
     <form className="new-player" onSubmit={add} aria-labelledby="new-player">
       <h2 id="new-player">New player</h2>
       <label>
-        <span>What are you called?</span>
+        <span>What's your name?</span>
         <input
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
@@ -72,7 +72,7 @@ function NewPlayer() {
         />
       </label>
       <button type="submit" disabled={adding || nickname.trim() === ''}>
-        Make me
+        Begin
       </button>
       {trouble && (
         <p className="trouble" role="alert">
@@ -92,8 +92,8 @@ export function PlayersUnreachable() {
       <button type="button" onClick={() => location.reload()}>
         Try again
       </button>
-      <Link to="/" className="back">
-        Back to the games
+      <Link to="/" className="door">
+        Back to the arcade
       </Link>
     </main>
   );

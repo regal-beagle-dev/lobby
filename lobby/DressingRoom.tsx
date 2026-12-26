@@ -24,6 +24,14 @@ const route = getRouteApi('/players/$player');
 // A kid trying on hats changes their mind faster than conduit needs to hear about it.
 const SAVE_AFTER_MS = 300;
 
+// What the page says about saving, before anything has changed, while a change is on its way
+// to conduit, and once conduit has it.
+const SAYS = {
+  unchanged: 'Changes save by themselves.',
+  saving: 'Saving…',
+  saved: 'Saved! Your avatar is safe.',
+} as const;
+
 // Until conduit can say what a player has won, they have what is free and nothing else.
 const NOTHING_WON: ReadonlySet<string> = new Set();
 
@@ -39,7 +47,7 @@ function Room({ player }: { player: Player }) {
   const [outfit, setOutfit] = useState(player.avatar as Outfit);
   const [rack, setRack] = useState<Rack>(RACKS[0]);
   const { slot } = rack;
-  const { change, trouble, retry } = useSaving(player.id, setOutfit);
+  const { change, saved, trouble, retry } = useSaving(player.id, setOutfit);
 
   const on = worn(outfit, slot);
   const choices = itemsIn(slot);
@@ -49,6 +57,12 @@ function Room({ player }: { player: Player }) {
       <h1>{player.nickname}</h1>
       <div className="me">
         <Avatar className="mirror" avatar={outfit} label={`${player.nickname}, as they look now`} />
+        {/* Nothing here has a Save button, so the page says, every time, that it has saved. */}
+        {!trouble && (
+          <p className={saved === 'saved' ? 'saved done' : 'saved'} role="status">
+            {SAYS[saved]}
+          </p>
+        )}
         <button
           type="button"
           className="quiet"
@@ -119,8 +133,11 @@ function Room({ player }: { player: Player }) {
           </button>
         </p>
       )}
+      <Link to="/" className="door">
+        Back to the arcade
+      </Link>
       <Link to="/players" className="back">
-        Back to the players
+        All the players
       </Link>
     </main>
   );
@@ -201,6 +218,7 @@ function Colors({ offered, chosen, onChoose }: ColorsProps) {
  */
 function useSaving(player: string, show: (outfit: Outfit) => void) {
   const [trouble, setTrouble] = useState('');
+  const [saved, setSaved] = useState<keyof typeof SAYS>('unchanged');
   const newest = useRef<Outfit | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saving = useRef(false);
@@ -221,13 +239,16 @@ function useSaving(player: string, show: (outfit: Outfit) => void) {
     } finally {
       saving.current = false;
     }
-    if (newest.current === sending) newest.current = undefined;
-    else await save();
+    if (newest.current === sending) {
+      newest.current = undefined;
+      setSaved('saved');
+    } else await save();
   }, [player]);
 
   const change = useCallback(
     (outfit: Outfit) => {
       show(outfit);
+      setSaved('saving');
       newest.current = outfit;
       clearTimeout(timer.current);
       timer.current = setTimeout(save, SAVE_AFTER_MS);
@@ -243,7 +264,7 @@ function useSaving(player: string, show: (outfit: Outfit) => void) {
     [save],
   );
 
-  return { change, trouble, retry: save };
+  return { change, saved, trouble, retry: save };
 }
 
 function NoSuchPlayer() {
@@ -251,7 +272,7 @@ function NoSuchPlayer() {
     <main>
       <h1>Nobody here</h1>
       <p className="note">The arcade has no player at this address.</p>
-      <Link to="/players" className="back">
+      <Link to="/players" className="door">
         Back to the players
       </Link>
     </main>

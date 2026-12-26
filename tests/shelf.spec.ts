@@ -79,6 +79,61 @@ test('when the arcade cannot be reached, the shelf says so and offers to try aga
   await expect(card(page, 'Test Game')).toBeVisible();
 });
 
+// How bright the page's own background is, from 0 for black to 255 for white.
+const brightness = (page: Page) =>
+  page.evaluate(() => {
+    const [red = 0, green = 0, blue = 0] = (
+      getComputedStyle(document.body).backgroundColor.match(/\d+/g) ?? []
+    ).map(Number);
+    return (red + green + blue) / 3;
+  });
+
+for (const setting of ['light', 'dark'] as const) {
+  test(`the arcade is ${setting} on a device set to ${setting}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: setting });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'The Arcade' })).toBeVisible();
+
+    expect((await brightness(page)) > 128).toBe(setting === 'light');
+  });
+}
+
+test('the switch on the shelf changes the look, and the device remembers', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  expect(await brightness(page)).toBeLessThan(128);
+
+  await page.getByRole('button', { name: 'Make it light' }).click();
+  expect(await brightness(page)).toBeGreaterThan(128);
+  await expect(page.getByRole('button', { name: 'Make it dark' })).toBeVisible();
+
+  // The choice outlasts the page, and holds on the lobby's other pages too.
+  await page.goto('/players');
+  await expect(page.getByRole('heading', { name: 'Players' })).toBeVisible();
+  expect(await brightness(page)).toBeGreaterThan(128);
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Make it dark' }).click();
+  expect(await brightness(page)).toBeLessThan(128);
+});
+
+test('a game is given the look chosen on the shelf, and none when nobody has chosen', async ({
+  page,
+}) => {
+  const lookGiven = () => page.evaluate(() => document.documentElement.dataset.look ?? null);
+  await page.emulateMedia({ colorScheme: 'dark' });
+
+  await page.goto('/play/test-game/');
+  await expect(page.locator('body')).toHaveAttribute('data-jamma', 'loaded');
+  expect(await lookGiven()).toBeNull();
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Make it light' }).click();
+  await page.goto('/play/test-game/');
+  await expect(page.locator('body')).toHaveAttribute('data-jamma', 'loaded');
+  await expect.poll(lookGiven).toBe('light');
+});
+
 test('the shelf fits a phone held upright, with nothing off the side', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await listGames(page, { games: ['test-game', 'a-game-with-quite-a-long-name-indeed', 'third'] });

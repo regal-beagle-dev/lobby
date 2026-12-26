@@ -1,5 +1,6 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { look, switchLook } from '../jamma/look';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
 import type { Game } from './games';
@@ -38,7 +39,18 @@ export function Shelf() {
           </Link>
         )
       )}
+      <LookSwitch />
     </main>
+  );
+}
+
+/** Light or dark, for whoever finds the arcade too dark or too bright. */
+function LookSwitch() {
+  const [now, setNow] = useState(look);
+  return (
+    <button type="button" className="quiet" onClick={() => setNow(switchLook())}>
+      {now === 'dark' ? 'Make it light' : 'Make it dark'}
+    </button>
   );
 }
 

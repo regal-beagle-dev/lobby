@@ -203,7 +203,7 @@ test('a device holding nothing says so, and the shelf says nothing about it', as
   await expect(nothingWaiting(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download' })).toBeHidden();
 
-  await page.getByRole('link', { name: 'Back to the games' }).click();
+  await page.getByRole('link', { name: 'Back to the arcade' }).click();
   await expect(page.getByRole('link', { name: 'Test Game' })).toBeVisible();
 });
 
