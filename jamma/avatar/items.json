@@ -3,6 +3,8 @@
     { "id": "body.round", "name": "Me", "cost": 0 },
     { "id": "hair.short", "name": "Short", "cost": 0 },
     { "id": "hair.spiky", "name": "Spiky", "cost": 0 },
+    { "id": "hair.thick", "name": "Thick", "cost": 0 },
+    { "id": "hair.shaggy", "name": "Shaggy", "cost": 0 },
     { "id": "hair.curly", "name": "Curly", "cost": 0 },
     { "id": "hair.long", "name": "Long", "cost": 0 },
     { "id": "hair.bob", "name": "Bob", "cost": 0 },
