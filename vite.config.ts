@@ -19,8 +19,10 @@ const avatarItems = (): Plugin => ({
 // The lobby: index.html and everything it loads, built into dist/.
 // jamma is built after it, into the same folder, by vite.jamma.config.ts.
 export default defineConfig({
-  // Relative links, so the built pages don't care what address they are served from.
-  base: './',
+  // The lobby is served from the top of the arcade's address, and its links say so. A page
+  // such as /players/<player> is one level down, where a relative link to the lobby's own
+  // script would point at /players/assets/ and find nothing.
+  base: '/',
   // conduit marks its cookies Secure, as it should, and the arcade is served over https. So
   // the dev and preview servers are too, with a certificate made here that no browser
   // trusts: over plain http, Safari on anything but a Mac throws those cookies away.
