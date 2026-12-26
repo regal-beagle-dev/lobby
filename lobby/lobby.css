@@ -216,6 +216,35 @@ button.quiet {
   }
 }
 
+/* The door to the players' page: their faces in a row, then the word. */
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem 1.1rem 0.5rem 0.6rem;
+  border-radius: 999px;
+  background: var(--tile);
+  color: inherit;
+  text-decoration: none;
+}
+
+.who:hover {
+  background: var(--tile-hover);
+}
+
+.who img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--stage);
+}
+
+.who span {
+  padding-left: 0.5rem;
+}
+
 /* The players, standing in a row. Their cards are the shelf's cards, with a person in each. */
 .players {
   width: 100%;

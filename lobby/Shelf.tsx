@@ -1,5 +1,9 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import type { Player } from '../jamma/store';
+import { Avatar } from './Avatar';
 import type { Game } from './games';
+import { everyone } from './roster';
 
 const route = getRouteApi('/');
 
@@ -10,6 +14,7 @@ export function Shelf() {
   return (
     <main>
       <h1>The Arcade</h1>
+      <Who />
       {games.length === 0 ? (
         <p className="note">No games on the shelf yet.</p>
       ) : (
@@ -34,6 +39,36 @@ export function Shelf() {
         )
       )}
     </main>
+  );
+}
+
+// How many faces the door to the players shows before it stops adding them.
+const FACES = 8;
+
+/**
+ * The door to the players' page, with their faces on it. The shelf doesn't wait for them:
+ * they turn up when conduit, or this device's copy, has said who plays here.
+ */
+function Who() {
+  const [players, setPlayers] = useState<Player[]>([]);
+  useEffect(() => {
+    let here = true;
+    everyone().then(
+      (list) => here && setPlayers(list),
+      () => {},
+    );
+    return () => {
+      here = false;
+    };
+  }, []);
+
+  return (
+    <Link to="/players" className="who">
+      {players.slice(0, FACES).map((player) => (
+        <Avatar key={player.id} avatar={player.avatar} view="40 30 160 160" />
+      ))}
+      <span>Players</span>
+    </Link>
   );
 }
 
