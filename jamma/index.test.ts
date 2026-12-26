@@ -15,6 +15,8 @@ test('the module exports jamma, the one name a game imports', () => {
 test('jamma has the calls the contract gives a game so far', () => {
   // docs/api.md, "For games". The rest arrive in later stages.
   expect(Object.keys(jamma).sort()).toEqual([
+    'avatar',
+    'avatarUrl',
     'load',
     'onIdle',
     'pick',
@@ -47,6 +49,9 @@ test('no call throws or rejects, even when nothing works', async () => {
   expect(await jamma.player()).toBeNull();
   expect(jamma.stop()).toBeUndefined();
   expect(jamma.onIdle(() => {})).toBeUndefined();
+  // Not in a browser at all, so there is nothing to make an element with.
+  expect(jamma.avatar({ avatar: {} })).toBeUndefined();
+  expect(await jamma.avatarUrl(null)).toMatch(/^data:image\/svg\+xml/);
 
   vi.stubGlobal('location', { pathname: '/play/test-game/' });
   const run = jamma.start({ version: 'v1' });
