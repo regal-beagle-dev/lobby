@@ -50,6 +50,8 @@ export type Player = {
   nickname: string;
   avatar: Record<string, unknown>;
   timeZone: string;
+  /** What they have left to spend. A conduit from before points doesn't send it. */
+  points?: number;
 };
 
 /** Who is playing on this device: one player, in one session, from the moment they picked. */
@@ -348,6 +350,39 @@ export async function noteAllItemsHeard(player: string): Promise<void> {
   transaction.objectStore('settings').put(true, `items-heard:${player}`);
   await finished(transaction);
 }
+
+/**
+ * How many wins this device has paid a player for, in one game, on one of their days. A
+ * new day starts the count again.
+ */
+export async function winsPaid(
+  player: string | undefined,
+  game: string,
+  day: string,
+): Promise<number> {
+  const transaction = (await open()).transaction('settings', 'readonly');
+  const paid = (await answer(transaction.objectStore('settings').get(winsKey(game, player)))) as
+    | { day: string; wins: number }
+    | undefined;
+  await finished(transaction);
+  return paid?.day === day ? paid.wins : 0;
+}
+
+export async function noteWinPaid(
+  player: string | undefined,
+  game: string,
+  day: string,
+): Promise<void> {
+  const transaction = await changing('settings');
+  const settings = transaction.objectStore('settings');
+  const paid = (await answer(settings.get(winsKey(game, player)))) as
+    | { day: string; wins: number }
+    | undefined;
+  settings.put({ day, wins: (paid?.day === day ? paid.wins : 0) + 1 }, winsKey(game, player));
+  await finished(transaction);
+}
+
+const winsKey = (game: string, player: string | undefined) => `wins:${game}:${player ?? 'nobody'}`;
 
 // One copy for each player in each game, and one for a game played with nobody picked.
 const saveKey = (game: string, player: string | undefined) => `save:${game}:${player ?? 'nobody'}`;

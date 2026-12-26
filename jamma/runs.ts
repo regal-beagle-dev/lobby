@@ -15,7 +15,8 @@ import { justWon } from './held';
 import { newId } from './ids';
 import { send } from './outbox';
 import { nowPlaying } from './playing';
-import { queue, queueBehindRun } from './store';
+import { dayIn, FIRST_TRY, isBonus, LATER_TRY, WIN, WINS_PAID_A_DAY } from './points';
+import { noteWinPaid, queue, queueBehindRun, winsPaid } from './store';
 import { inView } from './view';
 
 /** What a game says about a question it is showing. */
@@ -50,6 +51,8 @@ export type Run = {
   level(level: string, outcome: 'started' | 'passed' | 'failed'): void;
   /** The player won an item for their avatar. jamma shows the card. Call it before finish. */
   award(item: string): void;
+  /** A bonus of 1 to 100 points, beside what jamma pays by itself. Call it before finish. */
+  points(points: number, why?: string): void;
   /** The game is showing a question. Its time starts now. */
   ask(asked: Asked): Question;
   /** The run is over. Nothing called on it afterwards is recorded. */
@@ -60,9 +63,14 @@ export type Run = {
 export const noRun: Run = {
   level() {},
   award() {},
+  points() {},
   ask: () => ({ pick() {}, timeUp() {} }),
   finish() {},
 };
+
+// One win's pay is decided at a time, across every run on the page, so the count of wins
+// paid for today is never read by two runs at once.
+let paying: Promise<unknown> = Promise.resolve();
 
 export function startRun(about?: { version?: unknown }): Run {
   const game = gameHere();
@@ -77,6 +85,8 @@ export function startRun(about?: { version?: unknown }): Run {
   let nobodyPlaying = false;
   let seq = 0;
   let over = false;
+  // Who a win would be paid to, and which of their days this is.
+  let winner: { player: string | undefined; day: string } | undefined;
 
   // The run is written down first, so it sits ahead of its events in the outbox.
   const runWritten = nowPlaying()
@@ -86,6 +96,7 @@ export function startRun(about?: { version?: unknown }): Run {
       nobodyPlaying = !playing;
       const body = { session: playing?.session ?? null, room: null, game, version, startedAt };
       await queue({ method: 'PUT', path, body }, nobodyPlaying);
+      winner = { player: playing?.player.id, day: dayIn(playing?.player.timeZone) };
     })
     .then(send, () => {});
 
@@ -103,6 +114,10 @@ export function startRun(about?: { version?: unknown }): Run {
 
   function record(type: string, fields: Record<string, unknown>): void {
     if (over) return;
+    write(type, fields);
+  }
+
+  function write(type: string, fields: Record<string, unknown>): void {
     // The number is taken even if the event then can't be written down. The gap it leaves
     // marks the run incomplete, which is the truth.
     seq += 1;
@@ -135,6 +150,12 @@ export function startRun(about?: { version?: unknown }): Run {
       });
     },
 
+    points(points, why) {
+      quietly(() => {
+        if (isBonus(points)) record('points', { points, for: why });
+      });
+    },
+
     ask(asked) {
       const shown = inView();
       let tries = 0;
@@ -155,6 +176,10 @@ export function startRun(about?: { version?: unknown }): Run {
           attempt: tries,
           ms: Math.max(0, Math.round(inView() - shown)),
         });
+        // A right answer pays, and more on the first try.
+        if (picked !== null && asked?.correct !== undefined && picked === asked.correct) {
+          record('points', tries === 1 ? FIRST_TRY : LATER_TRY);
+        }
       };
 
       return {
@@ -165,15 +190,35 @@ export function startRun(about?: { version?: unknown }): Run {
 
     finish(result) {
       quietly(() => {
-        try {
-          record('finish', {
-            outcome: result?.outcome,
-            score: result?.score,
-            stats: result?.stats,
-          });
-        } finally {
-          over = true;
+        if (over) return;
+        // From here nothing else is recorded on this run, whatever becomes of the finish.
+        over = true;
+        const finish = () =>
+          quietly(() =>
+            write('finish', {
+              outcome: result?.outcome,
+              score: result?.score,
+              stats: result?.stats,
+            }),
+          );
+        if (result?.outcome !== 'won') {
+          finish();
+          return;
         }
+        // A win pays, for the first few of the player's day in this game. The store knows
+        // how many have been paid for, so the finish waits a moment for it, and the points
+        // go in just before the finish, which is always a run's last event.
+        paying = paying
+          .then(async () => {
+            await runWritten;
+            const { player, day } = winner ?? { player: undefined, day: dayIn(undefined) };
+            if ((await winsPaid(player, game, day)) < WINS_PAID_A_DAY) {
+              write('points', WIN);
+              await noteWinPaid(player, game, day);
+            }
+          })
+          .catch(() => {})
+          .then(finish);
       });
     },
   };
