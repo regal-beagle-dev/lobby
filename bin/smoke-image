@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs a built image and checks what the arcade counts on:
 # port 8080, a user other than root, the lobby at /, jamma at /jamma.js with no-cache,
-# and the arcade's own list of games at /games.json.
+# the list of items at /avatar/items.json, and the arcade's own list of games at /games.json.
 #
 #   docker build -t lobby:dev .
 #   bin/smoke-image lobby:dev
@@ -66,6 +66,15 @@ echo "ok: / is the lobby's page, with no-cache"
   fail "/jamma.js isn't served with Cache-Control: no-cache"
 [[ "$(curl --silent "$url/jamma.js")" == *jamma* ]] || fail "/jamma.js doesn't export jamma"
 echo "ok: /jamma.js is a JavaScript module, with no-cache"
+
+[ "$(status /avatar/items.json)" = 200 ] || fail "/avatar/items.json didn't answer 200"
+[[ "$(header /avatar/items.json Content-Type)" == application/json* ]] ||
+  fail "/avatar/items.json isn't served as JSON"
+[ "$(header /avatar/items.json Cache-Control)" = no-cache ] ||
+  fail "/avatar/items.json isn't served with Cache-Control: no-cache"
+[[ "$(curl --silent "$url/avatar/items.json")" == *'"top.tee"'* ]] ||
+  fail "/avatar/items.json doesn't list the items"
+echo "ok: /avatar/items.json is the list of items, with no-cache"
 
 script="$(grep --only-matching --max-count 1 'assets/[^"]*\.js' <<<"$page" || true)"
 [ -n "$script" ] || fail "the lobby's page loads no script from assets/"
