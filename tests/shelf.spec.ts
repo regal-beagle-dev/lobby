@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { addPlayer, openAsNewDevice } from './helpers';
 
 // The shelf: the lobby's front page, in real browsers. tests/public/ stands in for the
 // arcade: its games.json lists one game, the stand-in at /play/test-game/.
@@ -49,7 +50,20 @@ test('with no list of games, the shelf says it is empty', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByText('No games on the shelf yet.')).toBeVisible();
-  await expect(page.getByRole('link')).toHaveCount(0);
+  await expect(page.locator('.card')).toHaveCount(0);
+});
+
+test('the shelf has a door to the players, with their faces on it', async ({ page }) => {
+  await openAsNewDevice(page, '/');
+  await addPlayer(page);
+  await page.reload();
+
+  const door = page.getByRole('link', { name: 'Players' });
+  await expect(door.getByRole('presentation').first()).toBeVisible();
+
+  await door.click();
+  await expect(page).toHaveURL(/\/players$/);
+  await expect(page.getByRole('heading', { name: 'Players' })).toBeVisible();
 });
 
 test('when the arcade cannot be reached, the shelf says so and offers to try again', async ({

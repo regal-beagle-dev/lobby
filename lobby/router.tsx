@@ -1,12 +1,16 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { players } from '../jamma/playing';
 import { held } from '../jamma/store';
+import { DressingRoom } from './DressingRoom';
 import { shelf } from './games';
 import { sortOut } from './holding';
+import { Players, PlayersUnreachable } from './Players';
+import { everyone } from './roster';
 import { Shelf, ShelfLoading, ShelfUnreachable } from './Shelf';
 import { Unsent } from './Unsent';
 
-// The lobby's pages: the shelf, at /, and what the device is still holding, at /unsent.
+// The lobby's pages: the shelf, at /, the players and their dressing rooms, at /players, and
+// what the device is still holding, at /unsent.
 // The image's nginx has to know each page's address too: see nginx/default.conf.
 const rootRoute = createRootRoute();
 
@@ -42,8 +46,29 @@ const unsentRoute = createRoute({
   component: Unsent,
 });
 
+const playersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/players',
+  loader: async () => ({ players: await everyone() }),
+  // Coming back from a dressing room, someone looks different.
+  staleTime: 0,
+  component: Players,
+  errorComponent: PlayersUnreachable,
+});
+
+const dressingRoomRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/players/$player',
+  loader: async ({ params }) => ({
+    player: (await everyone()).find((each) => each.id === params.player) ?? null,
+  }),
+  staleTime: 0,
+  component: DressingRoom,
+  errorComponent: PlayersUnreachable,
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([shelfRoute, unsentRoute]),
+  routeTree: rootRoute.addChildren([shelfRoute, playersRoute, dressingRoomRoute, unsentRoute]),
 });
 
 // Tells the router's hooks and links which pages exist, so a link to a missing one fails the build.
