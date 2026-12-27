@@ -38,6 +38,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     game's `arcade.json`.
   - Something a grown-up gave, or something won on another computer, gets the "You
     unlocked" card the next time the dressing room opens, with the grown-up's note.
+  - The player's points show under them. An item they have enough points for has no lock
+    and shows its cost. Picking it asks once, "Buy the Belt? It costs 20 points. You will
+    have 1 left.", because a purchase can't be undone. Bought, it goes straight on.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
   something to show.
   - **Whose game was it?** A run played with nobody picked is listed with its game, when it
@@ -112,6 +115,15 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - With nobody picked, the award waits in the held run and no card shows.
   - The device keeps a copy of what each player has. The first time it is given a player's
     whole list it is told quietly, since all of it would look new.
+
+- Points. `jamma` pays them itself, the same in every game, each as a `points` event in
+  the run: 2 for a right answer on the first try, 1 on a later try, and 5 for a win. A game
+  adds a bonus of 1 to 100 with `run.points(points, for)`, before `finish`.
+  - A win pays for the first three of a player's day in each game, by this device's own
+    count, so a quick game can't be played just for points. Right answers always pay.
+  - A won run's finish is written a moment after the game asks, once that count has been
+    read. Every other finish is written at once.
+  - With nobody picked, the points wait in the held run for whoever it is given to.
 
 `tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
 with each player drawn on it, "Start new" and "Continue", one level with one question, a save that counts the wins, and a

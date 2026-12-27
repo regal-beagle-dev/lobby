@@ -83,6 +83,12 @@ const sentEvents = () =>
     .filter((r) => r.method === 'POST' && r.path.endsWith('/events'))
     .flatMap((r) => (r.body as { events: Event[] }).events);
 const sent = () => requests.map((request) => `${request.method} ${request.path}`);
+// What was played, without the points jamma pays for it. Most tests are about the first.
+const played = () => sentEvents().filter((event) => event.type !== 'points');
+const paid = () =>
+  sentEvents()
+    .filter((event) => event.type === 'points')
+    .map((event) => [event.points, event.for]);
 
 test('a run is recorded in the session of whoever is playing, behind that session', async () => {
   await playing.pick(ada.id);
@@ -137,7 +143,7 @@ test('events are numbered from 1, stamped with the time, and carry what the cont
   await settle();
 
   const events = sentEvents();
-  expect(events.map((event) => event.seq)).toEqual([1, 2, 3]);
+  expect(events.map((event) => event.seq)).toEqual([1, 2, 3, 4]);
   expect(events[0]).toEqual({
     id: expect.stringMatching(/^evt_[0-9A-Za-z]{24}$/),
     seq: 1,
@@ -159,16 +165,25 @@ test('events are numbered from 1, stamped with the time, and carry what the cont
     attempt: 1,
     ms: 4210,
   });
+  // The win pays, and its points go in just before the finish.
   expect(events[2]).toEqual({
     id: expect.stringMatching(/^evt_[0-9A-Za-z]{24}$/),
     seq: 3,
+    at: '2026-12-20T18:00:05.210Z',
+    type: 'points',
+    points: 5,
+    for: 'Won',
+  });
+  expect(events[3]).toEqual({
+    id: expect.stringMatching(/^evt_[0-9A-Za-z]{24}$/),
+    seq: 4,
     at: '2026-12-20T18:00:05.210Z',
     type: 'finish',
     outcome: 'won',
     score: 1200,
     stats: { goblins: 12 },
   });
-  expect(new Set(events.map((event) => event.id)).size).toBe(3);
+  expect(new Set(events.map((event) => event.id)).size).toBe(4);
   expect(await store.held()).toEqual([]);
 });
 
@@ -208,7 +223,7 @@ test('with no connection everything is kept in order, and arrives once it is bac
   const run = runs.startRun();
   run.level('maze', 'started');
   run.level('maze', 'passed');
-  run.finish({ outcome: 'won' });
+  run.finish({ outcome: 'lost' });
   await settle();
   expect((await store.held()).map((write) => write.method)).toEqual([
     'PUT',
@@ -242,14 +257,14 @@ test('a burst of events is written down together, each without waiting for the o
   // What the last moment of a game looks like: the answer, the level and the finish at once.
   run.ask({ question: '7 × 8', correct: '56' }).pick('56');
   run.level('maze', 'passed');
-  run.finish({ outcome: 'won' });
+  run.finish({ outcome: 'lost' });
   // One turn of the store, however many events there are: not one turn for each.
   for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setImmediate(resolve));
 
   const types = (await store.held())
     .filter((write) => write.method === 'POST')
     .map((write) => (write.body as { events: Event[] }).events[0]?.type);
-  expect(types).toEqual(['answer', 'level', 'finish']);
+  expect(types).toEqual(['answer', 'points', 'level', 'finish']);
 });
 
 // Answers
@@ -291,7 +306,7 @@ test('each pick is one more try, timed from when the question was shown', async 
   question.pick('56');
   await settle();
 
-  expect(sentEvents().map(({ picked, attempt, ms }) => ({ picked, attempt, ms }))).toEqual([
+  expect(played().map(({ picked, attempt, ms }) => ({ picked, attempt, ms }))).toEqual([
     { picked: '54', attempt: 1, ms: 2000 },
     { picked: '63', attempt: 2, ms: 3500 },
     { picked: '56', attempt: 3, ms: 4000 },
@@ -308,7 +323,7 @@ test('once they have it right the question is over, and another click is not ano
   question.timeUp();
   await settle();
 
-  expect(sentEvents().map((event) => event.picked)).toEqual(['56']);
+  expect(played().map((event) => event.picked)).toEqual(['56']);
 });
 
 test('running out of time is an answer with nothing picked, and ends the question', async () => {
@@ -340,7 +355,7 @@ test('two questions each count their own tries and time', async () => {
   first.pick('4');
   await settle();
 
-  expect(sentEvents().map(({ question, attempt, ms }) => ({ question, attempt, ms }))).toEqual([
+  expect(played().map(({ question, attempt, ms }) => ({ question, attempt, ms }))).toEqual([
     { question: '2 + 2', attempt: 1, ms: 0 },
     { question: '3 + 3', attempt: 1, ms: 700 },
     { question: '2 + 2', attempt: 2, ms: 1700 },
@@ -373,7 +388,7 @@ test('two runs on one page each number their own events', async () => {
 
   one.level('a', 'started');
   other.level('b', 'started');
-  one.finish({ outcome: 'won' });
+  one.finish({ outcome: 'tied' });
   other.finish({ outcome: 'lost' });
   await settle();
 
@@ -393,7 +408,7 @@ test('two runs on one page each number their own events', async () => {
 test('with nobody playing, the run and its events wait on the device and are not sent', async () => {
   const run = runs.startRun({ version: 'v1' });
   run.level('maze', 'started');
-  run.finish({ outcome: 'won' });
+  run.finish({ outcome: 'lost' });
   await settle();
 
   expect(sent().filter((line) => line.includes('/runs/'))).toEqual([]);
@@ -452,7 +467,7 @@ test('what JSON cannot carry is left out of the event, not the event out of the 
   await playing.pick(ada.id);
   const run = runs.startRun();
 
-  run.finish({ outcome: 'won', stats: { goblins: 12, oops: (() => {}) as unknown as number } });
+  run.finish({ outcome: 'lost', stats: { goblins: 12, oops: (() => {}) as unknown as number } });
   await settle();
 
   expect(sentEvents()).toEqual([expect.objectContaining({ seq: 1, stats: { goblins: 12 } })]);
@@ -467,11 +482,11 @@ test('an event is taken down as it was when the game called, whatever the game d
   const question = run.ask({ question: '7 × 8', choices, correct: '56' });
   question.pick('56');
   choices.reverse();
-  run.finish({ outcome: 'won', stats });
+  run.finish({ outcome: 'lost', stats });
   stats.goblins = 0;
   await settle();
 
-  expect(sentEvents().map((event) => event.choices ?? event.stats)).toEqual([
+  expect(played().map((event) => event.choices ?? event.stats)).toEqual([
     ['54', '56', '63', '48'],
     { goblins: 12 },
   ]);
@@ -483,7 +498,7 @@ test('a finish that cannot be written down still ends the run', async () => {
   const loop: Record<string, unknown> = {};
   loop.self = loop;
 
-  run.finish({ outcome: 'won', stats: loop as Record<string, number> });
+  run.finish({ outcome: 'lost', stats: loop as Record<string, number> });
   run.level('maze', 'passed');
   await settle();
 
@@ -498,7 +513,7 @@ test('an event that cannot be written down leaves a gap in the numbers, and the 
 
   run.level('maze', 'started');
   run.level(loop as unknown as string, 'passed');
-  run.finish({ outcome: 'won' });
+  run.finish({ outcome: 'lost' });
   await settle();
 
   expect(sentEvents().map((event) => event.seq)).toEqual([1, 3]);
@@ -529,7 +544,7 @@ test('an award is recorded as an event that carries its item', async () => {
 
   run.level('maze', 'started');
   run.award('head.party-hat');
-  run.finish({ outcome: 'won' });
+  run.finish({ outcome: 'completed' });
   await settle();
 
   expect(sentEvents().map(({ seq, type, item }) => ({ seq, type, item }))).toEqual([
@@ -543,7 +558,7 @@ test('an award made after the finish is lost, as the contract warns', async () =
   await playing.pick(ada.id);
   const run = runs.startRun({ version: 'v1' });
 
-  run.finish({ outcome: 'won' });
+  run.finish({ outcome: 'completed' });
   run.award('head.party-hat');
   await settle();
 
@@ -599,4 +614,124 @@ test('with nobody picked the award waits in the held run, and no card shows', as
   expect(sentEvents()).toEqual([]);
   const waiting = (await store.held()).filter((write) => write.path.endsWith('/events'));
   expect(waiting).toHaveLength(1);
+});
+
+// Points
+
+test('a right answer pays 2 on the first try and 1 on a later one, straight after the answer', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  run.ask({ question: '2 + 2', correct: '4' }).pick('4');
+  const second = run.ask({ question: '7 × 8', correct: '56' });
+  second.pick('54');
+  second.pick('56');
+  await settle();
+
+  expect(sentEvents().map(({ seq, type }) => [seq, type])).toEqual([
+    [1, 'answer'],
+    [2, 'points'],
+    [3, 'answer'],
+    [4, 'answer'],
+    [5, 'points'],
+  ]);
+  expect(paid()).toEqual([
+    [2, 'Right first time'],
+    [1, 'Right in the end'],
+  ]);
+});
+
+test('a wrong answer, running out of time, and a question with no right answer pay nothing', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  run.ask({ question: '7 × 8', correct: '56' }).pick('54');
+  run.ask({ question: '7 × 8', correct: '56' }).timeUp();
+  run.ask({ question: 'Which do you like best?' }).pick('cats');
+  await settle();
+
+  expect(paid()).toEqual([]);
+});
+
+test('a win pays 5, and losing, tying or just finishing pays nothing', async () => {
+  await playing.pick(ada.id);
+
+  for (const outcome of ['lost', 'tied', 'completed', 'won'] as const) {
+    runs.startRun().finish({ outcome });
+    await settle();
+  }
+
+  expect(paid()).toEqual([[5, 'Won']]);
+});
+
+test('a win pays for the first three of a player’s day in a game, and again the next day', async () => {
+  await playing.pick(ada.id);
+  const win = async () => {
+    runs.startRun().finish({ outcome: 'won' });
+    await settle();
+  };
+
+  for (let game = 0; game < 5; game += 1) await win();
+  expect(paid()).toHaveLength(3);
+  // Every one of the five is still a finished, won run.
+  expect(played().map((event) => event.outcome)).toEqual(Array(5).fill('won'));
+
+  // Tomorrow, with the same session kept going by a key press now and then.
+  await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+  await playing.pick(ada.id);
+  await win();
+  expect(paid()).toHaveLength(4);
+});
+
+test('the three wins are each game’s own, and each player’s', async () => {
+  await playing.pick(ada.id);
+  for (let game = 0; game < 4; game += 1) {
+    runs.startRun().finish({ outcome: 'won' });
+    await settle();
+  }
+  expect(paid()).toHaveLength(3);
+
+  await openPage('/play/another-game/');
+  runs.startRun().finish({ outcome: 'won' });
+  await settle();
+  expect(paid()).toHaveLength(4);
+});
+
+test('a game’s bonus is recorded with what it was for, and only if it is 1 to 100', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  run.points(10, 'Found a secret door');
+  run.points(100);
+  for (const not of [0, -5, 101, 2.5, Number.NaN, '10' as unknown as number]) run.points(not);
+  await settle();
+
+  expect(paid()).toEqual([
+    [10, 'Found a secret door'],
+    [100, undefined],
+  ]);
+});
+
+test('points asked for after the finish are not recorded', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  run.finish({ outcome: 'completed' });
+  run.points(10, 'Too late');
+  await settle();
+
+  expect(paid()).toEqual([]);
+});
+
+test('with nobody picked the points wait in the held run, for whoever it is given to', async () => {
+  const run = runs.startRun();
+  run.ask({ question: '2 + 2', correct: '4' }).pick('4');
+  run.finish({ outcome: 'won' });
+  await settle();
+
+  expect(sentEvents()).toEqual([]);
+  const types = (await store.held())
+    .filter((write) => write.method === 'POST')
+    .map((write) => (write.body as { events: Event[] }).events[0]?.type);
+  expect(types).toEqual(['answer', 'points', 'points', 'finish']);
 });

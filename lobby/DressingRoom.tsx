@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn } from '../jamma/avatar/items';
 import { unlocked } from '../jamma/card';
-import { type Held, news } from '../jamma/held';
+import { type Held, justWon, news } from '../jamma/held';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
 import { whereToWin } from './games';
@@ -20,7 +20,7 @@ import {
   wear,
   worn,
 } from './outfit';
-import { dress } from './roster';
+import { buy, dress } from './roster';
 
 const route = getRouteApi('/players/$player');
 
@@ -53,7 +53,10 @@ type RoomProps = {
 
 function Room({ player, held, wins }: RoomProps) {
   const [outfit, setOutfit] = useState(player.avatar as Outfit);
-  const theirs = useMemo(() => new Set((held ?? []).map((each) => each.item)), [held]);
+  // What they have, and the points they have left, both of which buying changes.
+  const [theirs, setTheirs] = useState(() => new Set((held ?? []).map((each) => each.item)));
+  const [points, setPoints] = useState(player.points ?? 0);
+  const [wanted, setWanted] = useState<Item>();
   useNews(player, held);
   const [rack, setRack] = useState<Rack>(RACKS[0]);
   const { slot } = rack;
@@ -73,6 +76,7 @@ function Room({ player, held, wins }: RoomProps) {
             {SAYS[saved]}
           </p>
         )}
+        <p className="points">{points === 1 ? '1 point' : `${points} points`}</p>
         <button type="button" className="quiet" onClick={() => change(surprise(outfit, theirs))}>
           Surprise me
         </button>
@@ -118,7 +122,9 @@ function Room({ player, held, wins }: RoomProps) {
                   on={on?.id === item.id}
                   locked={!canWear(item, theirs)}
                   win={wins.get(item.id)}
+                  points={points}
                   onWear={() => change(wear(outfit, item))}
+                  onWant={() => setWanted(item)}
                 />
               </li>
             ))}
@@ -132,6 +138,26 @@ function Room({ player, held, wins }: RoomProps) {
           />
         )}
       </section>
+
+      {wanted && (
+        <Buying
+          item={wanted}
+          points={points}
+          player={player.id}
+          wearing={wear(outfit, wanted)}
+          view={RACKS.find((each) => each.slot === wanted.id.split('.')[0])?.view}
+          onBought={(item) => {
+            setWanted(undefined);
+            setTheirs((before) => new Set(before).add(item.id));
+            setPoints((before) => before - (item.cost ?? 0));
+            // It is theirs now, so it goes straight on, and this device has seen them get it.
+            change(wear(outfit, item));
+            justWon(player.id, item.id).catch(() => {});
+            unlocked({ item, avatar: outfit });
+          }}
+          onClose={() => setWanted(undefined)}
+        />
+      )}
 
       {trouble && (
         <p className="trouble" role="alert">
@@ -159,26 +185,87 @@ type TileProps = {
   locked: boolean;
   /** The game that awards it, and what for, if a game on the shelf does. */
   win: { title: string; for: string } | undefined;
+  /** The points the player has left. */
+  points: number;
   onWear: () => void;
+  /** They want to buy it. */
+  onWant: () => void;
 };
 
-function Tile({ item, wearing, view, on, locked, win, onWear }: TileProps) {
-  // A locked item says where to win it, which is the reason to go and play.
-  const how = locked && win ? `Win it in ${win.title}: ${win.for}` : undefined;
+function Tile({ item, wearing, view, on, locked, win, points, onWear, onWant }: TileProps) {
+  // A locked item says how to get it: what it costs, where to win it, or both. That is
+  // the reason to go and play.
+  const price = locked && item.cost ? (item.cost === 1 ? '1 point' : `${item.cost} points`) : '';
+  const place = locked && win ? `Win it in ${win.title}: ${win.for}` : '';
+  const how = [price, place].filter(Boolean).join('. Or ');
+  const affordable = locked && !!item.cost && points >= item.cost;
+  const name = affordable ? `${item.name}, ${price}` : `${item.name}, locked`;
   return (
     <button
       type="button"
-      className="tile"
-      aria-pressed={on}
-      aria-label={locked ? [`${item.name}, locked`, how].filter(Boolean).join('. ') : undefined}
-      disabled={locked}
-      onClick={onWear}
+      className={affordable ? 'tile for-sale' : 'tile'}
+      aria-pressed={locked ? undefined : on}
+      aria-label={locked ? [name, affordable ? place : how].filter(Boolean).join('. ') : undefined}
+      disabled={locked && !affordable}
+      onClick={locked ? onWant : onWear}
     >
       <Avatar avatar={wearing} view={view} />
       <span>{item.name}</span>
       {how && <small>{how}</small>}
-      {locked && <Lock />}
+      {locked && !affordable && <Lock />}
     </button>
+  );
+}
+
+type BuyingProps = {
+  item: Item;
+  points: number;
+  player: string;
+  wearing: Outfit;
+  view: string | undefined;
+  onBought: (item: Item) => void;
+  onClose: () => void;
+};
+
+/** Asks once before spending points, because a purchase can't be undone. */
+function Buying({ item, points, player, wearing, view, onBought, onClose }: BuyingProps) {
+  const [buying, setBuying] = useState(false);
+  const [trouble, setTrouble] = useState('');
+  const cost = item.cost ?? 0;
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => box.current?.showModal(), []);
+
+  async function spend() {
+    setBuying(true);
+    setTrouble('');
+    try {
+      await buy(player, item.id, cost);
+      onBought(item);
+    } catch (refusal) {
+      setTrouble(refusal instanceof Error ? refusal.message : String(refusal));
+      setBuying(false);
+    }
+  }
+
+  return (
+    <dialog ref={box} className="buying" aria-labelledby="buying-title" onClose={onClose}>
+      <h2 id="buying-title">Buy the {item.name}?</h2>
+      <Avatar className="buying-look" avatar={wearing} {...(view ? { view } : {})} />
+      <p>
+        It costs {cost === 1 ? '1 point' : `${cost} points`}. You will have {points - cost} left.
+      </p>
+      {trouble && (
+        <p className="trouble" role="alert">
+          {trouble}
+        </p>
+      )}
+      <button type="button" onClick={spend} disabled={buying}>
+        Buy it
+      </button>
+      <button type="button" className="quiet" onClick={onClose}>
+        Not now
+      </button>
+    </dialog>
   );
 }
 

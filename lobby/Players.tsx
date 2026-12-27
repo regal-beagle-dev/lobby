@@ -24,6 +24,11 @@ export function Players() {
               <Link className="card" to="/players/$player" params={{ player: player.id }}>
                 <Avatar avatar={player.avatar} />
                 <span className="title">{player.nickname}</span>
+                {player.points !== undefined && (
+                  <span className="points">
+                    {player.points === 1 ? '1 point' : `${player.points} points`}
+                  </span>
+                )}
               </Link>
             </li>
           ))}

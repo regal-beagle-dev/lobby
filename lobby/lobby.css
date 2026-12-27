@@ -353,6 +353,50 @@ button:disabled {
   justify-items: center;
 }
 
+.points {
+  margin: 0;
+  color: var(--cool);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.players .card .points {
+  font-size: 1rem;
+}
+
+/* Asked once before points are spent. */
+.buying {
+  width: min(100% - 2rem, 22rem);
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1.4rem;
+  background: var(--tile);
+  color: var(--ink);
+  text-align: center;
+}
+
+.buying[open] {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: center;
+}
+
+.buying::backdrop {
+  background: rgb(13 16 31 / 0.6);
+}
+
+.buying p {
+  margin: 0;
+}
+
+.buying-look {
+  width: 9rem;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 1rem;
+  background: var(--stage);
+}
+
 .saved {
   margin: 0;
   min-height: 1.4em;
@@ -430,6 +474,15 @@ button:disabled {
   color: var(--soft);
   font-size: 0.78rem;
   line-height: 1.25;
+}
+
+/* An item the player has enough points for: no lock, and it looks like something to press. */
+.tile.for-sale {
+  border-color: var(--tile-hover);
+}
+
+.tile.for-sale small {
+  color: var(--cool);
 }
 
 /* A locked tile stays readable: only what is on it fades, and the lock doesn't. */
