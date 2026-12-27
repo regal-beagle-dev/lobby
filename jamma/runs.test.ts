@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 // Each test is a game's page that has just loaded jamma, in a browser that has never opened
 // the arcade. The game is at /play/test-game/, unless the test says otherwise.
 let runs: typeof import('./runs');
+let points: typeof import('./points');
 let playing: typeof import('./playing');
 let store: typeof import('./store');
 let view: typeof import('./view');
@@ -21,6 +22,7 @@ async function openPage(address = '/play/test-game/'): Promise<void> {
   store = await import('./store');
   playing = await import('./playing');
   view = await import('./view');
+  points = await import('./points');
   runs = await import('./runs');
 }
 
@@ -695,6 +697,53 @@ test('the three wins are each game’s own, and each player’s', async () => {
   runs.startRun().finish({ outcome: 'won' });
   await settle();
   expect(paid()).toHaveLength(4);
+});
+
+test('what a grown-up set is what a right answer and a win pay', async () => {
+  points.hear({ 'points.first-try': 4, 'points.later-try': 3, 'points.win': 20 });
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  run.ask({ question: '2 + 2', correct: '4' }).pick('4');
+  const second = run.ask({ question: '7 × 8', correct: '56' });
+  second.pick('54');
+  second.pick('56');
+  run.finish({ outcome: 'won' });
+  await settle();
+
+  expect(paid()).toEqual([
+    [4, 'Right first time'],
+    [3, 'Right in the end'],
+    [20, 'Won'],
+  ]);
+});
+
+test('what is set to pay nothing records no points at all', async () => {
+  points.hear({ 'points.first-try': 0, 'points.win': 0 });
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  run.ask({ question: '2 + 2', correct: '4' }).pick('4');
+  run.finish({ outcome: 'won' });
+  await settle();
+
+  expect(sentEvents().map(({ seq, type }) => [seq, type])).toEqual([
+    [1, 'answer'],
+    [2, 'finish'],
+  ]);
+});
+
+test('a grown-up sets how many wins a day are paid for', async () => {
+  points.hear({ 'points.wins-a-day': 1 });
+  await playing.pick(ada.id);
+
+  for (let game = 0; game < 3; game += 1) {
+    runs.startRun().finish({ outcome: 'won' });
+    await settle();
+  }
+
+  expect(paid()).toEqual([[5, 'Won']]);
+  expect(played().map((event) => event.outcome)).toEqual(Array(3).fill('won'));
 });
 
 test('a game’s bonus is recorded with what it was for, and only if it is 1 to 100', async () => {

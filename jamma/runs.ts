@@ -15,7 +15,7 @@ import { justWon } from './held';
 import { newId } from './ids';
 import { send } from './outbox';
 import { nowPlaying } from './playing';
-import { dayIn, FIRST_TRY, isBonus, LATER_TRY, WIN, WINS_PAID_A_DAY } from './points';
+import { dayIn, isBonus, payFor, winsPaidADay } from './points';
 import { noteWinPaid, queue, queueBehindRun, winsPaid } from './store';
 import { inView } from './view';
 
@@ -178,7 +178,8 @@ export function startRun(about?: { version?: unknown }): Run {
         });
         // A right answer pays, and more on the first try.
         if (picked !== null && asked?.correct !== undefined && picked === asked.correct) {
-          record('points', tries === 1 ? FIRST_TRY : LATER_TRY);
+          const pay = payFor(tries === 1 ? 'points.first-try' : 'points.later-try');
+          if (pay) record('points', pay);
         }
       };
 
@@ -212,8 +213,9 @@ export function startRun(about?: { version?: unknown }): Run {
           .then(async () => {
             await runWritten;
             const { player, day } = winner ?? { player: undefined, day: dayIn(undefined) };
-            if ((await winsPaid(player, game, day)) < WINS_PAID_A_DAY) {
-              write('points', WIN);
+            const pay = payFor('points.win');
+            if (pay && (await winsPaid(player, game, day)) < winsPaidADay()) {
+              write('points', pay);
               await noteWinPaid(player, game, day);
             }
           })

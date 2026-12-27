@@ -1,8 +1,10 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { heldBy } from '../jamma/held';
 import { players } from '../jamma/playing';
+import { changed } from '../jamma/settings';
 import { held } from '../jamma/store';
 import { DressingRoom } from './DressingRoom';
+import { GrownUps } from './GrownUps';
 import { shelf } from './games';
 import { sortOut } from './holding';
 import { Players, PlayersUnreachable } from './Players';
@@ -10,8 +12,8 @@ import { everyone } from './roster';
 import { Shelf, ShelfLoading, ShelfUnreachable } from './Shelf';
 import { Unsent } from './Unsent';
 
-// The lobby's pages: the shelf, at /, the players and their dressing rooms, at /players, and
-// what the device is still holding, at /unsent.
+// The lobby's pages: the shelf, at /, the players and their dressing rooms, at /players,
+// what a grown-up adjusts, at /grown-ups, and what the device is still holding, at /unsent.
 // The image's nginx has to know each page's address too: see nginx/default.conf.
 const rootRoute = createRootRoute();
 
@@ -60,23 +62,40 @@ const playersRoute = createRoute({
 const dressingRoomRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/players/$player',
-  // What they have won decides what is unlocked, and the games say where the rest is won.
-  // Neither holds the room up for long or fails it: without them everything earned is locked.
+  // What they have won decides what is unlocked, the games say where the rest is won, and
+  // a grown-up may have changed what something costs. None of them holds the room up for
+  // long or fails it: without them everything earned is locked, at the cost it shipped with.
   loader: async ({ params }) => {
     const player = (await everyone()).find((each) => each.id === params.player) ?? null;
-    const [has, games] = await Promise.all([
+    const [has, games, adjusted] = await Promise.all([
       player ? heldBy(player.id) : undefined,
       shelf().catch(() => []),
+      changed(),
     ]);
-    return { player, held: has, games };
+    return { player, held: has, games, adjusted };
   },
   staleTime: 0,
   component: DressingRoom,
   errorComponent: PlayersUnreachable,
 });
 
+const grownUpsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/grown-ups',
+  // The games say what can be adjusted in them. A game that can't be asked has nothing to.
+  loader: async () => ({ games: await shelf().catch(() => []) }),
+  staleTime: 0,
+  component: GrownUps,
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([shelfRoute, playersRoute, dressingRoomRoute, unsentRoute]),
+  routeTree: rootRoute.addChildren([
+    shelfRoute,
+    playersRoute,
+    dressingRoomRoute,
+    grownUpsRoute,
+    unsentRoute,
+  ]),
 });
 
 // Tells the router's hooks and links which pages exist, so a link to a missing one fails the build.

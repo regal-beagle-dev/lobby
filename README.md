@@ -41,6 +41,19 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - The player's points show under them. An item they have enough points for has no lock
     and shows its cost. Picking it asks once, "Buy the Belt? It costs 20 points. You will
     have 1 left.", because a purchase can't be undone. Bought, it goes straight on.
+- The page for grown-ups, at `/grown-ups`, behind a PIN. The shelf links to it, with a
+  gear, and a game links to `/grown-ups#<game>`, which opens on that game and leads back
+  to it.
+  - A PIN is one admin's, set on conduit's admin page. The page keeps it only while it is
+    open, and "Lock" forgets it. A wrong one, and being locked out after too many, are said
+    in a sentence.
+  - "Points" is what playing pays, "Costs" is what each item costs, and each game that
+    declares settings in its `arcade.json` has a page of its own.
+  - A change is saved as it is made: a choice when it is picked, a number on Enter or on
+    leaving the box. A number that doesn't fit goes back to what it was. "Put back" returns
+    a setting to what it shipped as.
+  - conduit keeps only what differs from what shipped, so a setting back at its default is
+    sent as `null`. The dressing room charges a changed cost the next time it opens.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
   something to show.
   - **Whose game was it?** A run played with nobody picked is listed with its game, when it
@@ -121,9 +134,21 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   adds a bonus of 1 to 100 with `run.points(points, for)`, before `finish`.
   - A win pays for the first three of a player's day in each game, by this device's own
     count, so a quick game can't be played just for points. Right answers always pay.
+  - Those four numbers are what playing pays until a grown-up changes one. They are in
+    `jamma/points.ts`, as `PAY`, and the page for grown-ups is drawn from the same list.
+    `jamma` learns what is in force when a page opens, from the device's copy and then from
+    conduit. One set to 0 pays nothing and records no event.
   - A won run's finish is written a moment after the game asks, once that count has been
     read. Every other finish is written at once.
   - With nobody picked, the points wait in the held run for whoever it is given to.
+
+- Settings. A game says what a grown-up can adjust in its `arcade.json`, as `settings`:
+  each a `key`, a `name`, a `default`, and either `choices` or a `min` and a `max`.
+  `await jamma.settings()` gives every one of them by key, at the grown-up's value or the
+  default. It answers from the device's copy when conduit takes more than two seconds, and
+  a value that no longer fits comes back as the default.
+  - What an item costs until a grown-up changes it is its `cost` in
+    `jamma/avatar/items.json`. Both lists are the only places a default lives.
 
 `tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
 with each player drawn on it, "Start new" and "Continue", one level with one question, a save that counts the wins, and a
@@ -217,9 +242,9 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - Everything is served with `Cache-Control: no-cache`, so a new `jamma` reaches every game
   as soon as it ships. Only the lobby's own files under `/assets/`, which have a hash in
   their names, are kept by the browser.
-- `/unsent`, `/players` and `/players/<player>` are the lobby too: every page the lobby has
-  is listed in `nginx/default.conf`, as well as in `lobby/router.tsx`, so that opening or
-  reloading it finds the lobby.
+- `/unsent`, `/players`, `/players/<player>` and `/grown-ups` are the lobby too: every page
+  the lobby has is listed in `nginx/default.conf`, as well as in `lobby/router.tsx`, so that
+  opening or reloading it finds the lobby.
 - The lobby's own files are linked from the top of the address, as `/assets/…`, so a page
   one level down still finds them. It is always served from the top.
 - A file that isn't there is a 404, and so is a page the lobby doesn't have.

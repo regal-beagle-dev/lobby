@@ -125,6 +125,30 @@ test('a game says what it awards, and anything that isn’t an award is left out
   expect((await shelf())[0]?.awards).toEqual([{ item: 'hand.balloon', for: 'Reach 10 bumps' }]);
 });
 
+test('a game says what a grown-up can adjust, and anything that isn’t a setting is left out', async () => {
+  const questions = {
+    key: 'questions',
+    name: 'Questions in a round',
+    min: 5,
+    max: 20,
+    default: 10,
+  };
+  arcade['/games.json'] = { games: ['catch-the-answer'] };
+  arcade['/play/catch-the-answer/arcade.json'] = {
+    title: 'Catch the Answer',
+    settings: [questions, { key: 'Speed', name: 'Speed', choices: ['slow'], default: 'slow' }],
+  };
+
+  expect((await shelf())[0]?.settings).toEqual([questions]);
+});
+
+test('a game with nothing to adjust says nothing about settings', async () => {
+  arcade['/games.json'] = { games: ['tic-tac-toe'] };
+  arcade['/play/tic-tac-toe/arcade.json'] = { title: 'Tic-Tac-Toe', settings: [] };
+
+  expect((await shelf())[0]).not.toHaveProperty('settings');
+});
+
 test('a game that awards nothing says nothing about awards', async () => {
   arcade['/games.json'] = { games: ['tic-tac-toe'] };
   arcade['/play/tic-tac-toe/arcade.json'] = { title: 'Tic-Tac-Toe', awards: 'none' };

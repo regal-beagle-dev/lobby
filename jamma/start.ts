@@ -5,6 +5,7 @@ import { join } from './device';
 import { wearLook } from './look';
 import { sendNow } from './outbox';
 import { checkQuiet, listenForInput } from './playing';
+import { learnPay } from './points';
 import { device } from './store';
 import { watchView } from './view';
 
@@ -47,6 +48,8 @@ function wake(): void {
     })
     .then(sendNow)
     .catch(() => {});
+  // What playing pays, as a grown-up last set it.
+  learnPay().catch(() => {});
 }
 
 // A device joins on its first visit, even with nothing to send, so it shows up in the group.
