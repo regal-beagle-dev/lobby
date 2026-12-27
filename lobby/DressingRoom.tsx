@@ -4,8 +4,10 @@ import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn } from '../jamma/avatar/items';
 import { unlocked } from '../jamma/card';
 import { type Held, justWon, news } from '../jamma/held';
+import type { Values } from '../jamma/settings';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
+import { priced } from './costs';
 import { whereToWin } from './games';
 import {
   canWear,
@@ -37,11 +39,11 @@ const SAYS = {
 
 /** A player's dressing room: everything they can wear, one rack for each slot. */
 export function DressingRoom() {
-  const { player, held, games } = route.useLoaderData();
+  const { player, held, games, adjusted } = route.useLoaderData();
   const wins = useMemo(() => whereToWin(games), [games]);
   if (!player) return <NoSuchPlayer />;
   // A different player is a different room, with nothing carried over from the last one.
-  return <Room key={player.id} player={player} held={held} wins={wins} />;
+  return <Room key={player.id} player={player} held={held} wins={wins} adjusted={adjusted} />;
 }
 
 type RoomProps = {
@@ -49,9 +51,11 @@ type RoomProps = {
   /** What conduit says they have, or nothing if it couldn't be asked. */
   held: Held[] | undefined;
   wins: ReadonlyMap<string, { title: string; for: string }>;
+  /** The arcade's settings a grown-up has changed, which is where a new cost would be. */
+  adjusted: Values;
 };
 
-function Room({ player, held, wins }: RoomProps) {
+function Room({ player, held, wins, adjusted }: RoomProps) {
   const [outfit, setOutfit] = useState(player.avatar as Outfit);
   // What they have, and the points they have left, both of which buying changes.
   const [theirs, setTheirs] = useState(() => new Set((held ?? []).map((each) => each.item)));
@@ -63,7 +67,7 @@ function Room({ player, held, wins }: RoomProps) {
   const { change, saved, trouble, retry } = useSaving(player.id, setOutfit);
 
   const on = worn(outfit, slot);
-  const choices = itemsIn(slot);
+  const choices = itemsIn(slot).map((item) => priced(item, adjusted));
 
   return (
     <main className="dressing-room">
