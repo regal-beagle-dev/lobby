@@ -170,7 +170,7 @@ test('something that has to be won is shown locked, and can’t be put on', asyn
   await rack(page, 'Hat').click();
 
   await expect(tile(page, 'Wizard hat, locked')).toBeDisabled();
-  await expect(tile(page, 'Party hat, locked')).toBeDisabled();
+  await expect(tile(page, 'Crown, locked')).toBeDisabled();
   await expect(tile(page, 'Nothing')).toHaveAttribute('aria-pressed', 'true');
   // A free hat is there to wear, and comes before the locked ones.
   await expect(tile(page, 'Beanie')).toBeEnabled();

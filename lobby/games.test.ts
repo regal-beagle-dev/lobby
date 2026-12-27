@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { shelf } from './games';
+import { shelf, whereToWin } from './games';
 
 // A stand-in for the arcade: what is at each address, or nothing.
 let arcade: Record<string, unknown>;
@@ -107,4 +107,52 @@ test('one game that cannot be reached does not take the others off the shelf', a
   );
 
   expect((await shelf()).map((game) => game.title)).toEqual(['Up', 'down']);
+});
+
+test('a game says what it awards, and anything that isn’t an award is left out', async () => {
+  arcade['/games.json'] = { games: ['keepy-uppy'] };
+  arcade['/play/keepy-uppy/arcade.json'] = {
+    title: 'Keepy Uppy',
+    awards: [
+      { item: 'hand.balloon', for: 'Reach 10 bumps' },
+      { item: 'head.party-hat' },
+      { item: 7, for: 'Nothing' },
+      'head.crown',
+      { item: 'head.crown', for: '  ' },
+    ],
+  };
+
+  expect((await shelf())[0]?.awards).toEqual([{ item: 'hand.balloon', for: 'Reach 10 bumps' }]);
+});
+
+test('a game that awards nothing says nothing about awards', async () => {
+  arcade['/games.json'] = { games: ['tic-tac-toe'] };
+  arcade['/play/tic-tac-toe/arcade.json'] = { title: 'Tic-Tac-Toe', awards: 'none' };
+
+  expect((await shelf())[0]).not.toHaveProperty('awards');
+});
+
+test('an item is won in the first game on the shelf that awards it', () => {
+  const places = whereToWin([
+    {
+      name: 'a',
+      address: '/play/a/',
+      title: 'First',
+      awards: [{ item: 'head.crown', for: 'Win' }],
+    },
+    {
+      name: 'b',
+      address: '/play/b/',
+      title: 'Second',
+      awards: [
+        { item: 'head.crown', for: 'Win twice' },
+        { item: 'hand.balloon', for: 'Play' },
+      ],
+    },
+    { name: 'c', address: '/play/c/', title: 'Third' },
+  ]);
+
+  expect(places.get('head.crown')).toEqual({ title: 'First', for: 'Win' });
+  expect(places.get('hand.balloon')).toEqual({ title: 'Second', for: 'Play' });
+  expect(places.get('head.cap')).toBeUndefined();
 });

@@ -1,9 +1,12 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
-import { itemsIn } from '../jamma/avatar/items';
+import { itemCalled, itemsIn } from '../jamma/avatar/items';
+import { unlocked } from '../jamma/card';
+import { type Held, news } from '../jamma/held';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
+import { whereToWin } from './games';
 import {
   canWear,
   colorsFor,
@@ -32,19 +35,26 @@ const SAYS = {
   saved: 'Saved! Your avatar is safe.',
 } as const;
 
-// Until conduit can say what a player has won, they have what is free and nothing else.
-const NOTHING_WON: ReadonlySet<string> = new Set();
-
 /** A player's dressing room: everything they can wear, one rack for each slot. */
 export function DressingRoom() {
-  const { player } = route.useLoaderData();
+  const { player, held, games } = route.useLoaderData();
+  const wins = useMemo(() => whereToWin(games), [games]);
   if (!player) return <NoSuchPlayer />;
   // A different player is a different room, with nothing carried over from the last one.
-  return <Room key={player.id} player={player} />;
+  return <Room key={player.id} player={player} held={held} wins={wins} />;
 }
 
-function Room({ player }: { player: Player }) {
+type RoomProps = {
+  player: Player;
+  /** What conduit says they have, or nothing if it couldn't be asked. */
+  held: Held[] | undefined;
+  wins: ReadonlyMap<string, { title: string; for: string }>;
+};
+
+function Room({ player, held, wins }: RoomProps) {
   const [outfit, setOutfit] = useState(player.avatar as Outfit);
+  const theirs = useMemo(() => new Set((held ?? []).map((each) => each.item)), [held]);
+  useNews(player, held);
   const [rack, setRack] = useState<Rack>(RACKS[0]);
   const { slot } = rack;
   const { change, saved, trouble, retry } = useSaving(player.id, setOutfit);
@@ -63,11 +73,7 @@ function Room({ player }: { player: Player }) {
             {SAYS[saved]}
           </p>
         )}
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => change(surprise(outfit, NOTHING_WON))}
-        >
+        <button type="button" className="quiet" onClick={() => change(surprise(outfit, theirs))}>
           Surprise me
         </button>
       </div>
@@ -110,6 +116,8 @@ function Room({ player }: { player: Player }) {
                   wearing={wear(outfit, item)}
                   view={rack.view}
                   on={on?.id === item.id}
+                  locked={!canWear(item, theirs)}
+                  win={wins.get(item.id)}
                   onWear={() => change(wear(outfit, item))}
                 />
               </li>
@@ -148,25 +156,57 @@ type TileProps = {
   wearing: Outfit;
   view: string;
   on: boolean;
+  locked: boolean;
+  /** The game that awards it, and what for, if a game on the shelf does. */
+  win: { title: string; for: string } | undefined;
   onWear: () => void;
 };
 
-function Tile({ item, wearing, view, on, onWear }: TileProps) {
-  const locked = !canWear(item, NOTHING_WON);
+function Tile({ item, wearing, view, on, locked, win, onWear }: TileProps) {
+  // A locked item says where to win it, which is the reason to go and play.
+  const how = locked && win ? `Win it in ${win.title}: ${win.for}` : undefined;
   return (
     <button
       type="button"
       className="tile"
       aria-pressed={on}
-      aria-label={locked ? `${item.name}, locked` : undefined}
+      aria-label={locked ? [`${item.name}, locked`, how].filter(Boolean).join('. ') : undefined}
       disabled={locked}
       onClick={onWear}
     >
       <Avatar avatar={wearing} view={view} />
       <span>{item.name}</span>
+      {how && <small>{how}</small>}
       {locked && <Lock />}
     </button>
   );
+}
+
+/**
+ * Shows the "You unlocked" card for anything this device hasn't seen the player get: a gift
+ * from a grown-up, with its note, or something won on another computer.
+ */
+function useNews(player: Player, held: Held[] | undefined) {
+  useEffect(() => {
+    if (!held) return;
+    let here = true;
+    news(
+      player.id,
+      held.map((each) => each.item),
+    ).then(
+      (fresh) => {
+        if (!here) return;
+        for (const each of held) {
+          const item = fresh.includes(each.item) ? itemCalled(each.item) : undefined;
+          if (item) unlocked({ item, avatar: player.avatar, note: each.note });
+        }
+      },
+      () => {},
+    );
+    return () => {
+      here = false;
+    };
+  }, [player, held]);
 }
 
 const Lock = () => (

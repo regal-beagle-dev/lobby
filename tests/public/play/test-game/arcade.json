@@ -1,4 +1,5 @@
 {
   "title": "Test Game",
-  "picture": "picture.svg"
+  "picture": "picture.svg",
+  "awards": [{ "item": "head.party-hat", "for": "Press the hat button" }]
 }

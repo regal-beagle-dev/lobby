@@ -32,9 +32,12 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     no Save button, so the page says "Saved! Your avatar is safe." each time. If a change
     can't be saved, it says so instead and offers to try again.
   - "Back to the arcade" is a button, on this page and on the players' page.
-  - An item that isn't free is shown locked, after the free ones. conduit can't yet say
-    what a player has won, so for now that is most hats, the fancy glasses, and every belt
-    and thing to hold.
+  - An item that isn't free is shown locked, after the free ones, until the player has it:
+    conduit lists what each player has won or been given. A locked item that a game on the
+    shelf awards says so on its tile, "Win it in Keepy Uppy: Reach 10 bumps", from that
+    game's `arcade.json`.
+  - Something a grown-up gave, or something won on another computer, gets the "You
+    unlocked" card the next time the dressing room opens, with the grown-up's note.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
   something to show.
   - **Whose game was it?** A run played with nobody picked is listed with its game, when it
@@ -98,6 +101,17 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     either is missing. An id is never renamed, because players keep what they wear.
   - A player with nothing on is the plain character. An item the list doesn't have, or a
     color that isn't `#` and six hex digits, is left off the picture.
+
+- Awards. `run.award(item)` gives the player an item for their avatar. It is recorded as
+  an `award` event in the run, so it has to come before `finish`. `jamma` shows one "You
+  unlocked" card over the game, with the player wearing what they won, so a game draws
+  nothing of its own.
+  - The card shows the first time this device sees that player get that item. An award
+    made again is recorded and shows nothing.
+  - A free item, and one the list doesn't have, are recorded and get no card.
+  - With nobody picked, the award waits in the held run and no card shows.
+  - The device keeps a copy of what each player has. The first time it is given a player's
+    whole list it is told quietly, since all of it would look new.
 
 `tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
 with each player drawn on it, "Start new" and "Continue", one level with one question, a save that counts the wins, and a
