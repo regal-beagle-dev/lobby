@@ -235,6 +235,8 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 
 - `/` is the lobby and `/jamma.js` is jamma.
 - `/avatar/items.json` is the list of items an avatar can wear, for whatever else needs it.
+- `/arcade.svg` is the arcade's emblem, from `public/`. It is the picture on the lobby's
+  tab, and the lab's home page shows the same file on the arcade's tile.
 - `/games.json` is not in the image. The arcade keeps that list, and mounts it into the
   container as `/srv/arcade/games.json`. It looks like `{"games": ["tic-tac-toe"]}`: each
   name a game's folder under `/play/`, in the order they go on the shelf. Without it the
