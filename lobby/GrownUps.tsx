@@ -259,7 +259,7 @@ function Dial({ setting, value, item, saved, onChange }: DialProps) {
   const id = useId();
   const isChanged = value !== setting.default;
   return (
-    <li className="dial">
+    <li className={'choices' in setting ? 'dial choice' : 'dial'}>
       {item && <Avatar className="look" avatar={wear({}, item)} view={viewOf(item)} />}
       <label htmlFor={id}>{setting.name}</label>
       {'choices' in setting ? (

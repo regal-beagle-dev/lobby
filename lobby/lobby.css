@@ -667,6 +667,12 @@ button:disabled {
   text-align: center;
 }
 
+/* A game's choices can be whole phrases, so they get the tile's full width under the name. */
+.dial.choice label,
+.dial.choice select {
+  grid-column: -3 / -1;
+}
+
 .grown-ups-door {
   display: inline-flex;
   align-items: center;
