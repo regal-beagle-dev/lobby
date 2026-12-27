@@ -2,8 +2,11 @@
 //
 // The arcade keeps the list, as `/games.json`: `{"games": ["tic-tac-toe", ...]}`, each name
 // a game's folder under `/play/`, in the order they go on the shelf. Each game says the rest
-// about itself in its own `/play/<game>/arcade.json`: a `title`, a `picture`, and the
-// `awards` it gives, so the dressing room can show a locked item with where to win it.
+// about itself in its own `/play/<game>/arcade.json`: a `title`, a `picture`, the `awards`
+// it gives, so the dressing room can show a locked item with where to win it, and the
+// `settings` a grown-up can adjust.
+
+import { declared, type Setting } from '../jamma/settings';
 
 /** An item a game gives, and what for, in a few words a player reads. */
 export type Award = { item: string; for: string };
@@ -18,6 +21,8 @@ export type Game = {
   picture?: string;
   /** What it awards, if it awards anything. */
   awards?: Award[];
+  /** What a grown-up can adjust in it, if anything. */
+  settings?: Setting[];
 };
 
 /** Where each item can be won: the first game on the shelf that awards it, and what for. */
@@ -70,6 +75,7 @@ async function about(name: string): Promise<Game> {
       title?: unknown;
       picture?: unknown;
       awards?: unknown;
+      settings?: unknown;
     } | null;
     if (typeof said?.title === 'string' && said.title.trim() !== '') game.title = said.title.trim();
     if (typeof said?.picture === 'string' && said.picture !== '') {
@@ -79,6 +85,8 @@ async function about(name: string): Promise<Game> {
     const awards = (Array.isArray(said?.awards) ? said.awards : []).filter(isAward);
     if (awards.length > 0)
       game.awards = awards.map((award) => ({ item: award.item, for: award.for }));
+    const settings = declared(said?.settings);
+    if (settings.length > 0) game.settings = settings;
   } catch {
     // No arcade.json, or one that isn't JSON.
   }

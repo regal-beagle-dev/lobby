@@ -1,5 +1,33 @@
 {
   "title": "Test Game",
   "picture": "picture.svg",
-  "awards": [{ "item": "head.party-hat", "for": "Press the hat button" }]
+  "awards": [{ "item": "head.party-hat", "for": "Press the hat button" }],
+  "settings": [
+    {
+      "key": "speed.chromium",
+      "name": "Speed, for Chromium",
+      "choices": ["slow", "normal", "fast"],
+      "default": "normal"
+    },
+    {
+      "key": "questions.chromium",
+      "name": "Questions, for Chromium",
+      "min": 5,
+      "max": 20,
+      "default": 10
+    },
+    {
+      "key": "speed.webkit",
+      "name": "Speed, for WebKit",
+      "choices": ["slow", "normal", "fast"],
+      "default": "normal"
+    },
+    {
+      "key": "questions.webkit",
+      "name": "Questions, for WebKit",
+      "min": 5,
+      "max": 20,
+      "default": 10
+    }
+  ]
 }

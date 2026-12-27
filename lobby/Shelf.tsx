@@ -40,6 +40,10 @@ export function Shelf() {
         )
       )}
       <LookSwitch />
+      <Link to="/grown-ups" className="back grown-ups-door">
+        <Gear />
+        For grown-ups
+      </Link>
     </main>
   );
 }
@@ -53,6 +57,16 @@ function LookSwitch() {
     </button>
   );
 }
+
+const Gear = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"
+    />
+  </svg>
+);
 
 // How many faces the door to the players shows before it stops adding them.
 const FACES = 8;
