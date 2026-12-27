@@ -14,6 +14,7 @@ import { avatar, avatarUrl } from './avatar';
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
 import { load, save } from './saves';
+import { settingsHere } from './settings';
 import { start } from './start';
 
 // A game never waits on jamma, and is never broken by it. Every call returns at once, with
@@ -43,6 +44,8 @@ export const jamma = {
   load: () => load().catch(() => null),
   /** Keeps a new version of the save for whoever is playing, in this game. */
   save: (data: unknown): void => quietly(() => save(data)),
+  /** Every setting this game declares, as a grown-up set them. Ask when a round starts. */
+  settings: () => settingsHere().catch(() => ({})),
   /** Starts a run: one game played once. What the game calls on it is recorded. */
   start: (about?: { version?: string }): Run => {
     try {

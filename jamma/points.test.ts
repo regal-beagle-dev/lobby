@@ -1,33 +1,133 @@
-import { expect, test } from 'vitest';
-import { dayIn, FIRST_TRY, isBonus, LATER_TRY, WIN, WINS_PAID_A_DAY } from './points';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-test('what playing pays is what the contract’s table says', () => {
-  expect([FIRST_TRY.points, LATER_TRY.points, WIN.points, WINS_PAID_A_DAY]).toEqual([2, 1, 5, 3]);
+let points: typeof import('./points');
+let store: typeof import('./store');
+let conduit: () => Response | Promise<Response>;
+
+beforeEach(async () => {
+  globalThis.indexedDB = new IDBFactory();
+  conduit = () => Response.json({ settings: {} });
+  vi.stubGlobal('fetch', async (address: string, init: RequestInit) => {
+    const path = address.replace('/api/v1', '');
+    if (init.method === 'PUT' && path.startsWith('/devices/'))
+      return new Response(null, { status: 204 });
+    return conduit();
+  });
+  vi.resetModules();
+  store = await import('./store');
+  points = await import('./points');
 });
 
-test.each([1, 2, 50, 100])('%s is a bonus a game can give', (points) => {
-  expect(isBonus(points)).toBe(true);
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const pays = () => [
+  points.payFor('points.first-try')?.points,
+  points.payFor('points.later-try')?.points,
+  points.payFor('points.win')?.points,
+  points.winsPaidADay(),
+];
+
+test('until a grown-up changes it, playing pays what the contract’s table says', () => {
+  expect(pays()).toEqual([2, 1, 5, 3]);
+  expect(points.PAY.map((each) => [each.key, each.default])).toEqual([
+    ['points.first-try', 2],
+    ['points.later-try', 1],
+    ['points.win', 5],
+    ['points.wins-a-day', 3],
+  ]);
+});
+
+test('each payment says what it was for, in words a player reads', () => {
+  expect(points.payFor('points.first-try')).toEqual({ points: 2, for: 'Right first time' });
+  expect(points.payFor('points.later-try')).toEqual({ points: 1, for: 'Right in the end' });
+  expect(points.payFor('points.win')).toEqual({ points: 5, for: 'Won' });
+});
+
+test('what a grown-up changed is what playing pays, and the rest stays as it shipped', () => {
+  points.hear({ 'points.first-try': 4, 'points.wins-a-day': 1, 'cost.head.crown': 80 });
+
+  expect(pays()).toEqual([4, 1, 5, 1]);
+});
+
+test('something set to 0 pays nothing at all', () => {
+  points.hear({ 'points.later-try': 0, 'points.win': 0 });
+
+  expect(points.payFor('points.later-try')).toBeUndefined();
+  expect(points.payFor('points.win')).toBeUndefined();
+  expect(points.payFor('points.first-try')?.points).toBe(2);
+});
+
+test('a value that doesn’t fit is ignored, and what shipped is paid', () => {
+  points.hear({
+    'points.first-try': 101,
+    'points.later-try': '4',
+    'points.win': 2.5,
+    'points.wins-a-day': -1,
+  });
+
+  expect(pays()).toEqual([2, 1, 5, 3]);
+});
+
+test('a setting put back pays what shipped again', () => {
+  points.hear({ 'points.win': 20 });
+  points.hear({});
+
+  expect(pays()).toEqual([2, 1, 5, 3]);
+});
+
+test('a page learns what playing pays from conduit when it opens, and keeps a copy', async () => {
+  conduit = () => Response.json({ settings: { 'points.win': 20 } });
+
+  await points.learnPay();
+
+  expect(pays()).toEqual([2, 1, 20, 3]);
+  expect(await store.knownSettings(undefined)).toEqual({ 'points.win': 20 });
+});
+
+test('with no connection it pays what this device last heard', async () => {
+  await store.rememberSettings(undefined, { 'points.first-try': 3 });
+  conduit = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  await points.learnPay();
+
+  expect(pays()).toEqual([3, 1, 5, 3]);
+});
+
+test('with no connection and no copy it pays what shipped, and nothing throws', async () => {
+  conduit = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  await points.learnPay();
+
+  expect(pays()).toEqual([2, 1, 5, 3]);
+});
+
+test.each([1, 2, 50, 100])('%s is a bonus a game can give', (bonus) => {
+  expect(points.isBonus(bonus)).toBe(true);
 });
 
 test.each([0, -1, 101, 2.5, Number.NaN, Number.POSITIVE_INFINITY, '10', null, undefined, true])(
   '%s is not',
-  (points) => {
-    expect(isBonus(points)).toBe(false);
+  (bonus) => {
+    expect(points.isBonus(bonus)).toBe(false);
   },
 );
 
 test('a player’s day is the day where they live', () => {
   const lateAtNightInChicago = new Date('2026-12-28T04:30:00Z');
 
-  expect(dayIn('America/Chicago', lateAtNightInChicago)).toBe('2026-12-27');
-  expect(dayIn('UTC', lateAtNightInChicago)).toBe('2026-12-28');
-  expect(dayIn('Pacific/Kiritimati', lateAtNightInChicago)).toBe('2026-12-28');
+  expect(points.dayIn('America/Chicago', lateAtNightInChicago)).toBe('2026-12-27');
+  expect(points.dayIn('UTC', lateAtNightInChicago)).toBe('2026-12-28');
+  expect(points.dayIn('Pacific/Kiritimati', lateAtNightInChicago)).toBe('2026-12-28');
 });
 
 test('a zone that isn’t known, or isn’t one, counts the day in UTC', () => {
   const now = new Date('2026-12-28T04:30:00Z');
 
-  expect(dayIn(undefined, now)).toBe('2026-12-28');
-  expect(dayIn('', now)).toBe('2026-12-28');
-  expect(dayIn('Not/AZone', now)).toBe('2026-12-28');
+  expect(points.dayIn(undefined, now)).toBe('2026-12-28');
+  expect(points.dayIn('', now)).toBe('2026-12-28');
+  expect(points.dayIn('Not/AZone', now)).toBe('2026-12-28');
 });

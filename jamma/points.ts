@@ -2,20 +2,69 @@
 //
 // The contract: jamma pays points itself, for what every game already reports, so no game
 // pays more than another for the same work. Each payment is a `points` event in the run.
-//
-//   A right answer on the first try     2
-//   A right answer on a later try       1
-//   A run finished `won`                5, for the first three wins of the player's day
-//                                          in each game
+// What each thing pays is one of the arcade's own settings, so a grown-up can change it,
+// and the numbers here are what it pays until one does.
 //
 // A game adds a bonus for something of its own with `run.points(points, for)`.
 
-export const FIRST_TRY = { points: 2, for: 'Right first time' };
-export const LATER_TRY = { points: 1, for: 'Right in the end' };
-export const WIN = { points: 5, for: 'Won' };
+import { fetchChanged, inForce, type Setting, type Values } from './settings';
+import { knownSettings } from './store';
+
+/** What playing pays, as the settings the page for grown-ups shows. */
+export const PAY = [
+  {
+    key: 'points.first-try',
+    name: 'A right answer on the first try',
+    min: 0,
+    max: 100,
+    default: 2,
+  },
+  { key: 'points.later-try', name: 'A right answer on a later try', min: 0, max: 100, default: 1 },
+  { key: 'points.win', name: 'A win', min: 0, max: 100, default: 5 },
+  {
+    key: 'points.wins-a-day',
+    name: 'Wins paid for in a day, in each game',
+    min: 0,
+    max: 20,
+    default: 3,
+  },
+] as const satisfies readonly Setting[];
+
+type Paid = 'points.first-try' | 'points.later-try' | 'points.win';
+
+// What a player reads beside each payment.
+const FOR: Record<Paid, string> = {
+  'points.first-try': 'Right first time',
+  'points.later-try': 'Right in the end',
+  'points.win': 'Won',
+};
+
+let pays = inForce(PAY, {});
+
+/** Takes what a grown-up has changed. Anything that doesn't fit stays as it shipped. */
+export function hear(changed: Values): void {
+  pays = inForce(PAY, changed);
+}
+
+/** The `points` event for a right answer or a win, or nothing when it pays nothing. */
+export function payFor(what: Paid): { points: number; for: string } | undefined {
+  const points = pays[what] as number;
+  return points > 0 ? { points, for: FOR[what] } : undefined;
+}
 
 /** How many wins a day are paid for, for each player in each game. */
-export const WINS_PAID_A_DAY = 3;
+export const winsPaidADay = (): number => pays['points.wins-a-day'] as number;
+
+/**
+ * Learns what playing pays now: from this device's copy at once, then from conduit. A page
+ * calls it when it opens, so a game pays the newest it has heard without ever waiting.
+ */
+export async function learnPay(): Promise<void> {
+  const copy = await knownSettings(undefined).catch(() => undefined);
+  if (copy) hear(copy);
+  const fresh = await fetchChanged();
+  if (fresh) hear(fresh);
+}
 
 /** The most a game's own bonus can be. */
 const MOST = 100;
