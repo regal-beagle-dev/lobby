@@ -47,13 +47,20 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A PIN is one admin's, set on conduit's admin page. The page keeps it only while it is
     open, and "Lock" forgets it. A wrong one, and being locked out after too many, are said
     in a sentence.
-  - "Points" is what playing pays, "Costs" is what each item costs, and each game that
-    declares settings in its `arcade.json` has a page of its own.
-  - A change is saved as it is made: a choice when it is picked, a number on Enter or on
-    leaving the box. A number that doesn't fit goes back to what it was. "Put back" returns
-    a setting to what it shipped as.
-  - conduit keeps only what differs from what shipped, so a setting back at its default is
-    sent as `null`. The dressing room charges a changed cost the next time it opens.
+  - It has two parts. "Points and prizes" is what playing pays and what each item costs,
+    for everyone. "Games" has each game that declares settings in its `arcade.json`.
+  - A game's settings are for everyone, or for one player: a row of faces under the game
+    picks who. A player's own value wins over everyone's, and its tile says "Only for" them
+    and what everyone has. "Put everything back" clears what was set in that one place.
+  - A number has less and more on either side and can be typed. A choice is a row of
+    buttons, and several of a set, such as times tables, are buttons that are on or off.
+    What a grown-up changed has a colored edge.
+  - A change is saved as it is made. A run of presses, on plus or on several tables, is
+    saved once, a moment after the last. A number that doesn't fit goes back to what it
+    was. "Put back" returns a setting to what is underneath it.
+  - conduit keeps only what differs from what is underneath, so a setting back at its
+    default, or a player's back at everyone's, is sent as `null`. The dressing room charges
+    a changed cost the next time it opens.
 - What the device is still holding, at `/unsent`. The shelf links to it only when there is
   something to show.
   - **Whose game was it?** A run played with nobody picked is listed with its game, when it
@@ -143,10 +150,12 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - With nobody picked, the points wait in the held run for whoever it is given to.
 
 - Settings. A game says what a grown-up can adjust in its `arcade.json`, as `settings`:
-  each a `key`, a `name`, a `default`, and either `choices` or a `min` and a `max`.
-  `await jamma.settings()` gives every one of them by key, at the grown-up's value or the
-  default. It answers from the device's copy when conduit takes more than two seconds, and
-  a value that no longer fits comes back as the default.
+  each a `key`, a `name`, a `default`, and either `choices` or a `min` and a `max`. With
+  `"several": true` beside the choices it is any number of them, and comes as a list.
+  `await jamma.settings()` gives every one of them by key, as a grown-up set them for
+  whoever is playing: the player's own value, then everyone's, then the default. It answers
+  from the device's copy when conduit takes more than two seconds, and a value that no
+  longer fits comes back as the default.
   - What an item costs until a grown-up changes it is its `cost` in
     `jamma/avatar/items.json`. Both lists are the only places a default lives.
 
@@ -253,8 +262,11 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - It runs with a read-only filesystem, as long as `/tmp` can be written to.
 - It needs no settings and reads nothing from the environment.
 
-A tag such as `v1.0.0` publishes `ghcr.io/regal-beagle-dev/lobby:v1.0.0`, for amd64 and
-arm64, after every check has passed.
+Merging to `main` is the release. The version is one line in `VERSION`, such as `v1.5.0`,
+and a pull request that should ship raises it. When `main` gets a version that has no tag
+yet, the `release` workflow runs every check, publishes
+`ghcr.io/regal-beagle-dev/lobby:v1.5.0` for amd64 and arm64, and tags the commit it built.
+A merge that leaves `VERSION` alone publishes nothing.
 
 ## Versions
 

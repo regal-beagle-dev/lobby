@@ -2,14 +2,18 @@
 //
 // The contract: `POST /pin` says whose PIN it is. `PATCH /settings` changes some of the
 // arcade's own settings, and `PATCH /games/<game>/settings` some of a game's, each with the
-// PIN again, and `null` puts one back. A PIN that is nobody's is a 403, and after five of
-// those every PIN is a 429 for a while.
+// PIN again, and `null` puts one back. The same two under `/players/<player>/` change them
+// for that player alone. A PIN that is nobody's is a 403, and after five of those every PIN
+// is a 429 for a while.
 
 import { type Answer, sentence } from '../jamma/api';
 import { callAsDevice } from '../jamma/device';
 import { hear } from '../jamma/points';
-import type { Values } from '../jamma/settings';
+import { placeOf, type Values } from '../jamma/settings';
 import { rememberSettings } from '../jamma/store';
+
+/** Where a setting is kept: the arcade's own or a game's, for everyone or for one player. */
+export type Place = { game?: string | undefined; player?: string | undefined };
 
 const UNREACHABLE = "The arcade can't be reached right now.";
 
@@ -20,20 +24,19 @@ export async function whose(pin: string): Promise<string> {
 }
 
 /**
- * Changes some of the arcade's own settings, or some of a game's, and answers with all that
- * is now changed there. It rejects the way `whose` does.
+ * Changes some settings in one place, and answers with all that is now changed there. It
+ * rejects the way `whose` does.
  */
 export async function adjust(
   pin: string,
-  game: string | undefined,
+  { game, player }: Place,
   changes: Record<string, number | string | null>,
 ): Promise<Values> {
-  const path = game ? `/games/${game}/settings` : '/settings';
-  const answer = await told('PATCH', path, { pin, settings: changes });
+  const answer = await told('PATCH', placeOf(game, player), { pin, settings: changes });
   const now = (answer.body as { settings?: Values } | null)?.settings ?? {};
   // This device goes by the change at once: its games, and what it pays.
-  await rememberSettings(game, now).catch(() => {});
-  if (!game) hear(now);
+  await rememberSettings(game, now, player).catch(() => {});
+  if (!game && !player) hear(now);
   return now;
 }
 

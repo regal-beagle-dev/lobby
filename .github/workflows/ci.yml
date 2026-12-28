@@ -1,12 +1,10 @@
-# Every check, on each pull request and on main. The release workflow calls this one too,
-# so a tag publishes nothing unless all of it passes.
+# Every check, on each pull request. The release workflow calls this one for main,
+# so nothing is published unless all of it passes.
 # Each action is pinned to a commit, with its version beside it for Dependabot.
 name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:

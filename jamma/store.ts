@@ -385,16 +385,16 @@ export async function noteWinPaid(
 const winsKey = (game: string, player: string | undefined) => `wins:${game}:${player ?? 'nobody'}`;
 
 /**
- * The device's copy of what a grown-up has changed: the arcade's own settings, or one
- * game's. Nothing if it has never been told.
+ * The device's copy of what a grown-up has changed in one place: the arcade's own settings
+ * or one game's, for everyone or for one player. Nothing if it has never been told.
  */
 export async function knownSettings(
   game: string | undefined,
+  player?: string,
 ): Promise<Record<string, number | string> | undefined> {
   const transaction = (await open()).transaction('settings', 'readonly');
-  const changed = (await answer(transaction.objectStore('settings').get(adjustedKey(game)))) as
-    | Record<string, number | string>
-    | undefined;
+  const kept = transaction.objectStore('settings').get(adjustedKey(game, player));
+  const changed = (await answer(kept)) as Record<string, number | string> | undefined;
   await finished(transaction);
   return changed;
 }
@@ -402,15 +402,17 @@ export async function knownSettings(
 export async function rememberSettings(
   game: string | undefined,
   changed: Record<string, number | string>,
+  player?: string,
 ): Promise<void> {
   const transaction = await changing('settings');
-  transaction.objectStore('settings').put(changed, adjustedKey(game));
+  transaction.objectStore('settings').put(changed, adjustedKey(game, player));
   await finished(transaction);
 }
 
 // The store's own name for where it keeps things is "settings", from before grown-ups had
 // any. These are theirs.
-const adjustedKey = (game: string | undefined) => `adjusted:${game ?? ''}`;
+const adjustedKey = (game: string | undefined, player: string | undefined) =>
+  `adjusted:${game ?? ''}${player ? `:${player}` : ''}`;
 
 // One copy for each player in each game, and one for a game played with nobody picked.
 const saveKey = (game: string, player: string | undefined) => `save:${game}:${player ?? 'nobody'}`;

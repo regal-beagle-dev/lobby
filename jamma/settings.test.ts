@@ -66,8 +66,56 @@ test('a choice takes one of its words, and a number a whole number in its range'
   }
 });
 
+const tables = {
+  key: 'tables',
+  name: 'Which times tables',
+  choices: ['2', '5', '10'],
+  several: true,
+  default: ['2', '5'],
+};
+
 test('an arcade.json’s settings are read as the contract shapes them', () => {
-  expect(settings.declared([speed, questions])).toEqual([speed, questions]);
+  expect(settings.declared([speed, questions, tables])).toEqual([speed, questions, tables]);
+});
+
+test('several of a set takes any of its words, each once, and never none', () => {
+  const several = settings.declared([tables])[0];
+  if (!several) throw new Error('the setting was not read');
+
+  for (const fine of [['2'], ['2', '5', '10'], ['10', '2']]) {
+    expect(settings.fits(several, fine)).toBe(true);
+  }
+  for (const not of [[], ['2', '2'], ['3'], '2', 2, null, undefined]) {
+    expect(settings.fits(several, not)).toBe(false);
+  }
+});
+
+test('several of a set are kept as one text with commas, and read back as a list', () => {
+  const several = settings.declared([tables])[0];
+  if (!several) throw new Error('the setting was not read');
+
+  expect(settings.keep(['2', '10'])).toBe('2,10');
+  expect(settings.keep('fast')).toBe('fast');
+  expect(settings.keep(12)).toBe(12);
+  expect(settings.read(several, '2,10')).toEqual(['2', '10']);
+  expect(settings.read(several, '2,7')).toBeUndefined();
+  expect(settings.read(several, '')).toBeUndefined();
+});
+
+test('two lists of the same words are the same whatever their order', () => {
+  expect(settings.same(['2', '10'], ['10', '2'])).toBe(true);
+  expect(settings.same(['2', '10'], ['2'])).toBe(false);
+  expect(settings.same('fast', 'fast')).toBe(true);
+  expect(settings.same(10, '10')).toBe(false);
+});
+
+test.each([
+  ['has a choice with a comma in it', { ...tables, choices: ['2', '5,10'], default: ['2'] }],
+  ['has a default that isn’t a list', { ...tables, default: '2' }],
+  ['has a default with a word it doesn’t offer', { ...tables, default: ['3'] }],
+  ['has an empty default', { ...tables, default: [] }],
+])('several of a set that %s is left out', (_why, broken) => {
+  expect(settings.declared([broken, questions])).toEqual([questions]);
 });
 
 test.each([
@@ -108,6 +156,30 @@ test('in force is every setting, at what a grown-up chose or at its default', ()
   });
 });
 
+test('a player’s own value wins over everyone’s, which wins over the default', () => {
+  const everyones = { 'speed.divide': 'fast', questions: 12 };
+  const theirs = { 'speed.divide': 'slow' };
+
+  expect(settings.inForce([speed, questions], everyones, theirs)).toEqual({
+    'speed.divide': 'slow',
+    questions: 12,
+  });
+  expect(settings.inForce([speed, questions], {}, {})).toEqual({
+    'speed.divide': 'normal',
+    questions: 10,
+  });
+});
+
+test('a player’s value that doesn’t fit falls through to everyone’s', () => {
+  const several = settings.declared([tables])[0];
+  if (!several) throw new Error('the setting was not read');
+
+  expect(
+    settings.inForce([speed, several], { 'speed.divide': 'fast' }, { 'speed.divide': 'warp' }),
+  ).toEqual({ 'speed.divide': 'fast', tables: ['2', '5'] });
+  expect(settings.inForce([several], { tables: '5,10' }, {})).toEqual({ tables: ['5', '10'] });
+});
+
 test('a value that no longer fits, and a key nobody declares, are left behind', () => {
   const changed = { 'speed.divide': 'ludicrous', questions: 99, 'old.setting': 1 };
 
@@ -133,6 +205,23 @@ test('a game’s settings are asked for by its name, and kept apart from the arc
   expect(asked).toEqual([{ method: 'GET', address: '/games/catch-the-answer/settings' }]);
   expect(await store.knownSettings('catch-the-answer')).toEqual({ questions: 12 });
   expect(await store.knownSettings(undefined)).toBeUndefined();
+});
+
+test('one player’s settings are asked for under that player, and kept apart', async () => {
+  conduit = (path) =>
+    Response.json({
+      settings: path.startsWith('/players/') ? { questions: 6 } : { questions: 12 },
+    });
+
+  expect(await settings.changed(undefined, 'plr_ada')).toEqual({ questions: 6 });
+  expect(await settings.changed('catch-the-answer', 'plr_ada')).toEqual({ questions: 6 });
+  expect(asked).toEqual([
+    { method: 'GET', address: '/players/plr_ada/settings' },
+    { method: 'GET', address: '/players/plr_ada/games/catch-the-answer/settings' },
+  ]);
+  expect(await store.knownSettings(undefined, 'plr_ada')).toEqual({ questions: 6 });
+  expect(await store.knownSettings('catch-the-answer', 'plr_ada')).toEqual({ questions: 6 });
+  expect(await store.knownSettings('catch-the-answer')).toBeUndefined();
 });
 
 test.each([
@@ -175,6 +264,25 @@ test('a game is handed every setting it declares, as a grown-up set them', async
   expect(await settings.settingsHere()).toEqual({ 'speed.divide': 'fast', questions: 10 });
   expect(asked).toContainEqual({ method: 'GET', address: '/play/test-game/arcade.json' });
   expect(asked).toContainEqual({ method: 'GET', address: '/games/test-game/settings' });
+});
+
+test('a game is handed the settings of whoever is playing, over everyone’s', async () => {
+  const playing = await import('./playing');
+  const ada = { id: 'plr_ada', nickname: 'Ada', avatar: {}, timeZone: 'UTC' };
+  conduit = (path) => {
+    if (path === '/players') return Response.json({ players: [ada] });
+    if (path === '/profile') return Response.json(ada);
+    if (path === '/games/test-game/settings')
+      return Response.json({ settings: { 'speed.divide': 'fast', questions: 12 } });
+    if (path === '/players/plr_ada/games/test-game/settings')
+      return Response.json({ settings: { 'speed.divide': 'slow' } });
+    return new Response(null, { status: 204 });
+  };
+
+  expect(await settings.settingsHere()).toEqual({ 'speed.divide': 'fast', questions: 12 });
+
+  await playing.pick(ada.id);
+  expect(await settings.settingsHere()).toEqual({ 'speed.divide': 'slow', questions: 12 });
 });
 
 test('a game that declares nothing, or has no arcade.json, is handed nothing', async () => {
