@@ -67,6 +67,12 @@ echo "ok: / is the lobby's page, with no-cache"
 [[ "$(curl --silent "$url/jamma.js")" == *jamma* ]] || fail "/jamma.js doesn't export jamma"
 echo "ok: /jamma.js is a JavaScript module, with no-cache"
 
+[ "$(status /arcade.svg)" = 200 ] || fail "/arcade.svg didn't answer 200"
+[[ "$(header /arcade.svg Content-Type)" == image/svg+xml* ]] ||
+  fail "/arcade.svg isn't served as an SVG picture"
+[[ "$page" == *'href="/arcade.svg"'* ]] || fail "the lobby's page doesn't use /arcade.svg for its tab"
+echo "ok: /arcade.svg is the arcade's emblem, and the tab's picture"
+
 [ "$(status /avatar/items.json)" = 200 ] || fail "/avatar/items.json didn't answer 200"
 [[ "$(header /avatar/items.json Content-Type)" == application/json* ]] ||
   fail "/avatar/items.json isn't served as JSON"
