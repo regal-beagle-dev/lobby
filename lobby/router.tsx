@@ -82,8 +82,12 @@ const dressingRoomRoute = createRoute({
 const grownUpsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/grown-ups',
-  // The games say what can be adjusted in them. A game that can't be asked has nothing to.
-  loader: async () => ({ games: await shelf().catch(() => []) }),
+  // The games say what can be adjusted in them, and a setting can be for one player. A
+  // game that can't be asked has nothing to adjust, and with no players it is for everyone.
+  loader: async () => {
+    const [games, who] = await Promise.all([shelf().catch(() => []), everyone().catch(() => [])]);
+    return { games, players: who };
+  },
   staleTime: 0,
   component: GrownUps,
 });

@@ -1,12 +1,13 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { addPlayer, conduit, game, openAdmin, openAsNewDevice } from './helpers';
+import { addPlayer, conduit, game, openAdmin, openAsNewDevice, pick } from './helpers';
 
 // The page for grown-ups, in real browsers against the real conduit: the PIN that opens it,
 // and what a change there does in the dressing room and in a game.
 //
-// Every test shares one conduit, and a setting is for everyone. So nothing here changes
-// what playing pays, which other tests count on, and each browser changes things of its own:
-// the two run at the same time.
+// Every test shares one conduit, and a setting for everyone is for every test too. So
+// nothing here changes what playing pays, which other tests count on, and each browser
+// changes things of its own: the two run at the same time. A setting for one player is
+// safe anywhere, because each test adds a player of its own.
 
 const PIN = '4071';
 
@@ -19,8 +20,17 @@ const own = (project: string) => OWN[project as keyof typeof OWN];
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const tile = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const number = (page: Page, name: string) => page.getByRole('spinbutton', { name, exact: true });
+const choice = (page: Page, setting: string, name: string) =>
+  page.getByRole('radiogroup', { name: setting, exact: true }).getByRole('radio', { name });
+const oneOf = (page: Page, setting: string, name: string) =>
+  page
+    .getByRole('group', { name: setting, exact: true })
+    .getByRole('button', { name, exact: true });
+const forWho = (page: Page, name: string) =>
+  page.getByRole('radiogroup', { name: 'Who it is for' }).getByRole('radio', { name });
 const changedAt = async (page: Page, path: string): Promise<Record<string, unknown>> =>
   (await conduit(page, 'GET', path)).body.settings;
+const settings = (page: Page) => page.evaluate(() => window.jamma.settings());
 
 /** Gives the tests' grown-up a PIN, on the admin page, the way an admin sets their own. */
 async function setPin(context: BrowserContext) {
@@ -65,15 +75,18 @@ test('the shelf has a door for grown-ups, and it stays shut without a PIN', asyn
   await expect(page.getByRole('tablist')).toHaveCount(0);
 });
 
-test('a grown-up’s PIN opens it, and Lock shuts it again', async ({ page }) => {
+test('a grown-up’s PIN opens it on points and prizes, and Lock shuts it again', async ({
+  page,
+}) => {
   await openAsNewDevice(page, '/grown-ups');
   await unlock(page);
 
-  await expect(tab(page, 'Points')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Points and prizes')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'What playing pays' })).toBeVisible();
   await expect(number(page, 'A right answer on the first try')).toHaveValue('2');
   await expect(number(page, 'A win')).toHaveValue('5');
-  await expect(tab(page, 'Costs')).toBeVisible();
-  await expect(tab(page, 'Test Game')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What things cost' })).toBeVisible();
+  await expect(tab(page, 'Games')).toBeVisible();
 
   await page.getByRole('button', { name: 'Lock' }).click();
 
@@ -141,7 +154,6 @@ test('a new cost is what the dressing room charges, and putting it back is too',
   const kid = await addPlayer(page);
   await unlock(page);
 
-  await tab(page, 'Costs').click();
   await expect(number(page, mine.item)).toHaveValue(String(mine.cost));
   await saved(page, async () => {
     await number(page, mine.item).fill('33');
@@ -156,7 +168,6 @@ test('a new cost is what the dressing room charges, and putting it back is too',
   // Back at what it shipped with, conduit no longer lists it.
   await page.goto('/grown-ups');
   await unlock(page);
-  await tab(page, 'Costs').click();
   await expect(number(page, mine.item)).toHaveValue('33');
   await saved(page, () => page.getByRole('button', { name: `Put ${mine.item} back` }).click());
   await expect(number(page, mine.item)).toHaveValue(String(mine.cost));
@@ -167,22 +178,21 @@ test('a new cost is what the dressing room charges, and putting it back is too',
   await expect(tile(page, `${mine.item}, locked. ${mine.cost} points`)).toBeDisabled();
 });
 
-test('a game is handed what a grown-up set for it, the next time it asks', async ({ page }, {
+test('a game is handed what a grown-up set for everyone, the next time it asks', async ({ page }, {
   project,
 }) => {
   const mine = own(project.name);
   const speed = `speed.${project.name}`;
   const questions = `questions.${project.name}`;
-  const settings = () => page.evaluate(() => window.jamma.settings());
 
   // The game's own link: it opens on the game's settings, and leads back to the game.
   await openAsNewDevice(page, '/grown-ups#test-game');
   await unlock(page);
+  await expect(tab(page, 'Games')).toHaveAttribute('aria-selected', 'true');
   await expect(tab(page, 'Test Game')).toHaveAttribute('aria-selected', 'true');
 
-  await saved(page, () =>
-    page.getByRole('combobox', { name: `Speed, for ${mine.name}` }).selectOption('fast'),
-  );
+  await saved(page, () => choice(page, `Speed, for ${mine.name}`, 'fast').click());
+  await expect(choice(page, `Speed, for ${mine.name}`, 'fast')).toBeChecked();
   await saved(page, async () => {
     await number(page, `Questions, for ${mine.name}`).fill('12');
     await page.keyboard.press('Enter');
@@ -195,7 +205,7 @@ test('a game is handed what a grown-up set for it, the next time it asks', async
   await page.getByRole('link', { name: 'Back to Test Game' }).click();
   await expect(page).toHaveURL(game);
   await expect(page.locator('body')).toHaveAttribute('data-jamma', 'loaded');
-  expect(await settings()).toMatchObject({ [speed]: 'fast', [questions]: 12 });
+  expect(await settings(page)).toMatchObject({ [speed]: 'fast', [questions]: 12 });
 
   // Put back, the game is handed what it declared.
   await page.goto('/grown-ups#test-game');
@@ -208,7 +218,99 @@ test('a game is handed what a grown-up set for it, the next time it asks', async
   );
   await page.goto(game);
   await expect(page.locator('body')).toHaveAttribute('data-jamma', 'loaded');
-  expect(await settings()).toMatchObject({ [speed]: 'normal', [questions]: 10 });
+  expect(await settings(page)).toMatchObject({ [speed]: 'normal', [questions]: 10 });
+});
+
+test('a setting for one player is theirs alone, in conduit and in the game', async ({ page }, {
+  project,
+}) => {
+  const mine = own(project.name);
+  const speed = `speed.${project.name}`;
+  const tables = `tables.${project.name}`;
+  await openAsNewDevice(page, game);
+  const kid = await addPlayer(page);
+  const sibling = await addPlayer(page);
+
+  await page.goto('/grown-ups#test-game');
+  await unlock(page);
+  await forWho(page, kid.nickname).click();
+  await expect(page.getByText(`Only for ${kid.nickname}, in Test Game.`)).toBeVisible();
+
+  await saved(page, () => choice(page, `Speed, for ${mine.name}`, 'slow').click());
+  await expect(page.getByText(`Only for ${kid.nickname}. Everyone has`)).toBeVisible();
+  // Two quick presses are one change: 10 goes on and 2 comes off.
+  await saved(page, async () => {
+    await oneOf(page, `Tables, for ${mine.name}`, '10').click();
+    await oneOf(page, `Tables, for ${mine.name}`, '2').click();
+  });
+
+  expect(await changedAt(page, `/players/${kid.id}/games/test-game/settings`)).toEqual({
+    [speed]: 'slow',
+    [tables]: '5,10',
+  });
+  expect(await changedAt(page, `/players/${sibling.id}/games/test-game/settings`)).toEqual({});
+  expect(await changedAt(page, '/games/test-game/settings')).not.toHaveProperty(tables);
+
+  // Their sibling's page shows none of it. What everyone has may be changing under another
+  // test, so this only says what it is not.
+  await forWho(page, sibling.nickname).click();
+  await expect(page.getByText(`Only for ${sibling.nickname}.`)).toHaveCount(0);
+  await expect(choice(page, `Speed, for ${mine.name}`, 'slow')).not.toBeChecked();
+  await expect(oneOf(page, `Tables, for ${mine.name}`, '2')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  // In the game, whoever is playing gets their own.
+  await page.goto(game);
+  await pick(page, kid.nickname);
+  expect(await settings(page)).toMatchObject({ [speed]: 'slow', [tables]: ['5', '10'] });
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await pick(page, sibling.nickname);
+  expect(await settings(page)).toMatchObject({ [tables]: ['2', '5'] });
+  expect(((await settings(page)) as Record<string, unknown>)[speed]).not.toBe('slow');
+
+  // And one button puts everything of theirs back.
+  await page.goto('/grown-ups#test-game');
+  await unlock(page);
+  await forWho(page, kid.nickname).click();
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().endsWith('/settings'),
+  );
+  await page.getByRole('button', { name: `Put everything back for ${kid.nickname}` }).click();
+  expect((await answered).status()).toBe(200);
+  await expect(page.getByRole('button', { name: /Put everything back/ })).toHaveCount(0);
+  expect(await changedAt(page, `/players/${kid.id}/games/test-game/settings`)).toEqual({});
+});
+
+test('plus and minus change a number, and a run of presses is saved once', async ({ page }, {
+  project,
+}) => {
+  const mine = own(project.name);
+  const questions = `questions.${project.name}`;
+  await openAsNewDevice(page, '/grown-ups#test-game');
+  const kid = await addPlayer(page);
+  await page.reload();
+  await unlock(page);
+  await forWho(page, kid.nickname).click();
+  const changes: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') changes.push(request.postDataJSON().settings);
+  });
+
+  await saved(page, async () => {
+    const more = page.getByRole('button', { name: `More: Questions, for ${mine.name}` });
+    await more.click();
+    await more.click();
+    await more.click();
+  });
+
+  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue('13');
+  expect(changes).toEqual([{ [questions]: 13 }]);
+  await saved(page, () =>
+    page.getByRole('button', { name: `Less: Questions, for ${mine.name}` }).click(),
+  );
+  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue('12');
 });
 
 test('the page fits a phone, with the PIN and with everything open', async ({ page }) => {
@@ -218,12 +320,14 @@ test('the page fits a phone, with the PIN and with everything open', async ({ pa
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
   await openAsNewDevice(page, '/grown-ups');
+  await addPlayer(page);
+  await page.reload();
   expect(await spill()).toBe(0);
 
   await unlock(page);
+  await expect(page.getByRole('heading', { name: 'What things cost' })).toBeVisible();
   expect(await spill()).toBe(0);
-  await tab(page, 'Costs').click();
-  expect(await spill()).toBe(0);
-  await tab(page, 'Test Game').click();
+  await tab(page, 'Games').click();
+  await expect(page.getByRole('radiogroup', { name: 'Who it is for' })).toBeVisible();
   expect(await spill()).toBe(0);
 });

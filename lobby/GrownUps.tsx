@@ -1,12 +1,22 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
 import { slotOf } from '../jamma/avatar/items';
 import { PAY } from '../jamma/points';
-import { fetchChanged, fits, inForce, type Setting, type Values } from '../jamma/settings';
+import {
+  fetchChanged,
+  keep,
+  read,
+  type Setting,
+  same,
+  type Value,
+  type Values,
+} from '../jamma/settings';
+import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
-import { adjust, whose } from './adjusting';
+import { adjust, type Place, whose } from './adjusting';
 import { COSTS } from './costs';
+import { Dial } from './Dial';
 import type { Game } from './games';
 import { RACKS, wear } from './outfit';
 
@@ -19,7 +29,7 @@ type GrownUp = { pin: string; name: string };
 
 /** The page where a grown-up adjusts the arcade, behind their PIN. */
 export function GrownUps() {
-  const { games } = route.useLoaderData();
+  const { games, players } = route.useLoaderData();
   const [opened, setOpened] = useState<GrownUp>();
   // A game links here with its own name after the #, to open on its settings.
   const [first] = useState(() => location.hash.slice(1));
@@ -29,7 +39,13 @@ export function GrownUps() {
     <main className="grown-ups">
       <h1>For grown-ups</h1>
       {opened ? (
-        <Desk by={opened} games={games} first={first} onLock={() => setOpened(undefined)} />
+        <Desk
+          by={opened}
+          games={games.filter((game) => game.settings)}
+          players={players}
+          first={first}
+          onLock={() => setOpened(undefined)}
+        />
       ) : (
         <Door onOpen={setOpened} />
       )}
@@ -92,117 +108,131 @@ function Door({ onOpen }: { onOpen: (by: GrownUp) => void }) {
   );
 }
 
-/** One page of settings: the arcade's own, or one game's. */
-type Page = {
-  id: string;
-  name: string;
-  says: string;
-  /** The game they belong to. Left out, they are the arcade's own. */
-  game?: string;
-  dials: readonly { setting: Setting; item?: Item }[];
+// The parts of the page. What a grown-up comes for is rarely "a setting": it is what
+// playing is worth, or how a game behaves for one of their kids.
+const PARTS = [
+  { part: 'points', name: 'Points and prizes' },
+  { part: 'games', name: 'Games' },
+] as const;
+type Part = (typeof PARTS)[number]['part'];
+
+// What has been changed is kept by place: a game or the arcade, then a player or everyone.
+const keyOf = ({ game, player }: Place) => `${game ?? ''}|${player ?? ''}`;
+
+type DeskProps = {
+  by: GrownUp;
+  /** The games that have something to adjust. */
+  games: readonly Game[];
+  players: readonly Player[];
+  /** What came after the # in the address: a part of the page, or a game. */
+  first: string;
+  onLock: () => void;
 };
 
-function pagesFor(games: readonly Game[]): Page[] {
-  return [
-    {
-      id: 'points',
-      name: 'Points',
-      says: 'What playing pays, in every game. A change is for what is earned from now on.',
-      dials: PAY.map((setting) => ({ setting })),
-    },
-    {
-      id: 'costs',
-      name: 'Costs',
-      says: 'What each thing costs in the dressing room: up to 10000 points. 0 makes it free for everyone.',
-      dials: COSTS,
-    },
-    ...games.flatMap((game) =>
-      game.settings
-        ? [
-            {
-              id: game.name,
-              name: game.title,
-              says: `For everyone who plays ${game.title}. A change is there the next time a round starts.`,
-              game: game.name,
-              dials: game.settings.map((setting) => ({ setting })),
-            },
-          ]
-        : [],
-    ),
-  ];
-}
-
-// What has been changed is kept for the arcade and for each game. The arcade's own is under ''.
-const under = (page: Page) => page.game ?? '';
-
-type DeskProps = { by: GrownUp; games: readonly Game[]; first: string; onLock: () => void };
-
-function Desk({ by, games, first, onLock }: DeskProps) {
-  const pages = useMemo(() => pagesFor(games), [games]);
-  const [page, setPage] = useState(() => pages.find((each) => each.id === first) ?? pages[0]);
-  const [changed, setChanged] = useState<Record<string, Values>>();
+function Desk({ by, games, players, first, onLock }: DeskProps) {
+  const asked = games.find((game) => game.name === first);
+  const [part, setPart] = useState<Part>(asked || first === 'games' ? 'games' : 'points');
+  const [game, setGame] = useState(asked ?? games[0]);
+  const [who, setWho] = useState<Player>();
+  const [changed, setChanged] = useState<Record<string, Values>>({});
   const [trouble, setTrouble] = useState('');
   const [saved, setSaved] = useState('');
+  // One change is sent at a time, so conduit's answers arrive in the order they were asked.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+
+  const placeGame = part === 'games' ? game?.name : undefined;
+  const placePlayer = part === 'games' ? who?.id : undefined;
+  const everyones = changed[keyOf({ game: placeGame })];
+  const theirs = placePlayer ? changed[keyOf({ game: placeGame, player: placePlayer })] : undefined;
+  const ready = everyones !== undefined && (!placePlayer || theirs !== undefined);
 
   // The page shows what conduit has now, not this device's copy: a grown-up is about to
   // change it, and another may have since the copy was made.
-  const read = useCallback(async () => {
+  const open = useCallback(async (wanted: Place) => {
     setTrouble('');
-    const scopes = [...new Set(pages.map(under))];
-    const answers = await Promise.all(scopes.map((game) => fetchChanged(game || undefined)));
+    const layers: Place[] = wanted.player ? [{ game: wanted.game }, wanted] : [wanted];
+    const answers = await Promise.all(layers.map((each) => fetchChanged(each.game, each.player)));
     if (answers.some((answer) => !answer)) {
       setTrouble(UNREACHABLE);
       return;
     }
-    setChanged(Object.fromEntries(scopes.map((game, at) => [game, answers[at] ?? {}])));
-  }, [pages]);
+    setChanged((before) => ({
+      ...before,
+      ...Object.fromEntries(layers.map((each, at) => [keyOf(each), answers[at] ?? {}])),
+    }));
+  }, []);
 
   useEffect(() => {
-    read();
-  }, [read]);
+    open({ game: placeGame, player: placePlayer });
+  }, [open, placeGame, placePlayer]);
 
-  async function change(setting: Setting, value: number | string) {
-    if (!page) return;
+  function send(changes: Record<string, number | string | null>, justSaved: string) {
+    const here: Place = { game: placeGame, player: placePlayer };
     setTrouble('');
     setSaved('');
-    try {
-      // Only what differs from what shipped is kept, so a new default still reaches it.
-      const now = await adjust(by.pin, page.game, {
-        [setting.key]: value === setting.default ? null : value,
+    sending.current = sending.current
+      .then(() => adjust(by.pin, here, changes))
+      .then((now) => {
+        setChanged((before) => ({ ...before, [keyOf(here)]: now }));
+        setSaved(justSaved);
+      })
+      .catch((refusal) => {
+        setTrouble(refusal instanceof Error ? refusal.message : String(refusal));
       });
-      setChanged((before) => ({ ...before, [under(page)]: now }));
-      setSaved(setting.key);
-    } catch (refusal) {
-      setTrouble(refusal instanceof Error ? refusal.message : String(refusal));
-    }
   }
 
-  const values =
-    page && changed
-      ? inForce(
-          page.dials.map((dial) => dial.setting),
-          changed[under(page)] ?? {},
-        )
-      : undefined;
+  /** What one setting is here, what it falls back to, and whether this place set it. */
+  function standing(setting: Setting) {
+    const forEveryone = read(setting, everyones?.[setting.key]);
+    const forThem = placePlayer ? read(setting, theirs?.[setting.key]) : undefined;
+    const under = placePlayer ? (forEveryone ?? setting.default) : setting.default;
+    const own = placePlayer ? forThem : forEveryone;
+    return { value: own ?? under, under, own: own !== undefined };
+  }
+
+  function dial(setting: Setting, item?: Item) {
+    const { value, under, own } = standing(setting);
+    return (
+      <Dial
+        key={`${placeGame ?? ''}|${placePlayer ?? ''}|${setting.key}`}
+        setting={setting}
+        value={value}
+        under={under}
+        own={own}
+        who={placePlayer ? who?.nickname : undefined}
+        picture={item && <Avatar className="look" avatar={wear({}, item)} view={viewOf(item)} />}
+        range={!item}
+        saved={saved === setting.key}
+        // Only what differs from what is underneath is kept, so a new default, or a new
+        // choice for everyone, still reaches whoever never chose otherwise.
+        onChange={(next: Value) =>
+          send({ [setting.key]: same(next, under) ? null : keep(next) }, setting.key)
+        }
+      />
+    );
+  }
+
+  const shown = part === 'games' ? (game?.settings ?? []) : [];
+  const setHere = shown.filter((setting) => standing(setting).own);
 
   return (
     <>
       <p className="hello">
         Hello, {by.name}.{' '}
-        <button type="button" className="quiet" onClick={onLock}>
+        <button type="button" className="quiet snug" onClick={onLock}>
           Lock
         </button>
       </p>
 
       <div className="racks" role="tablist" aria-label="What to adjust">
-        {pages.map((each) => (
+        {PARTS.map((each) => (
           <button
-            key={each.id}
+            key={each.part}
             type="button"
             role="tab"
-            aria-selected={each.id === page?.id}
+            aria-selected={each.part === part}
             onClick={() => {
-              setPage(each);
+              setPart(each.part);
               setSaved('');
             }}
           >
@@ -214,126 +244,129 @@ function Desk({ by, games, first, onLock }: DeskProps) {
       {trouble && (
         <p className="trouble" role="alert">
           {trouble}{' '}
-          {!changed && (
-            <button type="button" className="quiet" onClick={read}>
+          {!ready && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => open({ game: placeGame, player: placePlayer })}
+            >
               Try again
             </button>
           )}
         </p>
       )}
 
-      {page && values && (
-        <section role="tabpanel" aria-label={page.name}>
-          <p className="small">{page.says}</p>
-          <ul className="dials">
-            {page.dials.map(({ setting, item }) => (
-              <Dial
-                key={setting.key}
-                setting={setting}
-                value={values[setting.key] ?? setting.default}
-                item={item}
-                saved={saved === setting.key}
-                onChange={(value) => change(setting, value)}
-              />
-            ))}
-          </ul>
+      {part === 'points' && ready && (
+        <section role="tabpanel" aria-label="Points and prizes">
+          <h2>What playing pays</h2>
+          <p className="small">
+            In every game, for everyone. A change is for what is earned from now on.
+          </p>
+          <ul className="dials">{PAY.map((setting) => dial(setting))}</ul>
+          <h2>What things cost</h2>
+          <p className="small">
+            In the dressing room: up to 10000 points. 0 makes it free for everyone.
+          </p>
+          <ul className="dials">{COSTS.map(({ setting, item }) => dial(setting, item))}</ul>
         </section>
       )}
-      {!changed && !trouble && <p className="note">Opening…</p>}
+
+      {part === 'games' && (
+        <section role="tabpanel" aria-label="Games">
+          {game ? (
+            <>
+              <div className="racks" role="tablist" aria-label="Which game">
+                {games.map((each) => (
+                  <button
+                    key={each.name}
+                    type="button"
+                    role="tab"
+                    aria-selected={each.name === game.name}
+                    onClick={() => {
+                      setGame(each);
+                      setSaved('');
+                    }}
+                  >
+                    {each.title}
+                  </button>
+                ))}
+              </div>
+              <Who
+                players={players}
+                who={who}
+                onPick={(picked) => {
+                  setWho(picked);
+                  setSaved('');
+                }}
+              />
+              <p className="small">
+                {who
+                  ? `Only for ${who.nickname}, in ${game.title}. What isn't set here is as everyone has it.`
+                  : `For everyone who plays ${game.title}.`}{' '}
+                A change is there the next time a round starts.
+              </p>
+              {ready && <ul className="dials">{shown.map((setting) => dial(setting))}</ul>}
+              {ready && setHere.length > 0 && (
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() =>
+                    send(Object.fromEntries(setHere.map((setting) => [setting.key, null])), '')
+                  }
+                >
+                  {who ? `Put everything back for ${who.nickname}` : 'Put everything back'}
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="note">No game has anything to adjust yet.</p>
+          )}
+        </section>
+      )}
+      {!ready && !trouble && (part === 'points' || game) && <p className="note">Opening…</p>}
     </>
   );
 }
 
-type DialProps = {
-  setting: Setting;
-  value: number | string;
-  /** The item whose cost this is, to show beside it. */
-  item: Item | undefined;
-  /** Whether this is the one that was just saved. */
-  saved: boolean;
-  onChange: (value: number | string) => void;
+type WhoProps = {
+  players: readonly Player[];
+  who: Player | undefined;
+  onPick: (who: Player | undefined) => void;
 };
 
-/** One setting: its name, what it is now, and the way back to what it shipped as. */
-function Dial({ setting, value, item, saved, onChange }: DialProps) {
-  const id = useId();
-  const isChanged = value !== setting.default;
+/** Who a setting is for: everyone, or one player. */
+function Who({ players, who, onPick }: WhoProps) {
+  if (players.length === 0) return null;
   return (
-    <li className={'choices' in setting ? 'dial choice' : 'dial'}>
-      {item && <Avatar className="look" avatar={wear({}, item)} view={viewOf(item)} />}
-      <label htmlFor={id}>{setting.name}</label>
-      {'choices' in setting ? (
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
-          {setting.choices.map((choice) => (
-            <option key={choice}>{choice}</option>
-          ))}
-        </select>
-      ) : (
-        <Whole id={id} setting={setting} value={value as number} onChange={onChange} />
-      )}
-      <p className="small">
-        {/* A page of costs says their range once, above them all. */}
-        {'choices' in setting || item ? '' : `From ${setting.min} to ${setting.max}. `}
-        {isChanged && (
-          <>
-            It was {setting.default}.{' '}
-            <button
-              type="button"
-              className="quiet"
-              aria-label={`Put ${setting.name} back`}
-              onClick={() => onChange(setting.default)}
-            >
-              Put back
-            </button>
-          </>
-        )}
-        {saved && (
-          <span className="saved done" role="status">
-            {' '}
-            Saved!
-          </span>
-        )}
-      </p>
-    </li>
+    <div className="who-for" role="radiogroup" aria-label="Who it is for">
+      {/* biome-ignore lint/a11y/useSemanticElements: a button with a face on it, which a radio input can't be */}
+      <button
+        type="button"
+        className="one"
+        role="radio"
+        aria-checked={!who}
+        onClick={() => onPick(undefined)}
+      >
+        Everyone
+      </button>
+      {players.map((player) => (
+        // biome-ignore lint/a11y/useSemanticElements: as above
+        <button
+          key={player.id}
+          type="button"
+          className="one"
+          role="radio"
+          aria-checked={player.id === who?.id}
+          onClick={() => onPick(player)}
+        >
+          <Avatar className="face" avatar={player.avatar} view="40 30 160 160" />
+          {player.nickname}
+        </button>
+      ))}
+    </div>
   );
 }
 
 // The part of the picture the dressing room shows an item in, so a hat is more than a dot.
 const viewOf = (item: Item) =>
   RACKS.find((rack) => rack.slot === slotOf(item))?.view ?? RACKS[0].view;
-
-type WholeProps = {
-  id: string;
-  setting: Setting;
-  value: number;
-  onChange: (value: number) => void;
-};
-
-/** A whole number, saved when the grown-up has finished typing it: on Enter, or on leaving. */
-function Whole({ id, setting, value, onChange }: WholeProps) {
-  const [typed, setTyped] = useState(String(value));
-  useEffect(() => setTyped(String(value)), [value]);
-
-  function finish() {
-    const wanted = typed.trim() === '' ? Number.NaN : Number(typed);
-    // What doesn't fit goes back to what it was, which is still what is saved.
-    if (!fits(setting, wanted)) setTyped(String(value));
-    else if (wanted !== value) onChange(wanted);
-  }
-
-  return (
-    <input
-      id={id}
-      type="number"
-      inputMode="numeric"
-      step={1}
-      {...('min' in setting ? { min: setting.min, max: setting.max } : {})}
-      value={typed}
-      onChange={(event) => setTyped(event.target.value)}
-      onBlur={finish}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') finish();
-      }}
-    />
-  );
-}

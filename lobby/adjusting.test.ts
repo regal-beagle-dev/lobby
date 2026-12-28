@@ -78,7 +78,7 @@ test('with no connection it says the arcade can’t be reached', async () => {
 test('a change to the arcade’s own settings carries the PIN, and answers with all of them', async () => {
   conduit = () => Response.json({ settings: { 'points.win': 10, 'cost.head.crown': 80 } });
 
-  const now = await adjusting.adjust('4071', undefined, { 'points.win': 10 });
+  const now = await adjusting.adjust('4071', {}, { 'points.win': 10 });
 
   expect(now).toEqual({ 'points.win': 10, 'cost.head.crown': 80 });
   expect(requests).toEqual([
@@ -89,7 +89,7 @@ test('a change to the arcade’s own settings carries the PIN, and answers with 
 test('a change to a game’s settings goes to that game, and null puts one back', async () => {
   conduit = () => Response.json({ settings: {} });
 
-  await adjusting.adjust('4071', 'catch-the-answer', { 'speed.divide': null });
+  await adjusting.adjust('4071', { game: 'catch-the-answer' }, { 'speed.divide': null });
 
   expect(requests).toEqual([
     {
@@ -103,7 +103,7 @@ test('a change to a game’s settings goes to that game, and null puts one back'
 test('this device goes by a change at once: its copy, and what it pays', async () => {
   conduit = () => Response.json({ settings: { 'points.win': 10 } });
 
-  await adjusting.adjust('4071', undefined, { 'points.win': 10 });
+  await adjusting.adjust('4071', {}, { 'points.win': 10 });
 
   expect(await store.knownSettings(undefined)).toEqual({ 'points.win': 10 });
   expect(points.payFor('points.win')?.points).toBe(10);
@@ -112,7 +112,7 @@ test('this device goes by a change at once: its copy, and what it pays', async (
 test('a game’s change is kept as that game’s copy, and changes nothing that is paid', async () => {
   conduit = () => Response.json({ settings: { 'points.win': 99 } });
 
-  await adjusting.adjust('4071', 'catch-the-answer', { 'points.win': 99 });
+  await adjusting.adjust('4071', { game: 'catch-the-answer' }, { 'points.win': 99 });
 
   expect(await store.knownSettings('catch-the-answer')).toEqual({ 'points.win': 99 });
   expect(await store.knownSettings(undefined)).toBeUndefined();
@@ -122,9 +122,30 @@ test('a game’s change is kept as that game’s copy, and changes nothing that 
 test('a change conduit refuses rejects, and nothing here changes', async () => {
   conduit = () => Response.json({ error: "That isn't an admin's PIN" }, { status: 403 });
 
-  await expect(adjusting.adjust('0000', undefined, { 'points.win': 10 })).rejects.toThrow(
+  await expect(adjusting.adjust('0000', {}, { 'points.win': 10 })).rejects.toThrow(
     "That isn't a grown-up's PIN.",
   );
+  expect(await store.knownSettings(undefined)).toBeUndefined();
+  expect(points.payFor('points.win')?.points).toBe(5);
+});
+
+test('a change for one player goes under that player, and is kept as their copy', async () => {
+  conduit = () => Response.json({ settings: { 'points.win': 9 } });
+
+  await adjusting.adjust('4071', { player: 'plr_ada' }, { 'points.win': 9 });
+  await adjusting.adjust(
+    '4071',
+    { game: 'catch-the-answer', player: 'plr_ada' },
+    { speed: 'fast' },
+  );
+
+  expect(requests.map((request) => request.path)).toEqual([
+    '/players/plr_ada/settings',
+    '/players/plr_ada/games/catch-the-answer/settings',
+  ]);
+  expect(await store.knownSettings(undefined, 'plr_ada')).toEqual({ 'points.win': 9 });
+  expect(await store.knownSettings('catch-the-answer', 'plr_ada')).toEqual({ 'points.win': 9 });
+  // What one player has is not what everyone is paid.
   expect(await store.knownSettings(undefined)).toBeUndefined();
   expect(points.payFor('points.win')?.points).toBe(5);
 });

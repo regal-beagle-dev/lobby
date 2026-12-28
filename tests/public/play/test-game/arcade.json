@@ -28,6 +28,20 @@
       "min": 5,
       "max": 20,
       "default": 10
+    },
+    {
+      "key": "tables.chromium",
+      "name": "Tables, for Chromium",
+      "choices": ["2", "5", "10"],
+      "several": true,
+      "default": ["2", "5"]
+    },
+    {
+      "key": "tables.webkit",
+      "name": "Tables, for WebKit",
+      "choices": ["2", "5", "10"],
+      "several": true,
+      "default": ["2", "5"]
     }
   ]
 }
