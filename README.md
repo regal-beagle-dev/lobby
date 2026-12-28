@@ -48,7 +48,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     open, and "Lock" forgets it. A wrong one, and being locked out after too many, are said
     in a sentence.
   - It has three parts, and opens on the first. "Learning" is the math facts each player
-    practices: each skill on or off, how big the numbers get, and which times tables.
+    practices, under a heading for each skill: on or off, how big the numbers get, and
+    which times tables. Above them is how questions are asked: read aloud, timed or not,
+    and with two, three or four answers. Counting is there for the youngest, and ships off.
     "Points and prizes" is what playing pays and what each item costs, for everyone.
     "Games" has each game that declares settings in its `arcade.json`.
     `/grown-ups#learning`, `#points` and `#<game>` open on that part.
@@ -170,8 +172,16 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   arcade's. `math.skills` lists the skills that are on, and `math.ask(skill)` makes one
   question at once, in the shape `run.ask` takes, with wrong answers that are the mistakes
   kids really make. A game's level changes how fast it is, never which facts are asked.
-  - The facts and their defaults are in `jamma/math.ts`, as `FACTS`, and the Learning part
-    of the page is drawn from that list.
+  - Every question comes with the words to say, as `say`, and `math.say(asked)` speaks
+    them in the browser's own voice for a player a grown-up turned that on for. A counting
+    question's `question` is dots, and its `count` is the number, for a game that draws
+    its own things to count. `math.clock` is false for a player with the clock off.
+  - A game can narrow a question within the player's facts and never widen it:
+    `math.ask('math.add', { upTo: 10 })`, or `{ tables: [5, 10] }`. A skill that is off, or
+    tables the player doesn't practice, give `null`, so a game can tell what a player is
+    ready for.
+  - The facts and their defaults are in `jamma/math.ts`, as `LEARNING`, and the Learning
+    part of the page is drawn from that list.
 
 `tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
 with each player drawn on it, "Start new" and "Continue", one level with one question, a save that counts the wins, and a
@@ -276,10 +286,10 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - It runs with a read-only filesystem, as long as `/tmp` can be written to.
 - It needs no settings and reads nothing from the environment.
 
-Merging to `main` is the release. The version is one line in `VERSION`, such as `v1.6.0`,
+Merging to `main` is the release. The version is one line in `VERSION`, such as `v1.7.0`,
 and a pull request that should ship raises it. When `main` gets a version that has no tag
 yet, the `release` workflow runs every check, publishes
-`ghcr.io/regal-beagle-dev/lobby:v1.6.0` for amd64 and arm64, and tags the commit it built.
+`ghcr.io/regal-beagle-dev/lobby:v1.7.0` for amd64 and arm64, and tags the commit it built.
 A merge that leaves `VERSION` alone publishes nothing.
 
 ## Versions

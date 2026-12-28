@@ -604,6 +604,18 @@ button:disabled {
   width: min(100%, 40rem);
 }
 
+/* Settings that belong together sit under one heading. */
+.grown-ups .group {
+  width: 100%;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.grown-ups .group h2 {
+  margin-top: 0.75rem;
+  font-size: 1.25rem;
+}
+
 /* A nickname can be one word of twenty letters, and this page says it in several places. */
 .grown-ups {
   overflow-wrap: anywhere;
