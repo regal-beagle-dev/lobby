@@ -320,7 +320,10 @@ test('the page fits a phone, with the PIN and with everything open', async ({ pa
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
   await openAsNewDevice(page, '/grown-ups');
-  await addPlayer(page);
+  // The widest a nickname can be: twenty capital letters with nowhere to break.
+  const wide = await addPlayer(page);
+  const nickname = `W${wide.nickname}WWWWWWWWWWWWWWWWWWW`.slice(0, 20).toUpperCase();
+  expect((await conduit(page, 'PATCH', `/players/${wide.id}`, { nickname })).status).toBe(200);
   await page.reload();
   expect(await spill()).toBe(0);
 
@@ -328,6 +331,7 @@ test('the page fits a phone, with the PIN and with everything open', async ({ pa
   await expect(page.getByRole('heading', { name: 'What things cost' })).toBeVisible();
   expect(await spill()).toBe(0);
   await tab(page, 'Games').click();
-  await expect(page.getByRole('radiogroup', { name: 'Who it is for' })).toBeVisible();
+  await forWho(page, nickname).click();
+  await expect(page.getByText(`Only for ${nickname}, in Test Game.`)).toBeVisible();
   expect(await spill()).toBe(0);
 });

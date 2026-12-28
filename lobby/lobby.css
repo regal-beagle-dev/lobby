@@ -604,6 +604,11 @@ button:disabled {
   width: min(100%, 40rem);
 }
 
+/* A nickname can be one word of twenty letters, and this page says it in several places. */
+.grown-ups {
+  overflow-wrap: anywhere;
+}
+
 .dials {
   width: 100%;
   margin: 0;
@@ -746,6 +751,7 @@ button:disabled {
 .who-for .one {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   gap: 0.4rem;
   padding: 0.35rem 0.9rem 0.35rem 0.5rem;
   background: var(--tile);
@@ -762,6 +768,7 @@ button:disabled {
 }
 
 .who-for .face {
+  flex: none;
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
