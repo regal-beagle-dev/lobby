@@ -11,6 +11,7 @@
  */
 
 import { avatar, avatarUrl } from './avatar';
+import { mathHere, usualMath } from './math';
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
 import { load, save } from './saves';
@@ -46,6 +47,8 @@ export const jamma = {
   save: (data: unknown): void => quietly(() => save(data)),
   /** Every setting this game declares, as a grown-up set them. Ask when a round starts. */
   settings: () => settingsHere().catch(() => ({})),
+  /** The math facts whoever is playing practices, and a question for any of them. */
+  math: () => mathHere().catch(usualMath),
   /** Starts a run: one game played once. What the game calls on it is recorded. */
   start: (about?: { version?: string }): Run => {
     try {
