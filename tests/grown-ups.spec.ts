@@ -298,6 +298,9 @@ test('plus and minus change a number, and a run of presses is saved once', async
     if (request.method() === 'PATCH') changes.push(request.postDataJSON().settings);
   });
 
+  // Where it starts is what everyone has, which another test may be changing.
+  const start = Number(await number(page, `Questions, for ${mine.name}`).inputValue());
+
   await saved(page, async () => {
     const more = page.getByRole('button', { name: `More: Questions, for ${mine.name}` });
     await more.click();
@@ -305,12 +308,12 @@ test('plus and minus change a number, and a run of presses is saved once', async
     await more.click();
   });
 
-  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue('13');
-  expect(changes).toEqual([{ [questions]: 13 }]);
+  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue(String(start + 3));
+  expect(changes).toEqual([{ [questions]: start + 3 }]);
   await saved(page, () =>
     page.getByRole('button', { name: `Less: Questions, for ${mine.name}` }).click(),
   );
-  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue('12');
+  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue(String(start + 2));
 });
 
 test('the page fits a phone, with the PIN and with everything open', async ({ page }) => {
