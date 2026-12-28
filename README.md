@@ -47,9 +47,12 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A PIN is one admin's, set on conduit's admin page. The page keeps it only while it is
     open, and "Lock" forgets it. A wrong one, and being locked out after too many, are said
     in a sentence.
-  - It has two parts. "Points and prizes" is what playing pays and what each item costs,
-    for everyone. "Games" has each game that declares settings in its `arcade.json`.
-  - A game's settings are for everyone, or for one player: a row of faces under the game
+  - It has three parts, and opens on the first. "Learning" is the math facts each player
+    practices: each skill on or off, how big the numbers get, and which times tables.
+    "Points and prizes" is what playing pays and what each item costs, for everyone.
+    "Games" has each game that declares settings in its `arcade.json`.
+    `/grown-ups#learning`, `#points` and `#<game>` open on that part.
+  - Learning and a game's settings are for everyone, or for one player: a row of faces
     picks who. A player's own value wins over everyone's, and its tile says "Only for" them
     and what everyone has. "Put everything back" clears what was set in that one place.
   - A number has less and more on either side and can be typed. A choice is a row of
@@ -141,7 +144,10 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   adds a bonus of 1 to 100 with `run.points(points, for)`, before `finish`.
   - A win pays for the first three of a player's day in each game, by this device's own
     count, so a quick game can't be played just for points. Right answers always pay.
-  - Those four numbers are what playing pays until a grown-up changes one. They are in
+  - A fast right answer on the first try pays more: the seconds that were left, divided
+    by 10 and rounded. A game says how long the player had with `seconds` on `run.ask`, and
+    without it there is no bonus. It is a `points` event of its own, for "Fast answer".
+  - Those five numbers are what playing pays until a grown-up changes one. They are in
     `jamma/points.ts`, as `PAY`, and the page for grown-ups is drawn from the same list.
     `jamma` learns what is in force when a page opens, from the device's copy and then from
     conduit. One set to 0 pays nothing and records no event.
@@ -158,6 +164,14 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   longer fits comes back as the default.
   - What an item costs until a grown-up changes it is its `cost` in
     `jamma/avatar/items.json`. Both lists are the only places a default lives.
+
+- Math facts. `const math = await jamma.math()` gives the facts whoever is playing
+  practices, as a grown-up set them under Learning: their own, then everyone's, then the
+  arcade's. `math.skills` lists the skills that are on, and `math.ask(skill)` makes one
+  question at once, in the shape `run.ask` takes, with wrong answers that are the mistakes
+  kids really make. A game's level changes how fast it is, never which facts are asked.
+  - The facts and their defaults are in `jamma/math.ts`, as `FACTS`, and the Learning part
+    of the page is drawn from that list.
 
 `tests/public/play/test-game/` is the smallest game that does this: a "who is playing" menu
 with each player drawn on it, "Start new" and "Continue", one level with one question, a save that counts the wins, and a
@@ -262,10 +276,10 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - It runs with a read-only filesystem, as long as `/tmp` can be written to.
 - It needs no settings and reads nothing from the environment.
 
-Merging to `main` is the release. The version is one line in `VERSION`, such as `v1.5.0`,
+Merging to `main` is the release. The version is one line in `VERSION`, such as `v1.6.0`,
 and a pull request that should ship raises it. When `main` gets a version that has no tag
 yet, the `release` workflow runs every check, publishes
-`ghcr.io/regal-beagle-dev/lobby:v1.5.0` for amd64 and arm64, and tags the commit it built.
+`ghcr.io/regal-beagle-dev/lobby:v1.6.0` for amd64 and arm64, and tags the commit it built.
 A merge that leaves `VERSION` alone publishes nothing.
 
 ## Versions

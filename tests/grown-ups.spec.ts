@@ -21,7 +21,9 @@ const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: t
 const tile = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const number = (page: Page, name: string) => page.getByRole('spinbutton', { name, exact: true });
 const choice = (page: Page, setting: string, name: string) =>
-  page.getByRole('radiogroup', { name: setting, exact: true }).getByRole('radio', { name });
+  page
+    .getByRole('radiogroup', { name: setting, exact: true })
+    .getByRole('radio', { name, exact: true });
 const oneOf = (page: Page, setting: string, name: string) =>
   page
     .getByRole('group', { name: setting, exact: true })
@@ -75,13 +77,16 @@ test('the shelf has a door for grown-ups, and it stays shut without a PIN', asyn
   await expect(page.getByRole('tablist')).toHaveCount(0);
 });
 
-test('a grown-up’s PIN opens it on points and prizes, and Lock shuts it again', async ({
-  page,
-}) => {
+test('a grown-up’s PIN opens it on learning, and Lock shuts it again', async ({ page }) => {
   await openAsNewDevice(page, '/grown-ups');
   await unlock(page);
 
-  await expect(tab(page, 'Points and prizes')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Learning')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('What everyone practices')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Adding', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Multiplying: which times tables' })).toBeVisible();
+
+  await tab(page, 'Points and prizes').click();
   await expect(page.getByRole('heading', { name: 'What playing pays' })).toBeVisible();
   await expect(number(page, 'A right answer on the first try')).toHaveValue('2');
   await expect(number(page, 'A win')).toHaveValue('5');
@@ -129,7 +134,7 @@ test('after too many wrong PINs it says how long to wait', async ({ page }) => {
 test('a number that doesn’t fit goes back to what it was, and nothing is sent', async ({
   page,
 }) => {
-  await openAsNewDevice(page, '/grown-ups');
+  await openAsNewDevice(page, '/grown-ups#points');
   await unlock(page);
   const changes: string[] = [];
   page.on('request', (request) => {
@@ -150,7 +155,7 @@ test('a new cost is what the dressing room charges, and putting it back is too',
   project,
 }) => {
   const mine = own(project.name);
-  await openAsNewDevice(page, '/grown-ups');
+  await openAsNewDevice(page, '/grown-ups#points');
   const kid = await addPlayer(page);
   await unlock(page);
 
@@ -166,7 +171,7 @@ test('a new cost is what the dressing room charges, and putting it back is too',
   await expect(tile(page, `${mine.item}, locked. 33 points`)).toBeDisabled();
 
   // Back at what it shipped with, conduit no longer lists it.
-  await page.goto('/grown-ups');
+  await page.goto('/grown-ups#points');
   await unlock(page);
   await expect(number(page, mine.item)).toHaveValue('33');
   await saved(page, () => page.getByRole('button', { name: `Put ${mine.item} back` }).click());
@@ -283,6 +288,63 @@ test('a setting for one player is theirs alone, in conduit and in the game', asy
   expect(await changedAt(page, `/players/${kid.id}/games/test-game/settings`)).toEqual({});
 });
 
+test('what a kid practices is theirs, and every math game is handed it', async ({ page }) => {
+  await openAsNewDevice(page, game);
+  const kid = await addPlayer(page);
+  const sibling = await addPlayer(page);
+  /** What the game is handed: the skills on offer, and a good many questions of two kinds. */
+  const handed = () =>
+    page.evaluate(async () => {
+      const math = await window.jamma.math();
+      const some = (skill: string) =>
+        Array.from({ length: 60 }, () => math.ask(skill)?.question ?? '');
+      return {
+        skills: math.skills.map((each) => each.skill),
+        sums: some('math.add'),
+        products: some('math.multiply'),
+      };
+    });
+  const largest = (questions: string[]) =>
+    Math.max(...questions.flatMap((each) => each.split(/ [+×] /).map(Number)));
+
+  await page.goto('/grown-ups#learning');
+  await unlock(page);
+  await forWho(page, kid.nickname).click();
+  await expect(page.getByText(`What ${kid.nickname} practices.`)).toBeVisible();
+
+  await saved(page, () => choice(page, 'Dividing', 'off').click());
+  await saved(page, () => choice(page, 'Adding: sums up to', '10').click());
+  // Several presses in a row are one change: only the fives and tens are left on.
+  await saved(page, async () => {
+    for (const table of ['1', '2', '3', '4', '6', '7', '8', '9']) {
+      await oneOf(page, 'Multiplying: which times tables', table).click();
+    }
+  });
+
+  expect(await changedAt(page, `/players/${kid.id}/settings`)).toEqual({
+    'math.divide': 'off',
+    'math.add.up-to': '10',
+    'math.multiply.tables': '5,10',
+  });
+  expect(await changedAt(page, `/players/${sibling.id}/settings`)).toEqual({});
+
+  await page.goto(game);
+  await pick(page, kid.nickname);
+  const theirs = await handed();
+  expect(theirs.skills).toEqual(['math.add', 'math.subtract', 'math.multiply']);
+  expect(largest(theirs.sums)).toBeLessThan(10);
+  for (const product of theirs.products) {
+    expect(product.split(' × ').some((factor) => factor === '5' || factor === '10')).toBe(true);
+  }
+
+  // Their sibling practices what everyone does.
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await pick(page, sibling.nickname);
+  const siblings = await handed();
+  expect(siblings.skills).toHaveLength(4);
+  expect(largest(siblings.sums)).toBeGreaterThan(10);
+});
+
 test('plus and minus change a number, and a run of presses is saved once', async ({ page }, {
   project,
 }) => {
@@ -298,6 +360,9 @@ test('plus and minus change a number, and a run of presses is saved once', async
     if (request.method() === 'PATCH') changes.push(request.postDataJSON().settings);
   });
 
+  // Where it starts is what everyone has, which another test may be changing.
+  const start = Number(await number(page, `Questions, for ${mine.name}`).inputValue());
+
   await saved(page, async () => {
     const more = page.getByRole('button', { name: `More: Questions, for ${mine.name}` });
     await more.click();
@@ -305,12 +370,12 @@ test('plus and minus change a number, and a run of presses is saved once', async
     await more.click();
   });
 
-  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue('13');
-  expect(changes).toEqual([{ [questions]: 13 }]);
+  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue(String(start + 3));
+  expect(changes).toEqual([{ [questions]: start + 3 }]);
   await saved(page, () =>
     page.getByRole('button', { name: `Less: Questions, for ${mine.name}` }).click(),
   );
-  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue('12');
+  await expect(number(page, `Questions, for ${mine.name}`)).toHaveValue(String(start + 2));
 });
 
 test('the page fits a phone, with the PIN and with everything open', async ({ page }) => {
@@ -328,6 +393,13 @@ test('the page fits a phone, with the PIN and with everything open', async ({ pa
   expect(await spill()).toBe(0);
 
   await unlock(page);
+  await expect(page.getByRole('group', { name: 'Dividing: which times tables' })).toBeVisible();
+  expect(await spill()).toBe(0);
+  await forWho(page, nickname).click();
+  await saved(page, () => choice(page, 'Dividing', 'off').click());
+  await expect(page.getByText(`Only for ${nickname}.`)).toBeVisible();
+  expect(await spill()).toBe(0);
+  await tab(page, 'Points and prizes').click();
   await expect(page.getByRole('heading', { name: 'What things cost' })).toBeVisible();
   expect(await spill()).toBe(0);
   await tab(page, 'Games').click();
