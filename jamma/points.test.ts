@@ -38,6 +38,7 @@ test('until a grown-up changes it, playing pays what the contract’s table says
     ['points.later-try', 1],
     ['points.win', 5],
     ['points.wins-a-day', 3],
+    ['points.seconds-a-bonus', 10],
   ]);
 });
 
@@ -103,6 +104,38 @@ test('with no connection and no copy it pays what shipped, and nothing throws', 
   await points.learnPay();
 
   expect(pays()).toEqual([2, 1, 5, 3]);
+});
+
+test.each([
+  [7, 1],
+  [5, 1],
+  [4.9, 0],
+  [14, 1],
+  [15, 2],
+  [26, 3],
+  [0, 0],
+  [-3, 0],
+  [Number.NaN, 0],
+])('with %s seconds left a fast answer pays %s more', (secondsLeft, bonus) => {
+  expect(points.payForSpeed(secondsLeft)?.points ?? 0).toBe(bonus);
+});
+
+test('the bonus for speed says what it was for', () => {
+  expect(points.payForSpeed(12)).toEqual({ points: 1, for: 'Fast answer' });
+});
+
+test('a grown-up sets how many seconds left earn a point, and 0 pays no bonus', () => {
+  points.hear({ 'points.seconds-a-bonus': 2 });
+  expect(points.payForSpeed(7)?.points).toBe(4);
+
+  points.hear({ 'points.seconds-a-bonus': 0 });
+  expect(points.payForSpeed(7)).toBeUndefined();
+});
+
+test('the bonus for speed is never more than a game’s own bonus can be', () => {
+  points.hear({ 'points.seconds-a-bonus': 1 });
+
+  expect(points.payForSpeed(5000)?.points).toBe(100);
 });
 
 test.each([1, 2, 50, 100])('%s is a bonus a game can give', (bonus) => {

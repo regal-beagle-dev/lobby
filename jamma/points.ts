@@ -28,6 +28,13 @@ export const PAY = [
     max: 20,
     default: 3,
   },
+  {
+    key: 'points.seconds-a-bonus',
+    name: 'Seconds left that earn one more point. 0 pays no bonus',
+    min: 0,
+    max: 60,
+    default: 10,
+  },
 ] as const satisfies readonly Setting[];
 
 type Paid = 'points.first-try' | 'points.later-try' | 'points.win';
@@ -54,6 +61,18 @@ export function payFor(what: Paid): { points: number; for: string } | undefined 
 
 /** How many wins a day are paid for, for each player in each game. */
 export const winsPaidADay = (): number => pays['points.wins-a-day'] as number;
+
+/**
+ * The `points` event for answering fast, or nothing when it earns none. The contract: the
+ * seconds that were left, divided by the arcade's setting and rounded, and no more than a
+ * game's own bonus can be.
+ */
+export function payForSpeed(secondsLeft: number): { points: number; for: string } | undefined {
+  const aPoint = pays['points.seconds-a-bonus'] as number;
+  if (aPoint <= 0 || !(secondsLeft > 0)) return undefined;
+  const points = Math.min(MOST, Math.round(secondsLeft / aPoint));
+  return points > 0 ? { points, for: 'Fast answer' } : undefined;
+}
 
 /**
  * Learns what playing pays now: from this device's copy at once, then from conduit. A page

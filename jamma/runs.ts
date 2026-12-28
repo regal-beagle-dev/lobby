@@ -15,7 +15,7 @@ import { justWon } from './held';
 import { newId } from './ids';
 import { send } from './outbox';
 import { nowPlaying } from './playing';
-import { dayIn, isBonus, payFor, winsPaidADay } from './points';
+import { dayIn, isBonus, payFor, payForSpeed, winsPaidADay } from './points';
 import { noteWinPaid, queue, queueBehindRun, winsPaid } from './store';
 import { inView } from './view';
 
@@ -29,6 +29,8 @@ export type Asked = {
   choices?: unknown[];
   /** The right choice. */
   correct?: unknown;
+  /** How long the player has to answer, if the game gives a time. A fast answer pays more. */
+  seconds?: number;
 };
 
 export type Question = {
@@ -167,6 +169,9 @@ export function startRun(about?: { version?: unknown }): Run {
         if (answered) return;
         answered = picked === null || picked === asked?.correct;
         tries += 1;
+        const ms = Math.max(0, Math.round(inView() - shown));
+        const allowed =
+          typeof asked?.seconds === 'number' && asked.seconds > 0 ? asked.seconds : undefined;
         record('answer', {
           skill: asked?.skill,
           question: asked?.question,
@@ -174,12 +179,16 @@ export function startRun(about?: { version?: unknown }): Run {
           correct: asked?.correct,
           picked,
           attempt: tries,
-          ms: Math.max(0, Math.round(inView() - shown)),
+          ms,
+          seconds: allowed,
         });
-        // A right answer pays, and more on the first try.
+        // A right answer pays, and more on the first try. On the first try, with a time to
+        // answer in, a fast one pays a little more again.
         if (picked !== null && asked?.correct !== undefined && picked === asked.correct) {
           const pay = payFor(tries === 1 ? 'points.first-try' : 'points.later-try');
           if (pay) record('points', pay);
+          const fast = tries === 1 && allowed ? payForSpeed(allowed - ms / 1000) : undefined;
+          if (fast) record('points', fast);
         }
       };
 

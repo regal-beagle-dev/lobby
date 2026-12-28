@@ -699,6 +699,48 @@ test('the three wins are each game’s own, and each player’s', async () => {
   expect(paid()).toHaveLength(4);
 });
 
+test('a fast right answer on the first try pays more, by the seconds that were left', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  const question = run.ask({ question: '7 × 8', correct: '56', seconds: 9 });
+  await vi.advanceTimersByTimeAsync(2_000);
+  question.pick('56');
+  await settle();
+
+  expect(sentEvents().map(({ seq, type }) => [seq, type])).toEqual([
+    [1, 'answer'],
+    [2, 'points'],
+    [3, 'points'],
+  ]);
+  expect(paid()).toEqual([
+    [2, 'Right first time'],
+    [1, 'Fast answer'],
+  ]);
+  expect(sentEvents()[0]).toMatchObject({ seconds: 9, ms: 2000 });
+});
+
+test('a slow answer, a later try, and a question with no time pay no bonus', async () => {
+  await playing.pick(ada.id);
+  const run = runs.startRun();
+
+  const slow = run.ask({ question: '7 × 8', correct: '56', seconds: 9 });
+  await vi.advanceTimersByTimeAsync(6_000);
+  slow.pick('56');
+  const second = run.ask({ question: '6 × 7', correct: '42', seconds: 9 });
+  second.pick('40');
+  second.pick('42');
+  run.ask({ question: '2 + 2', correct: '4' }).pick('4');
+  for (const not of [0, -5, Number.NaN, '9' as unknown as number]) {
+    run.ask({ question: '1 + 1', correct: '2', seconds: not }).pick('2');
+  }
+  await settle();
+
+  expect(paid().map(([, why]) => why)).not.toContain('Fast answer');
+  // Three answers were given a time: the slow one, and both tries at the second.
+  expect(played().filter((event) => 'seconds' in event)).toHaveLength(3);
+});
+
 test('what a grown-up set is what a right answer and a win pay', async () => {
   points.hear({ 'points.first-try': 4, 'points.later-try': 3, 'points.win': 20 });
   await playing.pick(ada.id);
