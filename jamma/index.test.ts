@@ -18,6 +18,7 @@ test('jamma has the calls the contract gives a game so far', () => {
     'avatar',
     'avatarUrl',
     'load',
+    'math',
     'onIdle',
     'pick',
     'player',
@@ -67,6 +68,9 @@ test('no call throws or rejects, even when nothing works', async () => {
   expect(jamma.save({ chapter: 'bridge' })).toBeUndefined();
   expect(await jamma.load()).toBeNull();
   expect(await jamma.settings()).toEqual({});
+  const math = await jamma.math();
+  expect(math.skills).toHaveLength(4);
+  expect(math.ask('math.add')?.choices).toHaveLength(4);
   await new Promise((resolve) => setTimeout(resolve, 20));
 });
 

@@ -2,6 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
 import { slotOf } from '../jamma/avatar/items';
+import { FACTS } from '../jamma/math';
 import { PAY } from '../jamma/points';
 import {
   fetchChanged,
@@ -108,9 +109,11 @@ function Door({ onOpen }: { onOpen: (by: GrownUp) => void }) {
   );
 }
 
-// The parts of the page. What a grown-up comes for is rarely "a setting": it is what
-// playing is worth, or how a game behaves for one of their kids.
+// The parts of the page. What a grown-up comes for is rarely "a setting": it is what a kid
+// practices, what playing is worth, or how a game behaves. Learning comes first, so it is
+// never buried among the games that are only for fun.
 const PARTS = [
+  { part: 'learning', name: 'Learning' },
   { part: 'points', name: 'Points and prizes' },
   { part: 'games', name: 'Games' },
 ] as const;
@@ -131,7 +134,9 @@ type DeskProps = {
 
 function Desk({ by, games, players, first, onLock }: DeskProps) {
   const asked = games.find((game) => game.name === first);
-  const [part, setPart] = useState<Part>(asked || first === 'games' ? 'games' : 'points');
+  const [part, setPart] = useState<Part>(
+    asked || first === 'games' ? 'games' : first === 'points' ? 'points' : 'learning',
+  );
   const [game, setGame] = useState(asked ?? games[0]);
   const [who, setWho] = useState<Player>();
   const [changed, setChanged] = useState<Record<string, Values>>({});
@@ -140,8 +145,9 @@ function Desk({ by, games, players, first, onLock }: DeskProps) {
   // One change is sent at a time, so conduit's answers arrive in the order they were asked.
   const sending = useRef<Promise<unknown>>(Promise.resolve());
 
+  // What playing pays and what things cost are for everyone. The rest can be one player's.
   const placeGame = part === 'games' ? game?.name : undefined;
-  const placePlayer = part === 'games' ? who?.id : undefined;
+  const placePlayer = part === 'points' ? undefined : who?.id;
   const everyones = changed[keyOf({ game: placeGame })];
   const theirs = placePlayer ? changed[keyOf({ game: placeGame, player: placePlayer })] : undefined;
   const ready = everyones !== undefined && (!placePlayer || theirs !== undefined);
@@ -212,7 +218,8 @@ function Desk({ by, games, players, first, onLock }: DeskProps) {
     );
   }
 
-  const shown = part === 'games' ? (game?.settings ?? []) : [];
+  const shown: readonly Setting[] =
+    part === 'games' ? (game?.settings ?? []) : part === 'learning' ? FACTS : [];
   const setHere = shown.filter((setting) => standing(setting).own);
 
   return (
@@ -254,6 +261,37 @@ function Desk({ by, games, players, first, onLock }: DeskProps) {
             </button>
           )}
         </p>
+      )}
+
+      {part === 'learning' && (
+        <section role="tabpanel" aria-label="Learning">
+          <Who
+            players={players}
+            who={who}
+            onPick={(picked) => {
+              setWho(picked);
+              setSaved('');
+            }}
+          />
+          <p className="small">
+            {who
+              ? `What ${who.nickname} practices. What isn't set here is as everyone has it.`
+              : 'What everyone practices, unless a player has their own.'}{' '}
+            Every math game asks these facts.
+          </p>
+          {ready && <ul className="dials">{FACTS.map((setting) => dial(setting))}</ul>}
+          {ready && setHere.length > 0 && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() =>
+                send(Object.fromEntries(setHere.map((setting) => [setting.key, null])), '')
+              }
+            >
+              {who ? `Put everything back for ${who.nickname}` : 'Put everything back'}
+            </button>
+          )}
+        </section>
       )}
 
       {part === 'points' && ready && (
@@ -323,7 +361,7 @@ function Desk({ by, games, players, first, onLock }: DeskProps) {
           )}
         </section>
       )}
-      {!ready && !trouble && (part === 'points' || game) && <p className="note">Opening…</p>}
+      {!ready && !trouble && (part !== 'games' || game) && <p className="note">Opening…</p>}
     </>
   );
 }
