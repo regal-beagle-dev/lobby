@@ -262,8 +262,11 @@ bin/smoke-image lobby:dev           # runs the image and checks what the arcade 
 - It runs with a read-only filesystem, as long as `/tmp` can be written to.
 - It needs no settings and reads nothing from the environment.
 
-A tag such as `v1.0.0` publishes `ghcr.io/regal-beagle-dev/lobby:v1.0.0`, for amd64 and
-arm64, after every check has passed.
+Merging to `main` is the release. The version is one line in `VERSION`, such as `v1.5.0`,
+and a pull request that should ship raises it. When `main` gets a version that has no tag
+yet, the `release` workflow runs every check, publishes
+`ghcr.io/regal-beagle-dev/lobby:v1.5.0` for amd64 and arm64, and tags the commit it built.
+A merge that leaves `VERSION` alone publishes nothing.
 
 ## Versions
 
