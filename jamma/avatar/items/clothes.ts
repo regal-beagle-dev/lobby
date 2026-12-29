@@ -44,6 +44,10 @@ const collarBack = (color: string) =>
 const yoke = stroke('M86 172 Q120 182 154 172', '{shade}', 3);
 const band = (y: number) => `<rect x="84" y="${y}" width="72" height="8" fill="{light}"/>`;
 const neckline = (color: string) => stroke('M106 153 Q120 165 134 153', color, 4);
+// The shoulders of a shirt in another color, inside its outline, each with a seam.
+const shouldersIn = (color: string) =>
+  `<path d="M108 152 Q84 153 84 180 V190 Z M132 152 Q156 153 156 180 V190 Z" fill="${color}"/>` +
+  stroke('M108 152 L84 190 M132 152 L156 190', '{shade}', 2.5);
 // A collar's two points, either side of the neck.
 const collar = (color: string) =>
   filled('M104 151 L120 168 L106 175 L97 160 Z', color, 3) +
@@ -113,14 +117,19 @@ export const top: Record<string, Art> = {
     front: filled(torso(224), '{tint}') + neckline('{shade}'),
     parts: longSleeves('{tint}', 26, '{shade}'),
   },
+  // Cut away under the arms, with a strap over each shoulder. The arms are bare.
   'top.tank': {
     rear:
-      filled('M94 184 Q94 158 108 152 Q120 160 132 152 Q146 158 146 184 V224 H94 Z', '{tint}') +
-      line('M98 214 H142', '{shade}', 3),
+      filled(
+        'M82 190 Q92 180 96 152 H108 Q120 160 132 152 H144 Q148 180 158 190 V224 H82 Z',
+        '{tint}',
+      ) + line('M86 214 H154', '{shade}', 3),
     color: '#fcbf49',
     front:
-      filled('M94 184 Q94 158 108 152 Q120 168 132 152 Q146 158 146 184 V224 H94 Z', '{tint}') +
-      line('M98 214 H142', '{shade}', 3),
+      filled(
+        'M82 190 Q92 180 96 152 H108 Q120 172 132 152 H144 Q148 180 158 190 V224 H82 Z',
+        '{tint}',
+      ) + line('M86 214 H154', '{shade}', 3),
   },
   'top.polo': {
     rear: tee + collarBack('{light}'),
@@ -133,17 +142,11 @@ export const top: Record<string, Art> = {
       collar('{light}'),
     parts: shortSleeves('{tint}'),
   },
+  // A white body with colored sleeves, joined along a seam from the collar to under the arm.
   'top.raglan': {
-    rear:
-      filled(torso(224), '#f2f4fb') +
-      filled('M84 178 Q84 152 110 150 L98 184 Z', '{tint}', 3) +
-      filled('M156 178 Q156 152 130 150 L142 184 Z', '{tint}', 3),
+    rear: filled(torso(224), '#f2f4fb') + shouldersIn('{tint}'),
     color: '#3a86ff',
-    front:
-      filled(torso(224), '#f2f4fb') +
-      filled('M84 178 Q84 152 110 150 L98 184 Z', '{tint}', 3) +
-      filled('M156 178 Q156 152 130 150 L142 184 Z', '{tint}', 3) +
-      neckline('{tint}'),
+    front: filled(torso(224), '#f2f4fb') + shouldersIn('{tint}') + neckline('{tint}'),
     parts: longSleeves('{tint}'),
   },
   'top.button-shirt': {
