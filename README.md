@@ -186,6 +186,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - `figure.facing('left')` or `'right'` turns the whole figure to the side for every move.
     A walk and a run have a way of their own of going sideways, in `side`: the legs swing
     past each other.
+  - Most stances are side on to the pitcher, so from behind the plate the batter is seen
+    from the side. The open one is turned to face the pitcher, so from behind it shows its
+    back. A stance's turn is the `yaw` in its `body`.
   - No stance lets the bat cross the head. A test checks every stance at every moment.
   - `figure.facing('away')` turns a figure's back. It has no face then, hair covers the back
     of its head, and an item with a `rear` is drawn that way: a cap shows its strap, a shirt

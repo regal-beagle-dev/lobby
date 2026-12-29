@@ -523,3 +523,26 @@ test('a dive lays the body right out to the side that was asked for, and stays d
   expect(MOVES.dive?.at(0.45, { ...USUAL, to: 'left' }).y).toBeGreaterThan(60);
   expect(MOVES.dive?.marks).toEqual({ caught: 0.5, down: 0.6 });
 });
+
+test('most stances are side on to the pitcher, and the open one shows its chest to them', () => {
+  const turned = (stance: StanceName) => at('bat', 0, 'over', { stance }).yaw;
+
+  // Side on: from behind the plate you see the batter's side.
+  for (const stance of [
+    'classic',
+    'upright',
+    'high-hands',
+    'low-hands',
+    'lean-back',
+    'waggle',
+  ] as const) {
+    expect(turned(stance), stance).toBeGreaterThanOrEqual(0.8);
+  }
+  // Open: from behind the plate you see the batter's back, and the pitcher sees their chest.
+  expect(turned('open')).toBeLessThan(0.3);
+  // A squat is part of the way between.
+  expect(turned('squat')).toBeGreaterThan(turned('open'));
+  expect(turned('squat')).toBeLessThan(turned('classic'));
+  // A bunt squares round to the pitcher, whatever the stance was.
+  expect(at('bunt', 1).yaw).toBeLessThan(0.5);
+});

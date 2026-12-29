@@ -528,13 +528,15 @@ type Stood = {
   sway: number;
   tap?: number;
 };
-// Every stance is turned part of the way to the side, hands out in front of the chest, and
-// holds the bat out far enough that it never crosses the head.
+// Most stances are side on to the pitcher, so a batter seen from behind the plate is seen from
+// the side. The open one is turned to face the pitcher, and shows its back from there. Every
+// one has the hands out in front of the chest and holds the bat out far enough that it never
+// crosses the head.
 const STOOD: Record<StanceName, Stood> = {
   classic: {
     hand: [146, 184],
     angle: 55,
-    body: { bow: 0.08, yaw: 0.5, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
+    body: { bow: 0.08, yaw: 0.88, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
     beats: 2,
     bounce: 0.035,
     waggle: 4,
@@ -546,7 +548,7 @@ const STOOD: Record<StanceName, Stood> = {
     angle: 60,
     body: {
       bow: 0.2,
-      yaw: 0.4,
+      yaw: 0.6,
       crouch: 0.64,
       torso: 2,
       hipL: 26,
@@ -564,7 +566,7 @@ const STOOD: Record<StanceName, Stood> = {
   upright: {
     hand: [148, 178],
     angle: 47,
-    body: { yaw: 0.65, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
+    body: { yaw: 0.95, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
     beats: 1,
     bounce: 0.012,
     waggle: 2.5,
@@ -599,7 +601,7 @@ const STOOD: Record<StanceName, Stood> = {
     angle: 80,
     body: {
       bow: 0.05,
-      yaw: 0.5,
+      yaw: 0.88,
       crouch: 0.18,
       torso: 3,
       head: -2,
@@ -617,7 +619,7 @@ const STOOD: Record<StanceName, Stood> = {
   'low-hands': {
     hand: [140, 200],
     angle: 62,
-    body: { bow: 0.16, yaw: 0.5, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
+    body: { bow: 0.16, yaw: 0.82, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
     beats: 2,
     bounce: 0.04,
     waggle: 9,
@@ -629,7 +631,7 @@ const STOOD: Record<StanceName, Stood> = {
     angle: 62,
     body: {
       bow: 0.04,
-      yaw: 0.75,
+      yaw: 1,
       crouch: 0.26,
       x: 4,
       turn: 4,
@@ -652,7 +654,7 @@ const STOOD: Record<StanceName, Stood> = {
     angle: 70,
     body: {
       bow: 0.1,
-      yaw: 0.5,
+      yaw: 0.85,
       crouch: 0.24,
       torso: 2,
       head: -2,
