@@ -11,7 +11,7 @@
  */
 
 import { avatar, avatarUrl } from './avatar';
-import { type Figure, figure, moves } from './figure';
+import { type Figure, figure, moods, moves, stances, windups } from './figure';
 import { mathHere, usualMath } from './math';
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
@@ -48,6 +48,10 @@ export const jamma = {
   },
   /** The names of the moves every figure knows. */
   moves,
+  /** The ways a figure can stand at the plate, wind up to pitch, and feel. */
+  stances,
+  windups,
+  moods,
   /** The game's Stop button: ends the session. */
   stop: (): void => quietly(stop),
   /** Names the function that returns the game to its menu after 30 minutes with no input. */

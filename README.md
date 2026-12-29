@@ -136,6 +136,10 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     `parts`, a piece for each length: a sleeve on the upper arm and one on the forearm. A
     piece is an outline and a fill, and a limb's outlines are all drawn before its fills, so
     an elbow or a knee has no line across it however it bends.
+  - The eyes are a slot, `iris`: a shape, and a color. A face says only that its eyes are
+    open, with `{eyeL}` and `{eyeR}`, and the player's own are drawn there. Everybody has a
+    nose, a slot too, drawn in the player's own skin. Everything on a face is wrapped in
+    `onFace`, which says where it is.
   - A new item is a line in the list and a drawing under the same id. A test fails if
     either is missing. An id is never renamed, because players keep what they wear.
   - A player with nothing on is the plain character. An item the list doesn't have, or a
@@ -165,6 +169,30 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - The head follows the body a moment late and long hair swings, on top of whatever the
     move says, and the eyes blink. None of that happens on a device set to reduce motion,
     where a move is the one pose that tells what it is, held for as long as the move lasts.
+  - A batter stands one of eight ways (`jamma.stances`) and a pitcher winds up one of five
+    (`jamma.windups`), each with any arm slot. A stance is where the hands and the bat are,
+    how the body stands and how it fidgets, in `STOOD`. A wind-up is the poses it passes
+    through and where it ends balanced, in `WOUND`, and the pitch starts from there. A
+    figure keeps the stance, wind-up, slot and hand it was last given.
+  - A body and a head each turn, by a number in the pose: `yaw` and `look`, 0 for facing out
+    of the picture and 1 for side on. A turned body is narrower, its shoulders and hips come
+    together, its arms hang straight, and its near arm and leg are in front of its far ones.
+    A turned head carries everything on the face round with it: each thing says where on
+    the face it is, narrows as it nears the edge, and is gone past it, while hair and an ear
+    come into view behind. That is how a pitcher turns side on and a batter swings through.
+  - `figure.facing('left')` or `'right'` turns the whole figure to the side for every move.
+    A walk and a run have a way of their own of going sideways, in `side`: the legs swing
+    past each other.
+  - No stance lets the bat cross the head. A test checks every stance at every moment.
+  - `figure.facing('away')` turns a figure's back. It has no face then, hair covers the back
+    of its head, and an item with a `rear` is drawn that way: a cap shows its strap, a shirt
+    loses its buttons. What the hands do in front of the chest is hidden behind the body.
+  - A figure shows a feeling on its face: `glad`, `sad`, `ouch`, `set` or `wow`, drawn in
+    `jamma/avatar/moods.ts`. A move can bring one for part of its length, and a game sets
+    one with `figure.mood`. It fades in over the player's own face and never replaces it.
+  - How tall a player is, is their body: `body.small` and `body.medium` are the tallest
+    body's drawing at four fifths and nine tenths, under a head that stays the size it is,
+    so every hat and face still fits. A still picture is drawn the same way.
   - A figure draws itself only while something is changing. A game that is finished with
     one calls `figure.stop()`.
   - A new move is an entry in `MOVES`. A test checks that every move is a whole pose at

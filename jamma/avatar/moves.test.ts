@@ -1,17 +1,43 @@
 import { expect, test } from 'vitest';
-import { type ArmSlot, MOVES, moveCalled } from './moves';
-import { CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
+import {
+  type ArmSlot,
+  lastsOf,
+  MOODS,
+  MOVES,
+  moveCalled,
+  SLOTS,
+  STANCES,
+  type StanceName,
+  type Style,
+  USUAL,
+  WINDUPS,
+  type WindUp,
+} from './moves';
+import { type Bends, bentToward, CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
+import { JOINTS } from './rig';
 
-const SLOTS: ArmSlot[] = ['over', 'three-quarter', 'sidearm'];
+const stance_ = (pose: Pose) => stance(pose, 'right', true);
+
+// Every way there is to bat and to throw.
+const STYLES: Style[] = [
+  ...SLOTS.map((slot) => ({ ...USUAL, slot })),
+  ...STANCES.map((stance) => ({ ...USUAL, stance })),
+  ...WINDUPS.flatMap((windup) => SLOTS.map((slot) => ({ ...USUAL, windup, slot }))),
+];
 const moments = (steps: number) => Array.from({ length: steps + 1 }, (_, step) => step / steps);
 // The same pose, give or take the rounding of a sum.
 const same = (pose: Pose, other: Pose) => {
   for (const channel of CHANNELS) expect(pose[channel]).toBeCloseTo(other[channel], 9);
 };
-const at = (name: string, share: number, slot: ArmSlot = 'three-quarter') => {
+const at = (
+  name: string,
+  share: number,
+  slot: ArmSlot = 'three-quarter',
+  more: Partial<Style> = {},
+) => {
   const move = moveCalled(name);
   if (!move) throw new Error(`no move called ${name}`);
-  return move.at(share, slot);
+  return move.at(share, { ...USUAL, slot, ...more });
 };
 
 // docs/api.md, "A player that moves".
@@ -43,9 +69,9 @@ test('every move the contract names is there, and nothing else answers to a name
 
 test('a move is a whole pose of real numbers at every moment, for every way of throwing', () => {
   for (const move of Object.values(MOVES)) {
-    for (const slot of SLOTS) {
+    for (const style of STYLES) {
       for (const share of moments(40)) {
-        const pose = move.at(share, slot);
+        const pose = move.at(share, style);
         expect(Object.keys(pose).sort()).toEqual([...CHANNELS].sort());
         for (const channel of CHANNELS) expect(Number.isFinite(pose[channel])).toBe(true);
       }
@@ -55,16 +81,17 @@ test('a move is a whole pose of real numbers at every moment, for every way of t
 
 test('nothing jumps: from one moment to the next every part of a pose has moved only a little', () => {
   for (const [name, move] of Object.entries(MOVES)) {
-    for (const slot of SLOTS) {
-      const steps = moments(400).map((share) => move.at(share, slot));
-      for (const [index, pose] of steps.entries()) {
-        const before = steps[index - 1];
-        if (!before) continue;
+    for (const style of STYLES) {
+      let worst = 0;
+      let before = move.at(0, style);
+      for (const share of moments(400)) {
+        const pose = move.at(share, style);
         for (const channel of CHANNELS) {
-          const change = Math.abs(pose[channel] - before[channel]);
-          expect(change, `${name} ${channel} at ${index / 400}`).toBeLessThan(9);
+          worst = Math.max(worst, Math.abs(pose[channel] - before[channel]));
         }
+        before = pose;
       }
+      expect(worst, `${name} as ${JSON.stringify(style)}`).toBeLessThan(9);
     }
   }
 });
@@ -74,9 +101,11 @@ test('a move that keeps going ends each time round exactly where it began', () =
 
   expect(looping.map(([name]) => name).sort()).toEqual(['bat', 'idle', 'ready', 'run', 'walk']);
   for (const [, move] of looping) {
-    const first = move.at(0, 'over');
-    const last = move.at(1, 'over');
-    for (const channel of CHANNELS) expect(last[channel]).toBeCloseTo(first[channel], 6);
+    for (const style of STYLES) {
+      const first = move.at(0, style);
+      const last = move.at(1, style);
+      for (const channel of CHANNELS) expect(last[channel]).toBeCloseTo(first[channel], 6);
+    }
   }
 });
 
@@ -96,7 +125,11 @@ test.each(['slump', 'sit', 'bunt', 'wind-up', 'catch', 'swing'])(
 );
 
 test('a pitch starts where the wind-up ends, so a game can wait at the top', () => {
-  for (const slot of SLOTS) expect(at('pitch', 0, slot)).toEqual(at('wind-up', 1));
+  for (const windup of WINDUPS) {
+    for (const slot of SLOTS) {
+      expect(at('pitch', 0, slot, { windup })).toEqual(at('wind-up', 1, slot, { windup }));
+    }
+  }
 });
 
 test('a swing and a bunt both start from the batting stance', () => {
@@ -187,7 +220,182 @@ test('each move says which pose tells what it is, for a device that reduces moti
   for (const move of Object.values(MOVES)) {
     expect(move.shows).toBeGreaterThanOrEqual(0);
     expect(move.shows).toBeLessThanOrEqual(1);
-    expect(move.lasts).toBeGreaterThan(0);
+    for (const style of STYLES) expect(lastsOf(move, style)).toBeGreaterThan(0);
   }
-  expect(MOVES.jump?.at(MOVES.jump.shows, 'over').y).toBeGreaterThan(30);
+  expect(MOVES.jump?.at(MOVES.jump.shows, USUAL).y).toBeGreaterThan(30);
+});
+
+test('there are eight stances, and each stands differently and keeps both hands on the bat', () => {
+  expect(STANCES).toHaveLength(8);
+  const seen = new Set<string>();
+  for (const stance of STANCES) {
+    const pose = at('bat', 0, 'over', { stance });
+    seen.add(JSON.stringify(pose));
+    for (const share of moments(20)) {
+      const waiting = at('bat', share, 'over', { stance });
+      const placed = stance_(waiting);
+      const lower = moved(placed.thing, { x: 0, y: 13 });
+      const hand = pointOf(placed, 'hand-left');
+      expect(Math.hypot(hand.x - lower.x, hand.y - lower.y), stance).toBeLessThan(1.5);
+    }
+    // A swing and a bunt start from the stance, wherever it stands.
+    expect(at('swing', 0, 'over', { stance })).toEqual(at('bunt', 0, 'over', { stance }));
+    expect(at('swing', 0, 'over', { stance }).grip).toBe(1);
+  }
+  expect(seen.size).toBe(STANCES.length);
+  const low = (stance: StanceName) => at('bat', 0, 'over', { stance }).crouch;
+  expect(low('squat')).toBeGreaterThan(low('classic') + 0.3);
+  expect(low('upright')).toBeLessThan(low('classic'));
+});
+
+test('whatever the stance, a swing ends in the same place', () => {
+  for (const stance of STANCES) {
+    expect(at('swing', 1, 'over', { stance })).toEqual(at('swing', 1));
+  }
+});
+
+test('there are five wind-ups, each its own length, and each ends balanced somewhere of its own', () => {
+  expect(WINDUPS).toHaveLength(5);
+  const wind = MOVES['wind-up'];
+  if (!wind) throw new Error('no wind-up');
+  const lengths = WINDUPS.map((windup: WindUp) => lastsOf(wind, { ...USUAL, windup }));
+  expect(new Set(lengths).size).toBe(WINDUPS.length);
+  expect(lastsOf(wind, { ...USUAL, windup: 'quick' })).toBeLessThan(600);
+  const ends = WINDUPS.map((windup) => JSON.stringify(at('wind-up', 1, 'over', { windup })));
+  expect(new Set(ends).size).toBe(WINDUPS.length);
+  // A full wind-up brings the hands up in front of the face on the way.
+  expect(at('wind-up', 0.48, 'over', { windup: 'classic' })).toMatchObject({
+    armLOver: 2,
+    armROver: 2,
+  });
+  // Every one ends turned at least part of the way side on, with the front leg forward.
+  for (const windup of WINDUPS) {
+    const balanced = at('wind-up', 1, 'over', { windup });
+    expect(balanced.yaw).toBeGreaterThan(0.4);
+    expect(balanced.hipL).toBeLessThan(-10);
+  }
+  // The ones that lift the knee lift it in front of the body, not behind the other leg.
+  for (const windup of ['classic', 'high-kick', 'twist'] as const) {
+    expect(at('wind-up', 1, 'over', { windup }).legLOver).toBe(1);
+  }
+  expect(at('wind-up', 1, 'over', { windup: 'high-kick' }).hipL).toBeLessThan(
+    at('wind-up', 1, 'over', { windup: 'classic' }).hipL - 20,
+  );
+  // The stretch starts side on and looks over at the runner. The classic starts face on.
+  expect(at('wind-up', 0.3, 'over', { windup: 'stretch' }).yaw).toBeGreaterThan(0.8);
+  expect(at('wind-up', 0.3, 'over', { windup: 'classic' }).yaw).toBe(0);
+  expect(at('wind-up', 0.5, 'over', { windup: 'stretch' }).look).toBeGreaterThan(0.7);
+});
+
+test('a move that has a feeling says which, and when', () => {
+  const felt = (name: string) => MOVES[name]?.moods?.map(([, , mood]) => mood);
+  expect(felt('cheer')).toEqual(['glad']);
+  expect(felt('flinch')).toEqual(['ouch']);
+  expect(felt('slump')).toEqual(['sad']);
+  expect(felt('swing')).toEqual(['set']);
+  expect(felt('idle')).toBeUndefined();
+  for (const move of Object.values(MOVES)) {
+    for (const [from, to, mood] of move.moods ?? []) {
+      expect(from).toBeLessThan(to);
+      expect(MOODS).toContain(mood);
+    }
+  }
+});
+
+// Whether a spot is on the head or an ear, with room for half the width of a bat.
+const onHead = (placed: ReturnType<typeof stance>, spot: { x: number; y: number }) => {
+  const room = 9;
+  const middle = pointOf(placed, 'head');
+  const across = spot.x - middle.x;
+  const down = spot.y - middle.y;
+  const onFace = (across / (64 + room)) ** 2 + (down / (60 + room)) ** 2 < 1;
+  const onEar = Math.hypot(Math.abs(across) - 63, down - 4) < 11 + room;
+  return onFace || onEar;
+};
+
+test('in no stance, at any moment of waiting, does the bat cross the head', () => {
+  for (const stance of STANCES) {
+    for (const share of moments(60)) {
+      const placed = stance_(at('bat', share, 'over', { stance }));
+      for (let up = 20; up <= 100; up += 8) {
+        const spot = moved(placed.thing, { x: 0, y: -up });
+        expect(onHead(placed, spot), `${stance} at ${share}, ${up} up the bat`).toBe(false);
+      }
+    }
+  }
+});
+
+test('a pitch unwinds the turn: side on at the top, chest to the batter as the ball goes', () => {
+  for (const windup of ['classic', 'stretch', 'high-kick', 'twist'] as const) {
+    expect(at('pitch', 0, 'over', { windup }).yaw).toBeGreaterThan(0.8);
+    expect(Math.abs(at('pitch', 0.45, 'over', { windup }).yaw)).toBeLessThan(0.1);
+  }
+});
+
+test('a swing turns the body through, from side on to past square', () => {
+  expect(at('swing', 0.24).yaw).toBeGreaterThan(0.6);
+  expect(at('swing', 0.63).yaw).toBeLessThan(-0.4);
+});
+
+test('walking and running sideways swing the legs past each other and bend the knee coming through', () => {
+  for (const name of ['walk', 'run']) {
+    const side = MOVES[name]?.side;
+    if (!side) throw new Error(`${name} has no way of going sideways`);
+    const back = side(0.25, USUAL);
+    const forward = side(0.75, USUAL);
+    expect(back.yaw).toBeGreaterThan(0.9);
+    expect(back.hipL).toBeGreaterThan(15);
+    expect(forward.hipL).toBeLessThan(-15);
+    // The near leg bends as it comes through, and the far one as it does.
+    expect(side(0.5, USUAL).kneeL).toBeGreaterThan(20);
+    expect(side(0, USUAL).kneeR).toBeLessThan(-20);
+    for (const channel of CHANNELS)
+      expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
+  }
+});
+
+// How far the elbows jump at most, from one moment to the next, played as a figure plays it:
+// each arm told how it was bent the moment before, and swinging over when it has to.
+const worstElbowJump = (poses: Pose[], both: boolean) => {
+  let bends: Bends = {};
+  let before: { x: number; y: number }[] | undefined;
+  let worst = 0;
+  for (const pose of poses) {
+    const placed = stance(pose, 'right', both, 1, bends);
+    bends = bentToward(bends, placed.bends, 0.05);
+    const elbows = [
+      moved(placed.parts['armL.upper'], JOINTS.elbowL),
+      moved(placed.parts['armR.upper'], JOINTS.elbowR),
+    ];
+    for (const [index, elbow] of elbows.entries()) {
+      const was = before?.[index];
+      if (was) worst = Math.max(worst, Math.hypot(elbow.x - was.x, elbow.y - was.y));
+    }
+    before = elbows;
+  }
+  return worst;
+};
+
+test('no arm flops: in every move, every way, an elbow never jumps from one side to the other', () => {
+  for (const [name, move] of Object.entries(MOVES)) {
+    for (const style of STYLES) {
+      // Twice round, so a move that keeps going is checked where it starts again.
+      const poses = [...moments(400), ...moments(400)].map((share) => move.at(share, style));
+      const once = move.loops ? poses : poses.slice(0, 401);
+      for (const both of [false, true]) {
+        expect(worstElbowJump(once, both), `${name} as ${JSON.stringify(style)}`).toBeLessThan(10);
+      }
+    }
+    const side = move.side;
+    if (side) {
+      const poses = [...moments(400), ...moments(400)].map((share) => side(share, USUAL));
+      expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
+    }
+  }
+});
+
+test('a hand resting where an arm could bend either way doesn’t make it flop', () => {
+  // Leaning back, the back hand is just below and outside its own shoulder.
+  const waiting = moments(400).map((share) => at('bat', share, 'over', { stance: 'lean-back' }));
+  expect(worstElbowJump(waiting, true)).toBeLessThan(2);
 });

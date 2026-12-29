@@ -255,7 +255,7 @@ test('the dressing room fits a phone held upright, with nothing off the side', a
   await page.goto(`/players/${added.body.id}`);
   await expect(page.getByRole('heading', { name: nickname })).toBeVisible();
 
-  for (const name of ['Skin', 'Hair', 'Hold']) {
+  for (const name of ['Body', 'Hair', 'Hold']) {
     await rack(page, name).click();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

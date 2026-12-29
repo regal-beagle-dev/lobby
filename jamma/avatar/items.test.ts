@@ -53,7 +53,16 @@ test('in each slot the free things come first, ahead of what has to be earned', 
 });
 
 test('an item’s art names only the colors a picture fills in', () => {
-  const known = ['{tint}', '{shade}', '{light}', '{skin}', '{line}'];
+  const known = [
+    '{tint}',
+    '{shade}',
+    '{light}',
+    '{skin}',
+    '{skindark}',
+    '{line}',
+    '{eyeL}',
+    '{eyeR}',
+  ];
   for (const item of items) {
     const pieces = Object.values(item.parts ?? {}).map((piece) => piece.outline + piece.fill);
     const art = (item.back ?? '') + item.front + pieces.join('');
@@ -122,4 +131,25 @@ test('whatever goes on a limb is drawn for both sides of the body', () => {
       expect(on).toContain(part.replace('L.', 'R.'));
     }
   }
+});
+
+test('noses and eyes are free, a few of each, and nobody is without them', () => {
+  expect(itemsIn('nose').map((item) => item.name)).toEqual([
+    'Button nose',
+    'Round nose',
+    'Wide nose',
+    'Pointy nose',
+    'Tiny nose',
+  ]);
+  expect(itemsIn('iris')).toHaveLength(6);
+  for (const item of [...itemsIn('nose'), ...itemsIn('iris')]) expect(item.cost).toBe(0);
+  for (const item of itemsIn('iris')) expect(item.color).toBe('#1d2136');
+});
+
+test('there are three bodies, and the one everybody had is the tallest', () => {
+  expect(itemsIn('body').map((item) => [item.id, item.build ?? 1])).toEqual([
+    ['body.round', 1],
+    ['body.medium', 0.9],
+    ['body.small', 0.8],
+  ]);
 });

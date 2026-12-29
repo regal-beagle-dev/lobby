@@ -10,12 +10,19 @@
 import { isColor, turned } from './colors';
 import type { Item } from './item';
 import { itemCalled, slotOf } from './items';
+import { onFace, underNose } from './items/face';
+import { FACES } from './moods';
+import type { Mood } from './moves';
+import { REST, stance, written } from './pose';
 import { BRIM, HEIGHT, HOME, LIMBS, LINE, type Part, SLOTS, type Slot, WIDTH } from './rig';
+import { filled, mirrored } from './shapes';
 
 /** Nobody is drawn with no body, no face or no clothes: these stand in for a slot left empty. */
 export const PLAIN: Partial<Record<Slot, string>> = {
   body: 'body.round',
   face: 'face.smile',
+  iris: 'iris.round',
+  nose: 'nose.button',
   top: 'top.tee',
   bottom: 'bottom.shorts',
 };
@@ -29,7 +36,11 @@ export type Drawing = {
   label?: string;
   /** How big the picture says it is, for an image. An element is sized by its page. */
   size?: { width: number; height: number };
+  /** Which way the character faces: at whoever is looking, unless it is `away`. */
+  facing?: Facing;
 };
+
+export type Facing = 'front' | 'away';
 
 /**
  * The picture is drawn a group at a time, from the back to the front: what hangs behind the
@@ -38,8 +49,8 @@ export type Drawing = {
 export const GROUPS = ['back', 'legL', 'legR', 'armL', 'armR', 'trunk', 'head', 'held'] as const;
 export type Group = (typeof GROUPS)[number];
 
-/** One run of drawing that moves as a piece: the art, and the part of the body it is on. */
-export type Layer = { group: Group; part: Part; art: string };
+/** One run of drawing that moves as a piece: the art, the part it is on, and its slot. */
+export type Layer = { group: Group; part: Part; slot: Slot; art: string };
 
 export type Dressed = {
   /** What the layers refer to, such as the clip that hides hair under a hat. */
@@ -47,7 +58,41 @@ export type Dressed = {
   layers: Layer[];
   /** The color of the body, for a hand drawn over something it holds. */
   skin: string;
+  /** How big the body is under the head, as a share of the tallest. */
+  build: number;
+  /** The player's own eyes, for a face that is put on over theirs. */
+  eyes: Eyes;
+  /** The hair that covers the side of a head turned away, or nothing for a bare head. */
+  sideHair: string;
 };
+
+/** The player's two eyes, drawn and ready to go in a face. */
+export type Eyes = { left: string; right: string };
+const withEyes = (art: string, eyes: Eyes) =>
+  art.replaceAll('{eyeL}', eyes.left).replaceAll('{eyeR}', eyes.right);
+
+// A nose, a beard and glasses each say where on the face they are, as a face's own parts do,
+// so a head that turns carries them round. A beard sits under the nose, with the mouth.
+const onTheFace = (slot: Slot, art: string) =>
+  slot === 'nose'
+    ? onFace(120, art, 116, true)
+    : slot === 'beard'
+      ? onFace(120, underNose(art), 138)
+      : slot === 'eyes'
+        ? onFace(120, art)
+        : slot === 'hair'
+          ? `<g class="jamma-hair">${art}</g>`
+          : slot === 'head'
+            ? `<g class="jamma-hat">${art}</g>`
+            : art;
+
+// From behind, a head of hair covers everything its fringe leaves open at the front.
+const BACK_OF_HAIR = filled(
+  'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 C182 130 158 146 120 146 C82 146 58 130 57 104 Z',
+  '{tint}',
+);
+// What there is to see of a face from behind.
+const FACE_SLOTS: readonly Slot[] = ['face', 'iris', 'nose', 'beard', 'eyes'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -68,6 +113,7 @@ const painted = (art: string, tint: string, skin: string) =>
     .replaceAll('{tint}', tint)
     .replaceAll('{shade}', turned(tint, -0.25))
     .replaceAll('{light}', turned(tint, 0.35))
+    .replaceAll('{skindark}', turned(skin, -0.24))
     .replaceAll('{skin}', skin)
     .replaceAll('{line}', LINE);
 
@@ -81,9 +127,11 @@ const TRUNK: readonly Part[] = ['torso', 'pelvis'];
  * Everything an avatar wears, as layers from the back of the picture to the front. Each is
  * drawn where it sits on the character standing at rest, and belongs to one part of the body.
  */
-export function dressed(avatar: unknown): Dressed {
+export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
+  const away = facing === 'away';
   const worn = new Map<Slot, Worn>();
   for (const slot of SLOTS) {
+    if (away && FACE_SLOTS.includes(slot)) continue;
     const found = wornIn(avatar, slot);
     if (found) worn.set(slot, found);
   }
@@ -105,16 +153,33 @@ export function dressed(avatar: unknown): Dressed {
     order.splice(order.indexOf('bottom') + 1, 0, 'feet');
   }
 
+  // The player's own eyes, which a face with open eyes shows: one, and its mirror image.
+  const iris = worn.get('iris');
+  const eye = iris ? painted(iris.item.front, iris.tint, skin) : '';
+  const eyes: Eyes = {
+    left: onFace(98, `<g class="jamma-eye">${eye}</g>`),
+    right: onFace(142, `<g class="jamma-eye">${mirrored(eye)}</g>`),
+  };
+
   const layers: Layer[] = [];
   const add = (group: Group, part: Part, slot: Slot, art: string | undefined) => {
     const found = worn.get(slot);
-    if (!found || !art) return;
-    const drawn = painted(art, found.tint, skin);
+    // The eyes are drawn by the face that shows them, not as a layer of their own.
+    if (!found || !art || slot === 'iris') return;
+    const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin), eyes));
     layers.push({
       group,
       part,
+      slot,
       art: slot === 'hair' && underHat ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn,
     });
+  };
+  // From behind an item shows its back, and what hung behind the character hangs over it.
+  const facingArt = (slot: Slot): string | undefined => {
+    const item = worn.get(slot)?.item;
+    if (!item || !away) return item?.front;
+    if (item.rear !== undefined) return item.rear;
+    return (slot === 'hair' ? item.front + BACK_OF_HAIR : item.front) + (item.back ?? '');
   };
   // What an item puts on these parts: every outline first, then every color, so two lengths
   // of a limb meet with no line across the joint.
@@ -125,19 +190,22 @@ export function dressed(avatar: unknown): Dressed {
     for (const part of parts) add(group, part, slot, on[part]?.fill);
   };
 
-  for (const slot of order) add('back', HOME[slot], slot, worn.get(slot)?.item.back);
+  if (!away) for (const slot of order) add('back', HOME[slot], slot, worn.get(slot)?.item.back);
   for (const limb of LIMBS) {
     for (const slot of order) pieces(limb, slot, [`${limb}.upper`, `${limb}.lower`]);
   }
+  const cover = hair && !hair.item.bare ? painted(BACK_OF_HAIR, hair.tint, skin) : '';
+  const sideHair = cover && underHat ? `<g clip-path="url(#${clip})">${cover}</g>` : cover;
+
   for (const slot of order) {
     pieces('trunk', slot, TRUNK);
-    if (TRUNK.includes(HOME[slot])) add('trunk', HOME[slot], slot, worn.get(slot)?.item.front);
+    if (TRUNK.includes(HOME[slot])) add('trunk', HOME[slot], slot, facingArt(slot));
   }
   for (const slot of order) {
     pieces('head', slot, ['head']);
-    if (HOME[slot] === 'head') add('head', 'head', slot, worn.get(slot)?.item.front);
+    if (HOME[slot] === 'head') add('head', 'head', slot, facingArt(slot));
   }
-  add('held', HOME.hand, 'hand', worn.get('hand')?.item.front);
+  add('held', HOME.hand, 'hand', facingArt('hand'));
 
   return {
     defs: underHat
@@ -145,12 +213,25 @@ export function dressed(avatar: unknown): Dressed {
       : '',
     layers,
     skin,
+    build: worn.get('body')?.item.build ?? 1,
+    eyes,
+    sideHair,
   };
 }
 
+/** A face for a feeling, in place of the player's own for a moment, with the player's eyes. */
+export const moodFace = (mood: Mood, skin: string, eyes: Eyes): string =>
+  withEyes(painted(FACES[mood], LINE, skin), eyes);
+
 /** The whole picture, as the text of one `<svg>` element. */
-export function picture(avatar: unknown, { view, label, size }: Drawing = {}): string {
-  const { defs, layers } = dressed(avatar);
+export function picture(avatar: unknown, { view, label, size, facing }: Drawing = {}): string {
+  const { defs, layers, build } = dressed(avatar, facing);
+  // A smaller body is the same drawing, moved to where a smaller body puts each part.
+  const stood = build === 1 ? undefined : stance(REST, 'right', false, build);
+  const placed = ({ group, part, art }: Layer) =>
+    stood
+      ? `<g transform="${written(group === 'held' ? stood.held : stood.parts[part])}">${art}</g>`
+      : art;
   const says = label
     ? ` role="img" aria-label="${label.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')}"`
     : ' aria-hidden="true"';
@@ -159,7 +240,7 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
     (size ? ` width="${size.width}" height="${size.height}"` : '') +
     `${says}>` +
     defs +
-    layers.map((layer) => layer.art).join('') +
+    layers.map(placed).join('') +
     '</svg>'
   );
 }

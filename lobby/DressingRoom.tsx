@@ -217,16 +217,24 @@ function Tile({ item, wearing, view, on, locked, win, points, onWear, onWant }: 
   return (
     <button
       type="button"
-      className={affordable ? 'tile for-sale' : 'tile'}
+      className={locked ? (affordable ? 'tile locked for-sale' : 'tile locked') : 'tile'}
       aria-pressed={locked ? undefined : on}
       aria-label={locked ? [name, affordable ? place : how].filter(Boolean).join('. ') : undefined}
       disabled={locked && !affordable}
       onClick={locked ? onWant : onWear}
     >
-      <Avatar avatar={wearing} view={view} />
+      {/* Something still to unlock is a glimpse behind a padlock, with its price on it. */}
+      <span className="peek">
+        <Avatar avatar={wearing} view={view} />
+        {locked && (
+          <span className="padlock">
+            <Lock />
+            {!!item.cost && <b>{item.cost}</b>}
+          </span>
+        )}
+      </span>
       <span>{item.name}</span>
-      {how && <small>{how}</small>}
-      {locked && !affordable && <Lock />}
+      {locked && <small>{affordable ? 'Locked. Tap to unlock' : place || 'Locked'}</small>}
     </button>
   );
 }

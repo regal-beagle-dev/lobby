@@ -9,6 +9,15 @@ const crown =
   stroke('M76 46 Q88 32 104 28', '{light}', 5) +
   circle(120, 23, 5, '{shade}', 3);
 
+// A cap's peak, seen from the front, and the strap across the gap at the back of one.
+const peak =
+  filled('M62 72 Q120 52 178 72 Q184 94 120 98 Q56 94 62 72 Z', '{shade}') +
+  stroke('M76 80 Q120 66 164 80', '{light}', 3);
+const strap =
+  filled('M100 80 Q100 56 120 56 Q140 56 140 80 Z', '{skin}', 3) +
+  stroke('M100 77 H140', '{shade}', 6) +
+  stroke('M62 76 Q82 70 98 77 M142 77 Q158 70 178 76', '{shade}', 5);
+
 // Hats. One that covers the hair sits down to the brim, and the hair above it is hidden.
 export const head: Record<string, Art> = {
   'head.beanie': {
@@ -30,10 +39,9 @@ export const head: Record<string, Art> = {
   'head.cap': {
     color: '#d62828',
     coversHair: true,
-    front:
-      crown +
-      filled('M62 72 Q120 52 178 72 Q184 94 120 98 Q56 94 62 72 Z', '{shade}') +
-      stroke('M76 80 Q120 66 164 80', '{light}', 3),
+    front: crown + peak,
+    // From behind a cap shows its strap, and one worn backwards shows its peak.
+    rear: crown + strap,
   },
   'head.sideways-cap': {
     color: '#3a86ff',
@@ -42,15 +50,16 @@ export const head: Record<string, Art> = {
       filled('M168 56 Q212 48 226 68 Q210 88 170 80 Z', '{shade}') +
       crown +
       stroke('M62 76 Q120 66 178 76', '{shade}', 5),
+    rear:
+      filled('M72 56 Q28 48 14 68 Q30 88 70 80 Z', '{shade}') +
+      crown +
+      stroke('M62 76 Q120 66 178 76', '{shade}', 5),
   },
   'head.backwards-cap': {
     color: '#37b877',
     coversHair: true,
-    front:
-      crown +
-      filled('M100 80 Q100 56 120 56 Q140 56 140 80 Z', '{skin}', 3) +
-      stroke('M100 77 H140', '{shade}', 6) +
-      stroke('M62 76 Q82 70 98 77 M142 77 Q158 70 178 76', '{shade}', 5),
+    front: crown + strap,
+    rear: crown + peak,
   },
   'head.propeller-cap': {
     color: '#3a86ff',
@@ -75,6 +84,9 @@ export const head: Record<string, Art> = {
       ellipse(120, 60, 84, 13, '{shade}') +
       filled(star(120, 38, 9), '#fcbf49', 2) +
       dot(132, 24, 3, '#fcbf49'),
+    rear:
+      filled('M76 58 Q102 44 110 18 Q116 0 140 4 Q128 12 132 24 Q140 46 164 58 Z', '{tint}') +
+      ellipse(120, 60, 84, 13, '{shade}'),
   },
   'head.pirate-hat': {
     color: '#20222e',
@@ -85,6 +97,9 @@ export const head: Record<string, Art> = {
       circle(120, 38, 10, '#f2f4fb', 3) +
       dot(116, 37, 2.4, '{line}') +
       dot(124, 37, 2.4, '{line}'),
+    rear:
+      filled('M42 76 Q58 18 120 16 Q182 18 198 76 Q150 60 120 62 Q90 60 42 76 Z', '{tint}') +
+      stroke('M52 70 Q120 44 188 70', '#f2f4fb', 4),
   },
   'head.crown': {
     color: '#fcbf49',

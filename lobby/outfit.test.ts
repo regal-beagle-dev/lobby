@@ -37,10 +37,12 @@ test('there is a rack for every slot that has items, and no other', () => {
   expect(new Set(RACKS.map((rack) => rack.slot))).toEqual(slots);
 });
 
-test('a body, a face and clothes stay on, and anything else comes off', () => {
+test('a body, a face with eyes and a nose, and clothes stay on, and anything else comes off', () => {
   expect(RACKS.filter((rack) => !comesOff(rack.slot)).map((rack) => rack.slot)).toEqual([
     'body',
     'face',
+    'iris',
+    'nose',
     'top',
     'bottom',
   ]);

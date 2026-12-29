@@ -207,6 +207,118 @@ test('on a device set to reduce motion, a move is one pose for as long as the mo
   expect(still.after).toBeCloseTo(98, 0);
 });
 
+test('a figure turns its back, and has no face to show until it turns round again', async ({
+  page,
+}) => {
+  await stand(page);
+  const face = page.locator('svg.jamma-figure .jamma-own');
+  await expect(face).toHaveCount(1);
+
+  await page.evaluate(() => window.figure.facing('away'));
+  await expect(face).toHaveCount(0);
+  await page.evaluate(() => window.figure.facing('front'));
+  await expect(face).toHaveCount(1);
+});
+
+test('a figure shows how it feels: a game says so, and a cheer is glad by itself', async ({
+  page,
+}) => {
+  await stand(page);
+  const own = page.locator('svg.jamma-figure .jamma-own');
+  const felt = page.locator('svg.jamma-figure .jamma-felt');
+  await expect(own).toHaveAttribute('opacity', '1');
+
+  await page.evaluate(() => window.figure.mood('sad'));
+  await expect(felt).toHaveAttribute('opacity', '1');
+  await expect(own).toHaveAttribute('opacity', '0');
+  const sad = await felt.innerHTML();
+
+  // A move's own feeling shows while the move lasts, and then the game's is back.
+  const during = await page.evaluate(async () => {
+    const cheered = window.figure.play('cheer');
+    await new Promise((later) => setTimeout(later, 600));
+    const face = document.querySelector('svg.jamma-figure .jamma-felt')?.innerHTML;
+    await cheered;
+    await new Promise((drawn) => requestAnimationFrame(drawn));
+    return { face, after: document.querySelector('svg.jamma-figure .jamma-felt')?.innerHTML };
+  });
+  expect(during.face).not.toBe(sad);
+  expect(during.after).toBe(sad);
+
+  await page.evaluate(() => window.figure.mood(null));
+  await expect(own).toHaveAttribute('opacity', '1');
+  await page.evaluate(() => window.figure.mood('furious'));
+  await expect(own).toHaveAttribute('opacity', '1');
+});
+
+test('a batter takes a stance by name, and the names are listed for a game to offer', async ({
+  page,
+}) => {
+  await stand(page);
+
+  const stood = await page.evaluate(async () => {
+    const low = async (stance: string) => {
+      window.figure.pose('bat', { stance, over: 0 });
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      return window.figure.at('chest').y;
+    };
+    return {
+      classic: await low('classic'),
+      squat: await low('squat'),
+      stances: [...window.jamma.stances],
+      windups: [...window.jamma.windups],
+      moods: [...window.jamma.moods],
+    };
+  });
+
+  expect(stood.squat).toBeGreaterThan(stood.classic + 5);
+  expect(stood.stances).toHaveLength(8);
+  expect(stood.windups).toHaveLength(5);
+  expect(stood.moods).toEqual(['glad', 'sad', 'ouch', 'set', 'wow']);
+});
+
+test('a figure turns to the side: a profile, with one eye, an ear, and a walk that goes sideways', async ({
+  page,
+}) => {
+  await stand(page);
+  const eye = (at: number) =>
+    page.locator(`svg.jamma-figure .jamma-own .jamma-on-face[data-at="${at}"]`);
+  await expect(eye(98)).not.toHaveAttribute('display', 'none');
+  await expect(eye(142)).not.toHaveAttribute('display', 'none');
+
+  await page.evaluate(() => window.figure.facing('right'));
+  // The eye on the far side has gone round out of sight. The near one is over by the nose.
+  await expect(eye(142)).toHaveAttribute('display', 'none');
+  await expect(eye(98)).not.toHaveAttribute('display', 'none');
+  const across = await eye(98).evaluate((bit) => bit.getBoundingClientRect().x);
+  const middle = await page
+    .locator('svg.jamma-figure')
+    .evaluate((drawn) => drawn.getBoundingClientRect().x + drawn.getBoundingClientRect().width / 2);
+  expect(across).toBeGreaterThan(middle + 10);
+
+  // Walking that way, the feet go back and forth across the picture, not up and down.
+  const feet = await page.evaluate(async () => {
+    void window.figure.play('walk');
+    const seen: number[] = [];
+    for (let frame = 0; frame < 50; frame += 1) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      seen.push(window.figure.at('foot-left').x);
+    }
+    return Math.max(...seen) - Math.min(...seen);
+  });
+  expect(feet).toBeGreaterThan(12);
+
+  await page.evaluate(() => {
+    window.figure.facing('left');
+    window.figure.pose('idle', { over: 0 });
+  });
+  await expect(eye(98)).toHaveAttribute('display', 'none');
+  await page.evaluate(() => window.figure.facing('front'));
+  await expect(eye(98)).not.toHaveAttribute('display', 'none');
+  await expect(eye(142)).not.toHaveAttribute('display', 'none');
+});
+
 test('a figure that is stopped stays where it is', async ({ page }) => {
   await stand(page);
 

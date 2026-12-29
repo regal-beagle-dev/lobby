@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  bentToward,
   flipped,
   type Matrix,
   mix,
@@ -212,4 +213,98 @@ test('a game can ask where a hand, a foot, the head or the chest is', () => {
   expect(pointOf(stood, 'foot-left').y).toBe(JOINTS.ground.y);
   expect(pointOf(stood, 'head')).toEqual({ x: 120, y: 98, turn: 0 });
   expect(pointOf(stood, 'chest')).toEqual({ x: 120, y: 190, turn: 0 });
+});
+
+test('a smaller body stands on the same spot, with shorter arms and the same head', () => {
+  const small = stance(REST, 'right', false, 0.8);
+
+  expect(pointOf(small, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  expect(pointOf(small, 'chest').y).toBeGreaterThan(190 + 15);
+  const [across, , , down] = small.parts.head;
+  expect(across).toBeCloseTo(1, 6);
+  expect(down).toBeCloseTo(1, 6);
+  // What it holds is the size it always was, in a hand that is lower down.
+  expect(small.held[0]).toBeCloseTo(1, 6);
+  expect(moved(small.held, JOINTS.handR).y).toBeCloseTo(pointOf(small, 'hand-right').y, 6);
+  expect(pointOf(small, 'hand-right').y).toBeGreaterThan(JOINTS.handR.y);
+});
+
+test('a body turned side on is narrower, with its shoulders and hips together and its limbs unsqueezed', () => {
+  const side = stance(posed({ yaw: 1 }));
+  const [across] = side.parts.torso;
+
+  expect(across).toBeCloseTo(0.6, 6);
+  // An arm keeps its own width, hangs straight down, and both hang from the middle.
+  expect(side.parts['armL.upper'][0] ** 2 + side.parts['armL.upper'][1] ** 2).toBeCloseTo(1, 6);
+  const left = pointOf(side, 'hand-left');
+  const right = pointOf(side, 'hand-right');
+  expect(left.x).toBeCloseTo(120, 0);
+  expect(right.x).toBeCloseTo(120, 0);
+  expect(left.y).toBeGreaterThan(JOINTS.handL.y);
+  expect(Math.abs(pointOf(side, 'foot-left').x - pointOf(side, 'foot-right').x)).toBeLessThan(10);
+  // Half way round is half way there.
+  expect(stance(posed({ yaw: 0.5 })).parts.torso[0]).toBeGreaterThan(0.8);
+  expect(pointOf(stance(posed({ yaw: 0.5 })), 'hand-left').x).toBeGreaterThan(JOINTS.handL.x);
+});
+
+test('a hand still gets to its spot on a body that is turned', () => {
+  const spot = { x: 140, y: 186 };
+  const turned = stance(posed({ yaw: 0.7, reachL: 1, handLX: spot.x, handLY: spot.y }));
+
+  expect(apart(pointOf(turned, 'hand-left'), spot)).toBeLessThan(0.01);
+});
+
+test('a pose turned round faces the other way', () => {
+  const other = flipped(posed({ yaw: 0.8, look: 0.5, legLOver: 1 }));
+
+  expect(other).toMatchObject({ yaw: -0.8, look: -0.5, legROver: 1, legLOver: 0 });
+});
+
+test('an arm stays bent the way it was, until the other way is clearly better', () => {
+  // Straight out from the shoulder along the line where both ways are as good as each other.
+  const spot = { x: JOINTS.shoulderR.x + 12, y: JOINTS.shoulderR.y + 12 };
+  const nudged = (by: number) => ({ x: spot.x + by, y: spot.y - by });
+  const fresh = (by: number) => reach('R', nudged(by)).wants;
+
+  // Worked out afresh each time, a nudge either way tips it over.
+  expect(fresh(2)).not.toBe(fresh(-2));
+  // Told how it was bent, it stays.
+  for (const was of [1, -1] as const) {
+    expect(reach('R', nudged(2), 0, undefined, 0, was).wants).toBe(was);
+    expect(reach('R', nudged(-2), 0, undefined, 0, was).wants).toBe(was);
+  }
+  // It still wants to go over when the other way is plainly the natural one.
+  expect(reach('R', { x: 118, y: 190 }, 0, undefined, 0, 1).wants).toBe(-1);
+  expect(reach('R', { x: 176, y: 140 }, 0, undefined, 0, -1).wants).toBe(1);
+});
+
+test('an elbow going over to the other side swings there a little at a time', () => {
+  const spot = { x: 176, y: 140 };
+  const elbowAt = (bent: number) => {
+    const { shoulder, elbow } = reach('R', spot, 0, undefined, 0, bent);
+    return moved(
+      stance(posed({ shoulderR: shoulder, elbowR: elbow })).parts['armR.upper'],
+      JOINTS.elbowR,
+    );
+  };
+  const steps = [-1, -0.5, 0, 0.5, 1].map(elbowAt);
+
+  for (const [index, at] of steps.entries()) {
+    const was = steps[index - 1];
+    if (was) expect(apart(at, was)).toBeLessThan(apart(steps[0] ?? at, steps[4] ?? at));
+  }
+  // What a figure hands back moves toward what was wanted, and no further.
+  expect(bentToward({ R: -1 }, { R: 1 }, 0.5)).toEqual({ R: -0.5 });
+  expect(bentToward({ R: 0.9 }, { R: 1 }, 0.5)).toEqual({ R: 1 });
+  // An arm that has only just started reaching is bent as wanted, and one that has stopped is forgotten.
+  expect(bentToward({}, { L: -1 }, 0.1)).toEqual({ L: -1 });
+  expect(bentToward({ L: -1, R: 1 }, { R: 1 }, 0.1)).toEqual({ R: 1 });
+});
+
+test('a stance hands back how its reaching arms are bent, and only those', () => {
+  expect(stance(REST).bends).toEqual({});
+  const reaching = stance(posed({ reachR: 1, handRX: 150, handRY: 190 }));
+  expect(Object.keys(reaching.bends)).toEqual(['R']);
+  const held = stance(posed({ reachR: 1, handRX: 140, handRY: 186, grip: 1 }), 'right', true);
+  expect(Object.keys(held.bends).sort()).toEqual(['L', 'R']);
 });

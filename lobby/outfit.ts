@@ -3,7 +3,7 @@
 // The contract: an avatar is one item in a slot, and a color where the player chose one. A
 // change replaces the whole avatar, so each function here gives back a whole new one.
 
-import { BRIGHT, HAIR, SKIN } from '../jamma/avatar/colors';
+import { BRIGHT, EYES, HAIR, SKIN } from '../jamma/avatar/colors';
 import { PLAIN } from '../jamma/avatar/draw';
 import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn, slotOf } from '../jamma/avatar/items';
@@ -17,9 +17,11 @@ export type Avatar = Record<string, { item: string; color?: string }>;
  * things that are won. `view` is the part of the picture a rack's choices are shown in.
  */
 export const RACKS = [
-  { slot: 'body', name: 'Skin', view: VIEWS.body },
+  { slot: 'body', name: 'Body', view: VIEWS.body },
   { slot: 'hair', name: 'Hair', view: VIEWS.hair },
   { slot: 'face', name: 'Face', view: VIEWS.face },
+  { slot: 'iris', name: 'Eyes', view: VIEWS.iris },
+  { slot: 'nose', name: 'Nose', view: VIEWS.nose },
   { slot: 'beard', name: 'Beard', view: VIEWS.beard },
   { slot: 'top', name: 'Top', view: VIEWS.top },
   { slot: 'bottom', name: 'Bottom', view: VIEWS.bottom },
@@ -41,7 +43,13 @@ export const comesOff = (slot: Slot): boolean => PLAIN[slot] === undefined;
 
 /** The colors a rack offers. Any other color can still be chosen. */
 export const colorsFor = (slot: Slot): readonly string[] =>
-  slot === 'body' ? SKIN : slot === 'hair' || slot === 'beard' ? HAIR : BRIGHT;
+  slot === 'body'
+    ? SKIN
+    : slot === 'hair' || slot === 'beard'
+      ? HAIR
+      : slot === 'iris'
+        ? EYES
+        : BRIGHT;
 
 /** Whether a player can wear it: it is free, or it is among what they have. */
 export const canWear = (item: Item, theirs: ReadonlySet<string>): boolean =>
@@ -91,7 +99,10 @@ export function starter(pick: Pick = atRandom): Avatar {
     ...DRESSED_FIRST.map((slot) =>
       dressed(
         slot,
-        itemsIn(slot).filter((item) => item.cost === 0),
+        // Every new player starts the same size. Which body is theirs is for them to say.
+        itemsIn(slot).filter(
+          (item) => item.cost === 0 && (slot !== 'body' || item.id === PLAIN.body),
+        ),
         pick,
       ),
     ),

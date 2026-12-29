@@ -5,19 +5,22 @@
 // `avatar`. This file is the part that is on the page. What a pose is, and what each move
 // is, are in `avatar/pose.ts` and `avatar/moves.ts`.
 
-import { dressed, type Group } from './avatar/draw';
+import { dressed, type Eyes, type Facing, type Group, moodFace } from './avatar/draw';
 import { type How, Motion } from './avatar/motion';
-import { MOVES } from './avatar/moves';
+import { MOODS, MOVES, type Mood, STANCES, WINDUPS } from './avatar/moves';
 import {
   about,
   after,
+  type Bends,
   type BodyPoint,
+  bentToward,
   type Matrix,
   POINTS,
   type Pose,
   pointOf,
   type Stance,
   stance,
+  written,
 } from './avatar/pose';
 import { HEIGHT, JOINTS, LINE, type Part, WIDTH } from './avatar/rig';
 
@@ -29,11 +32,16 @@ export type Figure = {
   at(point: string): { x: number; y: number; turn: number };
   hold(thing: Element | string | null): void;
   wear(outfit: unknown): void;
+  facing(way: string): void;
+  mood(mood: string | null): void;
   stop(): void;
 };
 
-/** The names of the moves every figure knows. */
+/** The names of the moves every figure knows, and of the ways it can bat, wind up and feel. */
 export const moves: readonly string[] = Object.freeze(Object.keys(MOVES));
+export const stances: readonly string[] = Object.freeze([...STANCES]);
+export const windups: readonly string[] = Object.freeze([...WINDUPS]);
+export const moods: readonly string[] = Object.freeze([...MOODS]);
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -42,36 +50,55 @@ const STYLE = `
 .jamma-figure .jamma-eye { transform-box: fill-box; transform-origin: 50% 60%;
   animation: jamma-blink 4.6s infinite; }
 @keyframes jamma-blink { 0%, 93%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.08); } }
-@media (prefers-reduced-motion: reduce) { .jamma-figure .jamma-eye { animation: none; } }
+.jamma-figure .jamma-face { transition: opacity 0.14s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .jamma-figure .jamma-eye { animation: none; }
+  .jamma-figure .jamma-face { transition: none; }
+}
 `;
 
-// From the back of the picture to the front. An arm moves in front of the trunk, and a held
-// thing behind the head, when the pose says so.
-const order = (group: Group | 'fist', pose: Pose): number => {
+// From the back of the picture to the front. An arm moves in front of the trunk, or of the
+// head too, and a held thing behind the head, when the pose says so. A body turned to the
+// side has a near arm and leg, in front, and a far arm and leg, behind. Seen from behind,
+// the arms stay behind the trunk, which hides what the hands do in front of the chest.
+const order = (group: Group | 'fist', pose: Pose, away: boolean): number => {
+  // Which side is nearer whoever is looking: the left of the picture, the right, or neither.
+  const facing = pose.yaw > 0.2 ? 1 : pose.yaw < -0.2 ? -1 : 0;
+  const near = facing === 0 ? '' : facing > 0 !== away ? 'L' : 'R';
+  const arm = (side: 'L' | 'R', said: number, behind: number) => {
+    const turned = near === side ? 6.5 : behind;
+    if (away) return turned;
+    return Math.max(turned, said > 1.5 ? behind + 7.5 : said > 0.5 ? behind + 3 : behind);
+  };
+  const leg = (side: 'L' | 'R', said: number, usual: number) =>
+    said > 0.5 ? 5.5 : near === '' ? usual : near === side ? 2 : 1;
   switch (group) {
     case 'back':
       return 0;
     case 'legL':
-      return 1;
+      return leg('L', pose.legLOver, 1);
     case 'legR':
-      return 2;
+      return leg('R', pose.legROver, 2);
     case 'armL':
-      return pose.armLOver > 0.5 ? 6 : 3;
+      return arm('L', pose.armLOver, 3);
     case 'armR':
-      return pose.armROver > 0.5 ? 7 : 4;
+      return arm('R', pose.armROver, 4);
     case 'trunk':
       return 5;
     case 'held':
-      return pose.heldBack > 0.5 ? 8 : 11;
+      return !away && pose.heldBack > 0.5 ? 8 : 12;
     case 'fist':
-      return pose.heldBack > 0.5 ? 9 : 12;
+      return !away && pose.heldBack > 0.5 ? 9 : 13;
     case 'head':
       return 10;
   }
 };
 
 type Node = {
+  /** What is on the page, in its place from back to front. */
   element: Element;
+  /** What is moved: the same, unless the element is a window that the art moves behind. */
+  mover: Element;
   group: Group | 'fist';
   /** Where it gets its place from: a part of the body, or the hand that holds things. */
   on: Part | 'held' | 'thing' | 'hand' | 'other-hand';
@@ -107,6 +134,9 @@ class Follow {
   }
 }
 
+// How long an elbow takes to swing half way over to the other side, in milliseconds.
+const BENDS_OVER = 70;
+
 const reducesMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -127,10 +157,13 @@ function keepDrawing(draw: (now: number) => boolean): void {
 
 const within = (value: number, most: number) => Math.max(-most, Math.min(most, value));
 
-const written = (m: Matrix) => `matrix(${m.map((n) => Math.round(n * 1000) / 1000).join(' ')})`;
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// Everywhere but the trunk, on the canvas of the character at rest: where something held in
+// front of the chest still shows from behind.
+const ROUND_THE_TRUNK = 'M-2000 -2000 H2000 V2000 H-2000 Z M80 152 H160 V252 H80 Z';
+let figures = 0;
 
 /** Makes a figure of a player. */
 export function figure(who: { avatar?: unknown } | null | undefined): Figure {
@@ -150,46 +183,178 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   const lean = new Follow();
   const slide = new Follow();
   const blinks = -Math.random() * 4.6;
+  figures += 1;
+  const hidden = `jamma-behind-${figures}`;
   let outfit: Record<string, unknown> = {};
+  let facing: Facing = 'front';
+  let build = 1;
+  let skin = LINE;
+  let eyes: Eyes = { left: '', right: '' };
+  let asked: Mood | undefined;
+  let felt: Mood | undefined;
   let thing: Element | undefined;
   let nodes: Node[] = [];
+  let trunk: Element | undefined;
+  // What a turning head carries round: the things on its face, its hair and hat, its ears,
+  // and the hair and the ear that show on the side that comes into view.
+  let onFace: { element: Element; at: number; reach: number; out: boolean }[] = [];
+  let headBits: { hair: Element[]; hats: Element[]; ears: Element[] } = {
+    hair: [],
+    hats: [],
+    ears: [],
+  };
+  let side: { all: Element; hair: Element; ear: Element } | undefined;
+  let looking = Number.NaN;
   let ordered = '';
   let stood: Stance = stance(motion.pose);
+  let bent: Bends = {};
+  let bentAt = 0;
   let stopped = false;
 
   const group = (name: Group | 'fist', on: Node['on'], art: string): Node => {
     const g = document.createElementNS(SVG, 'g');
     // The art is this script's own. Nothing a player wrote is in it but a checked color.
     g.innerHTML = art;
-    return { element: g, group: name, on, set: '' };
+    // Seen from behind, what the hands hold is hidden where the body is in the way.
+    if (facing !== 'away' || (name !== 'held' && name !== 'fist')) {
+      return { element: g, mover: g, group: name, on, set: '' };
+    }
+    const behind = document.createElementNS(SVG, 'g');
+    behind.setAttribute('clip-path', `url(#${hidden})`);
+    behind.append(g);
+    return { element: behind, mover: g, group: name, on, set: '' };
   };
 
   function dress(): void {
     const mine = isRecord(who?.avatar) ? who.avatar : {};
-    const { defs, layers, skin } = dressed({ ...mine, ...outfit });
+    const fresh = dressed({ ...mine, ...outfit }, facing);
+    const { defs, layers } = fresh;
+    skin = fresh.skin;
+    eyes = fresh.eyes;
+    build = fresh.build;
+    felt = undefined;
     // Art that is drawn together and moves together shares a group.
     const runs: { name: Group; on: Node['on']; art: string }[] = [];
     for (const layer of layers) {
       if (layer.group === 'held' && thing) continue;
       const on = layer.group === 'held' ? 'held' : layer.part;
+      // The player's own face is a group of its own, with room beside it for a feeling.
+      const art =
+        layer.slot === 'face'
+          ? `<g class="jamma-face jamma-own" opacity="1">${layer.art}</g><g class="jamma-face jamma-felt" opacity="0"></g>`
+          : layer.art;
       const last = runs.at(-1);
-      if (last && last.name === layer.group && last.on === on) last.art += layer.art;
-      else runs.push({ name: layer.group, on, art: layer.art });
+      if (last && last.name === layer.group && last.on === on) last.art += art;
+      else runs.push({ name: layer.group, on, art });
     }
     nodes = runs.map((run) => group(run.name, run.on, run.art));
     if (thing) {
       const fist = `<circle r="13" fill="${skin}" stroke="${LINE}" stroke-width="4"/>`;
       const held = group('held', 'thing', '');
-      held.element.append(thing);
+      held.mover.append(thing);
       nodes.push(held, group('fist', 'other-hand', fist), group('fist', 'hand', fist));
     }
     const holder = document.createElementNS(SVG, 'defs');
-    holder.innerHTML = defs;
+    holder.innerHTML =
+      defs +
+      `<clipPath id="${hidden}"><path clip-rule="evenodd" d="${ROUND_THE_TRUNK}"/></clipPath>` +
+      `<clipPath id="${hidden}-head"><ellipse cx="120" cy="98" rx="64" ry="60"/></clipPath>`;
+    trunk = holder.querySelector(`#${hidden} path`) ?? undefined;
     element.replaceChildren(holder, ...nodes.map((node) => node.element));
     for (const eye of element.querySelectorAll<SVGElement>('.jamma-eye')) {
       eye.style.animationDelay = `${blinks}s`;
     }
     ordered = '';
+
+    // The side of the head, for when it turns: hair over what was the back, and an ear.
+    const oval =
+      facing === 'front'
+        ? nodes
+            .find((node) => node.group === 'head')
+            ?.element.querySelector('ellipse[cx="120"][cy="98"]')
+        : null;
+    side = undefined;
+    if (oval) {
+      const all = document.createElementNS(SVG, 'g');
+      all.setAttribute('display', 'none');
+      all.innerHTML =
+        `<g clip-path="url(#${hidden}-head)"><g>${fresh.sideHair}</g></g>` +
+        `<circle cx="57" cy="102" r="11" fill="${skin}" stroke="${LINE}" stroke-width="4"/>`;
+      oval.after(all);
+      const [clipped, ear] = all.children;
+      if (clipped?.firstElementChild && ear) side = { all, hair: clipped.firstElementChild, ear };
+    }
+    headBits = {
+      hair: [...element.querySelectorAll('.jamma-hair')],
+      hats: [...element.querySelectorAll('.jamma-hat')],
+      ears: [...element.querySelectorAll('.jamma-ear')],
+    };
+    gather();
+  }
+
+  // Finds everything on the face again: it changes with the outfit, and with a feeling.
+  function gather(): void {
+    onFace = [...element.querySelectorAll('.jamma-on-face')].map((bit) => {
+      const down = Number(bit.getAttribute('data-down') ?? 104);
+      const out = bit.hasAttribute('data-out');
+      // How far from the middle of the head its edge is, at that height.
+      const edge = 64 * Math.sqrt(Math.max(0.05, 1 - ((down - 98) / 60) ** 2));
+      return {
+        element: bit,
+        at: Number(bit.getAttribute('data-at') ?? 120),
+        reach: out ? edge * 1.1 : edge * 0.95,
+        out,
+      };
+    });
+    looking = Number.NaN;
+  }
+
+  // Turns the head: each thing on the face goes round with it, narrowing as it nears the
+  // edge and gone once it is past it, while hair and an ear come into view behind.
+  function look(turn: number): void {
+    if (facing !== 'front') return;
+    const now = Math.round(Math.max(-1, Math.min(1, turn)) * 400) / 400;
+    if (now === looking) return;
+    looking = now;
+    const angle = (now * Math.PI) / 2;
+    const way = Math.sign(now);
+    const far = Math.abs(Math.sin(angle));
+    for (const { element: bit, at, reach, out } of onFace) {
+      const from = Math.asin(Math.max(-1, Math.min(1, (at - 120) / reach)));
+      const seen = Math.cos(from + angle);
+      if (!out && seen < 0.12) {
+        bit.setAttribute('display', 'none');
+        continue;
+      }
+      bit.removeAttribute('display');
+      const wide = Math.max(out ? 0.55 : 0, seen) / Math.cos(from);
+      const across = 120 + reach * Math.sin(from + angle);
+      bit.setAttribute('transform', written([wide, 0, 0, 1, across - wide * at, 0]));
+    }
+    for (const hair of headBits.hair)
+      hair.setAttribute('transform', `translate(${way * far * 20} 0)`);
+    for (const hat of headBits.hats)
+      hat.setAttribute('transform', `translate(${way * far * 12} 0)`);
+    const turned = far > 0.3;
+    for (const ear of headBits.ears) {
+      // The ear on the side the face has gone to is out of sight, and so is the other once
+      // it has come round onto the side of the head.
+      if (turned) ear.setAttribute('display', 'none');
+      else ear.removeAttribute('display');
+    }
+    if (!side) return;
+    if (!turned) {
+      side.all.setAttribute('display', 'none');
+      return;
+    }
+    side.all.removeAttribute('display');
+    side.hair.setAttribute('transform', `translate(${-way * (126 - 66 * far)} 0)`);
+    const round = (80 * Math.PI) / 180 - Math.abs(angle);
+    const wide = Math.max(0.55, Math.cos(round));
+    side.ear.setAttribute(
+      'transform',
+      written([wide, 0, 0, 1, 120 - way * 64 * Math.sin(round) - wide * 57, 0]),
+    );
   }
 
   // Puts everything where the pose says. Answers whether there is more to come.
@@ -201,9 +366,16 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     const slid = still ? 0 : slide.behind(pose.x, now);
     const nod = within(leant * 0.4 + slid * 0.5, 6);
     const drawn = nod === 0 ? pose : { ...pose, head: pose.head + nod };
-    stood = stance(drawn, motion.hand, thing !== undefined);
+    stood = stance(drawn, motion.hand, thing !== undefined, build, bent);
+    // An elbow that has to go over to the other side swings there, and doesn't jump.
+    const passed = Math.max(0, Math.min(50, now - bentAt));
+    bentAt = now;
+    bent = bentToward(bent, stood.bends, still ? 2 : passed / BENDS_OVER);
+    const bending = (['L', 'R'] as const).some((side) => bent[side] !== stood.bends[side]);
+    feel(motion.mood ?? asked);
+    look(drawn.look);
 
-    const ranks = nodes.map((node) => order(node.group, drawn));
+    const ranks = nodes.map((node) => order(node.group, drawn, facing === 'away'));
     const key = ranks.join();
     if (key !== ordered) {
       ordered = key;
@@ -238,10 +410,29 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       const set = written(place);
       if (set !== node.set) {
         node.set = set;
-        node.element.setAttribute('transform', set);
+        node.mover.setAttribute('transform', set);
       }
     }
-    return motion.busy || lean.moving || slide.moving;
+    if (facing === 'away') trunk?.setAttribute('transform', written(stood.parts.torso));
+    return motion.busy || lean.moving || slide.moving || bending;
+  }
+
+  // Shows a feeling on the face, or the player's own face again.
+  function feel(mood: Mood | undefined): void {
+    if (mood === felt) return;
+    felt = mood;
+    const own = element.querySelector('.jamma-own');
+    const other = element.querySelector('.jamma-felt');
+    if (!own || !other) return;
+    if (mood) {
+      other.innerHTML = moodFace(mood, skin, eyes);
+      for (const eye of other.querySelectorAll<SVGElement>('.jamma-eye')) {
+        eye.style.animationDelay = `${blinks}s`;
+      }
+      gather();
+    }
+    own.setAttribute('opacity', mood ? '0' : '1');
+    other.setAttribute('opacity', mood ? '1' : '0');
   }
 
   const redraw = () => {
@@ -282,6 +473,20 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     wear(worn) {
       outfit = isRecord(worn) ? worn : {};
       dress();
+      redraw();
+    },
+    facing(way) {
+      // Left and right are the front of the figure, turned to the side.
+      motion.toward = way === 'left' || way === 'right' ? way : undefined;
+      const next: Facing = way === 'away' ? 'away' : 'front';
+      if (next !== facing) {
+        facing = next;
+        dress();
+      }
+      redraw();
+    },
+    mood(mood) {
+      asked = MOODS.includes(mood as Mood) ? (mood as Mood) : undefined;
       redraw();
     },
     stop() {
