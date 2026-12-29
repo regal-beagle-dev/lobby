@@ -461,6 +461,60 @@ test('no arm flops: in every move, every way, an elbow never jumps from one side
       const poses = move.loops ? [...round, ...round] : round;
       expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
     }
+    const behind = move.behind;
+    if (behind) {
+      for (const style of waysOf(name)) {
+        const round = moments(400).map((share) => behind(share, style));
+        const poses = move.loops ? [...round, ...round] : round;
+        expect(worstElbowJump(poses, true), `${name} from behind`).toBeLessThan(10);
+      }
+    }
+  }
+});
+
+test('seen from behind the plate, a batter has the bat up by the back shoulder', () => {
+  const waiting = MOVES.bat;
+  const behind = waiting?.behind;
+  if (!waiting || !behind) throw new Error('no stance from behind');
+  for (const stance of STANCES) {
+    for (const share of [0, 0.2, 0.4, 0.6, 0.8]) {
+      const front = waiting.at(share, { ...USUAL, stance });
+      const back = behind(share, { ...USUAL, stance });
+      // Nearer to straight up than from the front, where it is held out clear of the head.
+      expect(back.held, `${stance} at ${share}`).toBeLessThan(front.held - 10);
+      expect(back.held, `${stance} at ${share}`).toBeGreaterThan(-10);
+      expect(back.held, `${stance} at ${share}`).toBeLessThan(50);
+      // The body stands the same way. Only the hands and the bat are somewhere else.
+      expect(back.yaw).toBe(front.yaw);
+      expect(back.crouch).toBe(front.crouch);
+      expect(back.grip).toBe(1);
+    }
+    // The hands are by the shoulder, which is in to the body from where the front has them.
+    const still = behind(0, { ...USUAL, stance });
+    expect(still.handRX, stance).toBeGreaterThan(134);
+    expect(still.handRX, stance).toBeLessThan(154);
+  }
+});
+
+test('a swing and a bunt seen from behind start from that stance, and go on as they do from the front', () => {
+  for (const name of ['swing', 'bunt']) {
+    const move = MOVES[name];
+    const behind = move?.behind;
+    if (!move || !behind) throw new Error(`no ${name} from behind`);
+    for (const stance of STANCES) {
+      const style = { ...USUAL, stance };
+      const start = behind(0, style);
+      const waits = MOVES.bat?.behind?.(0, style) ?? REST;
+      expect(Math.abs(start.held - waits.held), `${name} in ${stance}`).toBeLessThan(20);
+      expect(Math.abs(start.handRX - waits.handRX), `${name} in ${stance}`).toBeLessThan(3);
+      expect(start.held, `${name} in ${stance}`).toBeLessThan(move.at(0, style).held - 10);
+      // Once the bat has left the shoulder there is one way to draw it.
+      for (const share of name === 'swing' ? [0.4, 0.5, 0.7, 1] : [0.8, 1]) {
+        expect(behind(share, style), `${name} in ${stance} at ${share}`).toEqual(
+          move.at(share, style),
+        );
+      }
+    }
   }
 });
 

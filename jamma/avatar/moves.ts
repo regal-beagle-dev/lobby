@@ -77,6 +77,8 @@ export type Move = {
   at: (share: number, doing: Doing) => Pose;
   /** The same move going sideways, to the right of the picture, where that is its own thing. */
   side?: (share: number, doing: Doing) => Pose;
+  /** The same move as it is drawn for a figure seen from behind, where that is its own thing. */
+  behind?: (share: number, doing: Doing) => Pose;
 };
 
 export const lastsOf = (move: Move, style: Style): number =>
@@ -521,6 +523,8 @@ const batting = (hand: Spot, angle: number, more: Partial<Pose> = {}): Partial<P
 type Stood = {
   hand: Spot;
   angle: number;
+  /** Where the hands and the bat are for whoever is behind the plate, and how long the bat looks. */
+  behind?: { hand: Spot; angle: number; long?: number };
   body: Partial<Pose>;
   beats: number;
   bounce: number;
@@ -529,13 +533,15 @@ type Stood = {
   tap?: number;
 };
 // Most stances are side on to the pitcher, so a batter seen from behind the plate is seen from
-// the side. The open one is turned to face the pitcher, and shows its back from there. Every
-// one has the hands out in front of the chest and holds the bat out far enough that it never
-// crosses the head.
+// the side. The open one is turned to face the pitcher, and shows its back from there. Seen
+// from the front, every one has the hands out in front of the chest and holds the bat out far
+// enough that it never crosses the head, which would hide it. Seen from behind the plate the
+// bat is this side of the head, so it is where a batter has it: up by the back shoulder.
 const STOOD: Record<StanceName, Stood> = {
   classic: {
     hand: [146, 184],
     angle: 55,
+    behind: { hand: [140, 174], angle: 22 },
     body: { bow: 0.08, yaw: 0.88, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
     beats: 2,
     bounce: 0.035,
@@ -546,6 +552,7 @@ const STOOD: Record<StanceName, Stood> = {
   squat: {
     hand: [144, 190],
     angle: 60,
+    behind: { hand: [140, 182], angle: 30 },
     body: {
       bow: 0.2,
       yaw: 0.6,
@@ -566,6 +573,7 @@ const STOOD: Record<StanceName, Stood> = {
   upright: {
     hand: [148, 178],
     angle: 47,
+    behind: { hand: [140, 168], angle: 8 },
     body: { yaw: 0.95, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
     beats: 1,
     bounce: 0.012,
@@ -576,6 +584,7 @@ const STOOD: Record<StanceName, Stood> = {
   open: {
     hand: [140, 188],
     angle: 58,
+    behind: { hand: [150, 180], angle: 32 },
     body: {
       bow: 0.08,
       yaw: 0.15,
@@ -599,6 +608,7 @@ const STOOD: Record<StanceName, Stood> = {
   'high-hands': {
     hand: [150, 170],
     angle: 80,
+    behind: { hand: [143, 158], angle: 40, long: 0.75 },
     body: {
       bow: 0.05,
       yaw: 0.88,
@@ -619,6 +629,7 @@ const STOOD: Record<StanceName, Stood> = {
   'low-hands': {
     hand: [140, 200],
     angle: 62,
+    behind: { hand: [140, 198], angle: 30 },
     body: { bow: 0.16, yaw: 0.82, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
     beats: 2,
     bounce: 0.04,
@@ -629,6 +640,7 @@ const STOOD: Record<StanceName, Stood> = {
   'lean-back': {
     hand: [142, 188],
     angle: 62,
+    behind: { hand: [138, 180], angle: 26 },
     body: {
       bow: 0.04,
       yaw: 1,
@@ -652,6 +664,7 @@ const STOOD: Record<StanceName, Stood> = {
   waggle: {
     hand: [146, 184],
     angle: 70,
+    behind: { hand: [140, 176], angle: 28 },
     body: {
       bow: 0.1,
       yaw: 0.85,
@@ -670,23 +683,27 @@ const STOOD: Record<StanceName, Stood> = {
   },
 };
 
-/** Where a stance holds still: what a swing and a bunt start from. */
-const stood = (stance: StanceName): Partial<Pose> => {
-  const { hand, angle, body } = STOOD[stance];
-  return batting(hand, angle, body);
+// Where a stance has the hands and the bat, from in front or from behind the plate.
+const gripped = (stance: StanceName, behind: boolean) => {
+  const { hand, angle, behind: near } = STOOD[stance];
+  return behind && near ? { long: 1, ...near } : { hand, angle, long: 1 };
 };
 
-const bat: Move = {
-  lasts: 2600,
-  loops: true,
-  handed: true,
-  shows: 0,
-  at: (t, { stance }) => {
-    const { hand, angle, body, beats, bounce, waggle, sway, tap = 0 } = STOOD[stance];
+/** Where a stance holds still: what a swing and a bunt start from. */
+const stood = (stance: StanceName, behind = false): Partial<Pose> => {
+  const { hand, angle, long } = gripped(stance, behind);
+  return batting(hand, angle, { ...STOOD[stance].body, heldLong: long });
+};
+
+const waiting =
+  (behind: boolean) =>
+  (t: number, { stance }: Doing): Pose => {
+    const { body, beats, bounce, waggle, sway, tap = 0 } = STOOD[stance];
+    const { hand, angle } = gripped(stance, behind);
     const beat = t * beats;
     const rock = wave(beat);
     return posed({
-      ...batting(hand, angle, body),
+      ...stood(stance, behind),
       crouch: (body.crouch ?? 0) + bounce * wave(beat * 2),
       held: angle + waggle * wave(beat, 0.1) + waggle * 0.3 * wave(beat * 2),
       handRX: hand[0] + 1.5 * rock,
@@ -695,19 +712,33 @@ const bat: Move = {
       torso: (body.torso ?? 0) + sway * rock,
       stepL: tap * Math.max(0, wave(beat * 2)) ** 2,
     });
-  },
+  };
+
+const bat: Move = {
+  lasts: 2600,
+  loops: true,
+  handed: true,
+  shows: 0,
+  at: waiting(false),
+  behind: waiting(true),
 };
 
 // A long swing. The bat goes back, then the hands go out over the plate until the arms are
 // nearly straight, with the bat on past them, and it comes all the way round in front of the
 // body at arm's length and out past the other shoulder. As it comes through the middle it
 // points at whoever is looking, so it is drawn short.
-const swung = (stance: StanceName) =>
-  keyed([
-    [0, stood(stance)],
+type Seen = `${StanceName}/${'front' | 'behind'}`;
+const seenAs = (seen: Seen) => {
+  const [stance, view] = seen.split('/') as [StanceName, 'front' | 'behind'];
+  return { stance, behind: view === 'behind' && STOOD[stance].behind !== undefined };
+};
+const swung = (seen: Seen) => {
+  const { stance, behind } = seenAs(seen);
+  return keyed([
+    [0, stood(stance, behind)],
     [
       0.24,
-      batting([150, 180], 66, {
+      batting(behind ? [144, 172] : [150, 180], behind ? 14 : 66, {
         yaw: 0.72,
         bow: 0.1,
         crouch: 0.28,
@@ -803,6 +834,7 @@ const swung = (stance: StanceName) =>
       smooth,
     ],
   ]);
+};
 
 // Squared part of the way round to the pitcher and bent over, with the bat held out level over
 // the plate, away from the body: one hand at the handle and the other slid up the barrel.
@@ -818,12 +850,14 @@ const BUNTING = batting([150, 198], 88, {
   torso: 2,
   head: -2,
 });
-const bunted = (stance: StanceName) =>
-  keyed([
-    [0, stood(stance)],
+const bunted = (seen: Seen) => {
+  const { stance, behind } = seenAs(seen);
+  return keyed([
+    [0, stood(stance, behind)],
     [0.8, { ...BUNTING, crouch: 0.44, bow: 0.36 }, smooth],
     [1, BUNTING, smooth],
   ]);
+};
 
 // One of each, made the first time it is asked for.
 const each = <Kind extends string, Made>(make: (kind: Kind) => Made) => {
@@ -848,7 +882,8 @@ const swing: Move = {
   // The bat is out over the plate.
   marks: { contact: 0.4 },
   moods: [[0.2, 0.75, 'set']],
-  at: (t, { stance }) => swings(stance)(t),
+  at: (t, { stance }) => swings(`${stance}/front`)(t),
+  behind: (t, { stance }) => swings(`${stance}/behind`)(t),
 };
 
 const bunt: Move = {
@@ -857,7 +892,8 @@ const bunt: Move = {
   handed: true,
   shows: 1,
   eases: 80,
-  at: (t, { stance }) => bunts(stance)(t),
+  at: (t, { stance }) => bunts(`${stance}/front`)(t),
+  behind: (t, { stance }) => bunts(`${stance}/behind`)(t),
 };
 
 // A pitcher, facing the batter. A wind-up ends balanced, and the pitch starts from there, so

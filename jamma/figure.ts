@@ -229,6 +229,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let side: { all: Element; hair: Element; ear: Element } | undefined;
   let looking = Number.NaN;
   let ordered = '';
+  let whole = false;
   let stood: Stance = stance(motion.pose);
   let bent: Bends = {};
   let bentAt = 0;
@@ -301,6 +302,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       eye.style.animationDelay = `${blinks}s`;
     }
     ordered = '';
+    whole = false;
 
     // The side of the head, for when it turns: hair over what was the back, and an ear.
     const oval =
@@ -421,7 +423,20 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     const grip = moved(stood.thing, { x: 0, y: 0 });
     const tip = moved(stood.thing, { x: 0, y: -60 });
     const upright = Math.abs(Math.atan2(tip.x - grip.x, grip.y - tip.y)) < OVER_THE_HEAD;
-    const layered = long && upright ? { ...drawn, heldBack: 1 } : drawn;
+    // Seen from behind a body turned side on, the hand on the near side and what it holds
+    // are this side of the body and of the head: a bat up by a batter's back shoulder.
+    const nearHand =
+      facing === 'away' &&
+      (drawn.yaw > 0.2 ? holds === 'right' : drawn.yaw < -0.2 && holds === 'left');
+    const layered = long && upright && !nearHand ? { ...drawn, heldBack: 1 } : drawn;
+    if (nearHand !== whole) {
+      whole = nearHand;
+      for (const node of nodes) {
+        if (node.element === node.mover) continue;
+        if (whole) node.element.removeAttribute('clip-path');
+        else node.element.setAttribute('clip-path', `url(#${hidden})`);
+      }
+    }
     const ranks = nodes.map((node) => order(node.group, layered, facing === 'away'));
     const key = ranks.join();
     if (key !== ordered) {

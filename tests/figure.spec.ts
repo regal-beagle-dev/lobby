@@ -220,6 +220,42 @@ test('a figure turns its back, and has no face to show until it turns round agai
   await expect(face).toHaveCount(1);
 });
 
+test('a batter seen from behind has the bat up by the shoulder, whole and in front of the head', async ({
+  page,
+}) => {
+  await stand(page);
+  const drawn = () =>
+    page.evaluate(async () => {
+      await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
+      const groups = [...document.querySelectorAll('svg.jamma-figure > g')];
+      const bat = groups.findIndex((group) => group.querySelector('path[fill="#d9a05b"]'));
+      const head = groups.findIndex((group) => group.querySelector('.jamma-ear'));
+      const tilt = window.figure.pose().held;
+      return { clipped: groups[bat]?.hasAttribute('clip-path'), over: bat > head, tilt };
+    });
+
+  await page.evaluate(() => {
+    window.figure.hold('bat');
+    window.figure.facing('away');
+    void window.figure.play('bat', { over: 0 });
+  });
+  const behind = await drawn();
+  expect(behind.clipped).toBe(false);
+  expect(behind.over).toBe(true);
+  expect(Math.abs(behind.tilt)).toBeLessThan(45);
+
+  // Standing with their back square to whoever is looking, the body hides what it holds.
+  await page.evaluate(() => void window.figure.play('idle', { over: 0 }));
+  expect((await drawn()).clipped).toBe(true);
+
+  // From the front the bat is held out clear of the head, where it can be seen.
+  await page.evaluate(() => {
+    window.figure.facing('front');
+    void window.figure.play('bat', { over: 0 });
+  });
+  expect(Math.abs((await drawn()).tilt)).toBeGreaterThan(45);
+});
+
 test('a figure shows how it feels: a game says so, and a cheer is glad by itself', async ({
   page,
 }) => {
