@@ -16,7 +16,7 @@ import {
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
 import { adjust, type Place, whose } from './adjusting';
-import { COSTS } from './costs';
+import { COSTS, HIDING } from './costs';
 import { Dial } from './Dial';
 import type { Game } from './games';
 import { RACKS, wear } from './outfit';
@@ -312,6 +312,24 @@ function Desk({ by, games, players, first, onLock }: DeskProps) {
             In the dressing room: up to 10000 points. 0 makes it free for everyone.
           </p>
           <ul className="dials">{COSTS.map(({ setting, item }) => dial(setting, item))}</ul>
+          <h2>What is hidden</h2>
+          <p className="small">
+            Yes keeps it out of the dressing room until you say otherwise. A player who already has
+            it still sees it.
+          </p>
+          {RACKS.map((rack) => {
+            const hideable = HIDING.filter(({ item }) => slotOf(item) === rack.slot);
+            return (
+              hideable.length > 0 && (
+                <div key={rack.slot} className="group">
+                  <h3>{rack.name}</h3>
+                  <ul className="dials">
+                    {hideable.map(({ setting, item }) => dial(setting, item))}
+                  </ul>
+                </div>
+              )
+            );
+          })}
         </section>
       )}
 
