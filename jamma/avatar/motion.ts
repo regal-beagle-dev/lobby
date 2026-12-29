@@ -301,19 +301,24 @@ const IN_FRONT_BY = 26;
  * A pose drawn for a figure facing out of the picture, as it looks turned to one side. The
  * hands that were in front of the body are in front of it still, which is now to that side,
  * and closer together. An arm lifted out to the side the figure has turned its back on is
- * lifted forward, not behind it. A lean to one side all but disappears.
+ * lifted forward, not behind it. A lean to one side all but disappears. A body the pose has
+ * already turned that way can turn no further, so it is left much as it was.
  */
 function sideOn(pose: Pose, way: 1 | -1): Pose {
-  const angle = (SIDE_ON * Math.PI) / 2;
   const one = (value: number) => Math.max(-1, Math.min(1, value));
-  const across = (x: number) =>
-    120 + (x - 120) * Math.cos(angle) + way * IN_FRONT_BY * Math.sin(angle);
+  const yaw = one(pose.yaw + way * SIDE_ON);
+  const angle = ((yaw - pose.yaw) * Math.PI) / 2;
+  const share = Math.abs(yaw - pose.yaw) / SIDE_ON;
+  // Hands in front of a body that is side on already are beside it in the picture, not nearer
+  // whoever is looking.
+  const ahead = IN_FRONT_BY * Math.cos((pose.yaw * Math.PI) / 2);
+  const across = (x: number) => 120 + (x - 120) * Math.cos(angle) + ahead * Math.sin(angle);
   // A lean or a step to one side is toward or away from whoever is looking now, so there is
   // next to nothing of it to see.
   const edgeOn = Math.cos(angle);
   const turnedTo: Pose = {
     ...pose,
-    yaw: one(pose.yaw + way * SIDE_ON),
+    yaw,
     look: one(pose.look + way * 0.8),
     handLX: across(pose.handLX),
     handRX: across(pose.handRX),
@@ -322,12 +327,13 @@ function sideOn(pose: Pose, way: 1 | -1): Pose {
     head: pose.head * edgeOn,
     x: pose.x * edgeOn,
   };
+  const forward = 1 - 2 * share;
   if (way > 0) {
-    turnedTo.shoulderL = -pose.shoulderL;
-    turnedTo.elbowL = -pose.elbowL;
+    turnedTo.shoulderL = pose.shoulderL * forward;
+    turnedTo.elbowL = pose.elbowL * forward;
   } else {
-    turnedTo.shoulderR = -pose.shoulderR;
-    turnedTo.elbowR = -pose.elbowR;
+    turnedTo.shoulderR = pose.shoulderR * forward;
+    turnedTo.elbowR = pose.elbowR * forward;
   }
   return turnedTo;
 }

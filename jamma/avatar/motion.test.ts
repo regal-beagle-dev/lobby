@@ -444,6 +444,37 @@ test('turned to the side, hands that were in front of the body are in front of i
   expect(hands('right', 'fist-pump', 0.42).left.x).toBeGreaterThan(130);
 });
 
+test('a body a move has already turned side on is left as it is when it is seen from that side', () => {
+  // A right-hander taking the sign from the stretch has turned to the left of the picture.
+  const sign = (way?: 'left' | 'right') => {
+    const motion = new Motion();
+    if (way) motion.toward = way;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play('wind-up', { windup: 'stretch', over: 0 }, 1000);
+    const stretch = lastsOf(move('wind-up'), { ...USUAL, windup: 'stretch' });
+    return motion.at(1000 + stretch * 0.22);
+  };
+  const facing = sign();
+  expect(facing.yaw).toBeLessThan(-0.9);
+  // The glove is in front, which is to the left, and the ball is behind the back.
+  expect(facing.handRX).toBeLessThan(105);
+  expect(facing.handLX).toBeGreaterThan(135);
+
+  const fromThatSide = sign('left');
+  expect(fromThatSide.yaw).toBe(-1);
+  expect(fromThatSide.handRX).toBeCloseTo(facing.handRX, 6);
+  expect(fromThatSide.handLX).toBeCloseTo(facing.handLX, 6);
+  expect(fromThatSide.turn).toBeCloseTo(facing.turn, 6);
+
+  // From the other side the chest is toward whoever is looking, and the hands are in the
+  // middle of it, not out to one side.
+  const fromTheOther = sign('right');
+  expect(Math.abs(fromTheOther.yaw)).toBeLessThan(0.2);
+  expect(Math.abs(fromTheOther.handRX - 120)).toBeLessThan(8);
+  expect(Math.abs(fromTheOther.handLX - 120)).toBeLessThan(8);
+});
+
 test('turned to the side, an arm lifted out to the side is lifted forward, not behind', () => {
   const waving = (way: 'left' | 'right') => {
     const motion = new Motion();
