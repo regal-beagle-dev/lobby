@@ -200,6 +200,16 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     `jamma/avatar/things.ts`, so every game's bat is the same bat. `figure.glove(true)` puts
     a glove on the hand that doesn't throw, in leather or a color. Catching is with the
     glove hand: `catch` for a throw, `catch-high` for a fly ball, `scoop` for a grounder.
+  - A glove has one of three webs, `jamma.gloves`: the plain closed `web`, an `h-web` and a
+    `cross`, set with `figure.glove({ web, color })`. It is drawn with the arm coming down
+    into it, so its fingers are on past the hand.
+  - A scoop and a dive take `how.to`, `left` or `right`, for the side of the picture the ball
+    is to. To the glove's own side it is an open reach. To the other it is a backhand, the
+    body turned right round. `across` works out which before a left-hander's move is turned.
+  - A figure facing left or right does a move drawn for the front as it looks from the side,
+    in `sideOn`: hands that were in front of the body are in front of it still, and an arm
+    lifted out to the side it has turned its back on is lifted forward. A body bent over
+    leans the way it faces.
   - A move has moments a game can hang something on, in `marks`: `release` in a pitch,
     `contact` in a swing, `step` in a walk, `caught`, `land`. A game names what to do with
     `how.when`. A moment comes by the clock, not by what is drawn, so it is the same on a

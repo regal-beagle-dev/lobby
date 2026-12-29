@@ -340,7 +340,7 @@ test('a figure has a bat and a ball of its own, by name, and a glove for its oth
     await nextFrame(page);
     return page.evaluate(() => {
       const mitt = [...document.querySelectorAll('svg.jamma-figure > g')].find((g) =>
-        g.innerHTML.includes('M-18 5'),
+        g.innerHTML.includes('M-17 -8 Q-27 10'),
       );
       const box = mitt?.getBoundingClientRect();
       const all = document.querySelector('svg.jamma-figure')?.getBoundingClientRect();
@@ -358,6 +358,17 @@ test('a figure has a bat and a ball of its own, by name, and a glove for its oth
   });
   expect((await glove())?.html).toContain('#12ab34');
   expect((await glove())?.left).toBe(false);
+  // A glove has one of three webs, and keeps the one it has when only its color is said.
+  expect(await page.evaluate(() => [...window.jamma.gloves])).toEqual(['web', 'h-web', 'cross']);
+  const plainWeb = (await glove())?.html;
+  await page.evaluate(() => window.figure.glove({ web: 'h-web', color: '#12ab34' }));
+  const hWeb = (await glove())?.html;
+  expect(hWeb).not.toBe(plainWeb);
+  await page.evaluate(() => window.figure.glove('#aa0011'));
+  const recolored = (await glove())?.html;
+  const uncolored = (html?: string) => html?.replaceAll(/#[0-9a-f]{6}/g, '#');
+  expect(recolored).toContain('#aa0011');
+  expect(uncolored(recolored)).toBe(uncolored(hWeb));
   await page.evaluate(() => window.figure.glove(false));
   expect(await glove()).toBeNull();
 });

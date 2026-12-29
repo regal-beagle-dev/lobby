@@ -24,7 +24,7 @@ import {
   written,
 } from './avatar/pose';
 import { HEIGHT, JOINTS, LINE, type Part, WIDTH } from './avatar/rig';
-import { GLOVE, LEATHER, THINGS, thingCalled } from './avatar/things';
+import { glove, LEATHER, THINGS, thingCalled, WEBS, type Web } from './avatar/things';
 
 export type Figure = {
   /** The element to put on the page. The game places it and sizes it. */
@@ -47,6 +47,8 @@ export const windups: readonly string[] = Object.freeze([...WINDUPS]);
 export const moods: readonly string[] = Object.freeze([...MOODS]);
 /** The things of its own a figure can be handed, by name. */
 export const things: readonly string[] = Object.freeze(Object.keys(THINGS));
+/** The webs a glove can have. The first is the plain one. */
+export const gloves: readonly string[] = Object.freeze([...WEBS]);
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -210,7 +212,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let thing: Element | undefined;
   // Whether what is held is long enough for both hands, and the glove's color if one is on.
   let long = false;
-  let gloved: string | undefined;
+  let gloved: { color: unknown; web: Web } | undefined;
   // Which hand the glove was last put on the other one of.
   let dressedFor = motion.hand;
   let nodes: Node[] = [];
@@ -278,7 +280,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     if (gloved) {
       // The glove goes on the hand that doesn't throw, drawn the other way round for it.
       const left = motion.hand !== 'left';
-      const art = inColor(GLOVE, gloved, LEATHER);
+      const art = inColor(glove(gloved.web), gloved.color, LEATHER);
       nodes.push(
         group(
           left ? 'gloveL' : 'gloveR',
@@ -524,7 +526,11 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       redraw();
     },
     glove(on) {
-      gloved = on === true ? LEATHER : typeof on === 'string' ? on : undefined;
+      // `true` for a plain leather one, a color, or what web it has and what color it is.
+      const said = isRecord(on) ? on : { color: on };
+      const web = WEBS.includes(said.web as Web) ? (said.web as Web) : (gloved?.web ?? 'web');
+      gloved =
+        on === false || on === null || on === undefined ? undefined : { color: said.color, web };
       dress();
       redraw();
     },

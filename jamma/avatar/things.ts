@@ -40,15 +40,54 @@ export const thingCalled = (name: unknown): Thing | undefined =>
 /** What a glove is made of, unless a game gives it a team's color. */
 export const LEATHER = '#a9652c';
 
+/** The webs a glove can have, between its thumb and its first finger. */
+export const WEBS = ['web', 'h-web', 'cross'] as const;
+export type Web = (typeof WEBS)[number];
+
+// A strap of the glove's own leather, for a web that is made of them.
+const strap = (d: string, width: number) =>
+  `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="${width + 2.4}" stroke-linecap="round"/>` +
+  `<path d="${d}" fill="none" stroke="{tint}" stroke-width="${width}" stroke-linecap="round"/>`;
+const seam = (d: string, color: string, width = 2) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+
+// The space between the thumb and the first finger, which the web fills.
+const GAP = 'M9 15 L18 32 L28 22 L21 7 Z';
+const gap = (fill: string) =>
+  `<path d="${GAP}" fill="${fill}" stroke="${LINE}" stroke-width="3" stroke-linejoin="round"/>`;
+
+const WEB: Record<Web, string> = {
+  // Closed leather, woven: the plain one.
+  web:
+    gap('{shade}') +
+    seam('M13 14 L21 30 M17.5 10.5 L25 25', '{tint}') +
+    seam('M11.5 21 L23 12.5 M15 28 L26.5 18.5', '{tint}'),
+  // Two posts and a bar across them, with daylight between.
+  'h-web':
+    gap(LINE) +
+    strap('M12.5 15 L20 30', 3.2) +
+    strap('M19 9.5 L26 24', 3.2) +
+    strap('M13 23.5 L24.5 15', 3.2),
+  // One post down the middle and one bar across it.
+  cross: gap(LINE) + strap('M15.5 12 L23 27.5', 4.4) + strap('M12.5 23.5 L24.5 14.5', 4.4),
+};
+
 /**
- * A fielder's glove, drawn for the hand on the left of the picture with the hand at 0,0: a
- * mitt that hangs past the wrist, a pocket, and the seams between its fingers. `{tint}` and
- * `{shade}` are its color and a darker turn of it.
+ * A fielder's glove, drawn for the hand on the left of the picture with the hand at 0,0 and
+ * the arm coming down into it: the heel at the wrist, the fingers on past the hand, and the
+ * thumb on the side nearer the body, with the web between it and the first finger. `{tint}`,
+ * `{shade}` and `{light}` are its color and darker and lighter turns of it.
  */
-export const GLOVE =
+export const glove = (web: Web): string =>
+  // A forearm at rest comes down and out at this angle, and the glove goes on along it.
+  '<g transform="rotate(24.6)">' +
   outlined(
-    'M-18 5 Q-21 -9 -10 -13 Q-4 -20 4 -13 Q14 -13 14 0 Q19 11 9 20 Q-2 28 -12 22 Q-19 16 -18 5 Z',
+    'M-17 -8 Q-27 10 -23 28 Q-21 41 -9 41 Q0 47 9 41 Q16 39 17 31 L27 23 Q32 8 22 -5 Q4 -16 -17 -8 Z',
     '{tint}',
   ) +
-  `<path d="M-10 8 Q-3 1 5 8 Q6 16 -2 18 Q-10 17 -10 8 Z" fill="{shade}"/>` +
-  `<path d="M-9 -11 L-11 0 M3 -12 L6 1 M13 1 L8 6" fill="none" stroke="{shade}" stroke-width="2.5" stroke-linecap="round"/>`;
+  `<ellipse cx="-4" cy="12" rx="11" ry="10" fill="{shade}"/>` +
+  seam('M-14 38 L-12 21 M-4 43 L-3 24 M6 42 L6 25', '{shade}', 2.5) +
+  seam('M-10 -8 Q0 -3 10 -9', '{shade}', 2.5) +
+  `<circle cx="0" cy="-3" r="2.6" fill="{light}"/>` +
+  WEB[web] +
+  '</g>';

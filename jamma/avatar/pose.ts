@@ -202,6 +202,8 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 // A thigh is this long, and a knee lifted all the way hides this share of it.
 const THIGH = JOINTS.kneeL.y - JOINTS.hipL.y;
 const LIFT = 0.86;
+// Bent right over side on, the trunk leans this many degrees.
+const TIPS = 52;
 // Bent right over, the trunk looks this much shorter.
 const BOWS = 0.55;
 
@@ -311,18 +313,21 @@ export function stance(
     scaled(ground, pose.wide * build, pose.tall * build),
   );
   const full = 1 / build;
-  const pelvis = chain(slide(0, crouch * LIFT * THIGH), about(JOINTS.waist, pose.pelvis));
-  const torso = after(pelvis, about(JOINTS.waist, pose.torso));
-  const lean = pose.pelvis + pose.torso;
-
   // A body turned to the side is narrower, and its shoulders and hips are closer together
   // across the picture. The trunk's drawing is squeezed. The limbs are not: each hangs from
   // where the turn puts its joint.
   const side = clamp(pose.yaw, -1, 1) * 90 * RADIANS;
   const middle = ground.x;
-  // Bent over, the trunk is drawn shorter, from the waist, and what hangs from it comes down.
-  const upright = 1 - BOWS * clamp(pose.bow);
+  // Bent over toward whoever is looking, the trunk is drawn shorter, from the waist, and what
+  // hangs from it comes down. Bent over side on, it leans the way the body faces.
+  const bow = clamp(pose.bow);
+  const tipped = bow * TIPS * Math.sin(side);
+  const upright = 1 - BOWS * bow * Math.abs(Math.cos(side));
   const waist = JOINTS.waist.y;
+  const pelvis = chain(slide(0, crouch * LIFT * THIGH), about(JOINTS.waist, pose.pelvis));
+  const torso = after(pelvis, about(JOINTS.waist, pose.torso + tipped));
+  const lean = pose.pelvis + pose.torso + tipped;
+
   const squeezed = scaled({ x: middle, y: waist }, 0.6 + 0.4 * Math.cos(side), upright);
   const brought = (joint: Point, share: number) =>
     slide((middle - joint.x) * (1 - share), (waist - joint.y) * (1 - upright));

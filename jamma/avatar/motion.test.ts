@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Motion, poseFrom } from './motion';
 import { lastsOf, MOVES, type Style, USUAL } from './moves';
-import { flipped, REST } from './pose';
+import { flipped, pointOf, REST, stance } from './pose';
 
 // A promise that is kept says so by the next turn of the loop.
 async function kept(promise: Promise<void>): Promise<boolean> {
@@ -359,4 +359,71 @@ test('what a game does at a moment can go wrong without stopping the figure', ()
   void motion.play('jump', { over: 0, when: { land: boom } }, 0);
 
   expect(motion.at(lasting('jump'))).toEqual(REST);
+});
+
+test('the side a ball is to is a side of the picture, whichever hand the glove is on', () => {
+  const gloveAt = (hand: 'left' | 'right', to: 'left' | 'right') => {
+    const motion = new Motion();
+    void motion.play('scoop', { hand, to, over: 0 }, 0);
+    const pose = motion.at(lasting('scoop') * 0.5);
+    return pointOf(stance(pose, hand), hand === 'right' ? 'hand-left' : 'hand-right').x;
+  };
+
+  for (const hand of ['left', 'right'] as const) {
+    expect(gloveAt(hand, 'left')).toBeLessThan(105);
+    expect(gloveAt(hand, 'right')).toBeGreaterThan(135);
+  }
+  // A dive too.
+  const dove = (hand: 'left' | 'right', to: 'left' | 'right') => {
+    const motion = new Motion();
+    void motion.play('dive', { hand, to, over: 0 }, 0);
+    return motion.at(lasting('dive')).turn;
+  };
+  for (const hand of ['left', 'right'] as const) {
+    expect(dove(hand, 'left')).toBeLessThan(-80);
+    expect(dove(hand, 'right')).toBeGreaterThan(80);
+  }
+});
+
+test('turned to the side, hands that were in front of the body are in front of it still', () => {
+  const hands = (way: 'left' | 'right', name: string, share: number) => {
+    const motion = new Motion();
+    motion.toward = way;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play(name, { over: 0 }, 1000);
+    const placed = stance(motion.at(1000 + lasting(name) * share));
+    return { left: pointOf(placed, 'hand-left'), right: pointOf(placed, 'hand-right') };
+  };
+
+  // Waiting for the ball, both hands are down in front, not one in front and one behind.
+  const ready = hands('right', 'ready', 0);
+  expect(ready.left.x).toBeGreaterThan(125);
+  expect(ready.right.x).toBeGreaterThan(125);
+  expect(Math.abs(ready.left.x - ready.right.x)).toBeLessThan(16);
+  const readyLeft = hands('left', 'ready', 0);
+  expect(readyLeft.left.x).toBeLessThan(115);
+  expect(readyLeft.right.x).toBeLessThan(115);
+  // A clap meets in front of the chest.
+  const clap = hands('right', 'clap', 0.5);
+  expect(clap.left.x).toBeGreaterThan(130);
+  expect(Math.abs(clap.left.x - clap.right.x)).toBeLessThan(8);
+  // A fist is pumped in front, whichever way that is.
+  expect(hands('left', 'fist-pump', 0.42).right.x).toBeLessThan(110);
+  expect(hands('right', 'fist-pump', 0.42).right.x).toBeGreaterThan(130);
+});
+
+test('turned to the side, an arm lifted out to the side is lifted forward, not behind', () => {
+  const waving = (way: 'left' | 'right') => {
+    const motion = new Motion();
+    motion.toward = way;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play('wave', { over: 0 }, 1000);
+    return pointOf(stance(motion.at(1000 + lasting('wave') * 0.5)), 'hand-left');
+  };
+
+  expect(waving('right').x).toBeGreaterThan(130);
+  expect(waving('left').x).toBeLessThan(110);
+  expect(waving('right').y).toBeLessThan(200);
 });

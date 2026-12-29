@@ -71,6 +71,7 @@ const PROMISED = [
   'catch',
   'catch-high',
   'scoop',
+  'dive',
   'slide',
   'fist-pump',
   'clap',
@@ -478,4 +479,47 @@ test('a pitch and a throw end bent right over, and a slump hangs its head', () =
   }
   expect(at('slump', 1).bow).toBeGreaterThan(0.2);
   expect(at('ready', 0).bow).toBeGreaterThan(0.3);
+});
+
+test('a bunt holds the bat out level, away from the body, with the hands apart on it', () => {
+  const bunting = stance(at('bunt', 1), 'right', true);
+  const hand = pointOf(bunting, 'hand-right');
+  const tip = moved(bunting.thing, { x: 0, y: -100 });
+  const other = pointOf(bunting, 'hand-left');
+
+  expect(tip.x - hand.x).toBeGreaterThan(90);
+  expect(Math.abs(tip.y - hand.y)).toBeLessThan(15);
+  expect(hand.x - other.x).toBeGreaterThan(30);
+  // The barrel is out past the body, not across the chest.
+  expect(tip.x).toBeGreaterThan(pointOf(bunting, 'chest').x + 100);
+});
+
+test('a scoop goes straight down, to the glove’s side, or across to the other', () => {
+  const glove = (to?: 'left' | 'right') =>
+    pointOf(
+      stance(MOVES.scoop?.at(0.5, { ...USUAL, hand: 'right', ...(to ? { to } : {}) }) ?? REST),
+      'hand-left',
+    );
+
+  expect(Math.abs(glove().x - 104)).toBeLessThan(6);
+  expect(glove('left').x).toBeLessThan(80);
+  expect(glove('right').x).toBeGreaterThan(135);
+  for (const to of [undefined, 'left', 'right'] as const) expect(glove(to).y).toBeGreaterThan(255);
+  // Across the body it is a backhand: turned right round that way.
+  expect(MOVES.scoop?.at(0.5, { ...USUAL, hand: 'right', to: 'right' }).yaw).toBeGreaterThan(0.8);
+});
+
+test('a dive lays the body right out to the side that was asked for, and stays down', () => {
+  const down = (to?: 'left' | 'right') =>
+    MOVES.dive?.at(1, { ...USUAL, hand: 'right', ...(to ? { to } : {}) }) ?? REST;
+
+  expect(down('left').turn).toBeLessThan(-80);
+  expect(down('right').turn).toBeGreaterThan(80);
+  // With nowhere said, it is to the glove's own side.
+  expect(down()).toEqual(down('left'));
+  expect(pointOf(stance(down('left')), 'head').x).toBeLessThan(0);
+  expect(pointOf(stance(down('right')), 'head').x).toBeGreaterThan(240);
+  // It is in the air on the way.
+  expect(MOVES.dive?.at(0.45, { ...USUAL, to: 'left' }).y).toBeGreaterThan(60);
+  expect(MOVES.dive?.marks).toEqual({ caught: 0.5, down: 0.6 });
 });

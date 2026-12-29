@@ -7,6 +7,7 @@
 // Nothing here touches the page or the clock. It is told the time, so it can be tested.
 
 import {
+  type Doing,
   lastsOf,
   type Mood,
   type Move,
@@ -31,11 +32,13 @@ export type How = {
   windup?: string;
   /** What to do at a moment of the move, by the moment's name. */
   when?: Record<string, unknown>;
+  /** The side of the picture a ball is to, for a move that goes after one. */
+  to?: Hand;
 };
 
 type Playing = {
   move: Move;
-  style: Style;
+  style: Doing;
   lasts: number;
   started: number;
   over: number;
@@ -86,7 +89,7 @@ export class Motion {
   private shown: Pose = REST;
   private playing: Playing | undefined;
   // What it came to rest in, which it goes on doing while it turns: standing, to begin with.
-  private resting: { move: Move; style: Style } | undefined = { move: STANDING, style: USUAL };
+  private resting: { move: Move; style: Doing } | undefined = { move: STANDING, style: USUAL };
   // How far it has turned to the side, from -1 for the left to 1 for the right, and when.
   private faced = 0;
   private turnedAt = 0;
@@ -137,7 +140,11 @@ export class Motion {
     return new Promise((done) => {
       this.playing = {
         move,
-        style: this.style,
+        style: {
+          ...this.style,
+          hand: this.hand,
+          ...(how?.to === 'left' || how?.to === 'right' ? { to: how.to } : {}),
+        },
         lasts: lastsOf(move, this.style),
         started: now,
         over: within(how?.over, 0, 60_000, move.eases ?? EASES),
@@ -192,25 +199,20 @@ export class Motion {
   }
 
   // A move as the figure does it with its own hand.
-  private based(move: Move, share: number, style: Style): Pose {
+  private based(move: Move, share: number, style: Doing): Pose {
     const pose = move.at(share, style);
     return move.handed && this.hand === 'left' ? flipped(pose) : pose;
   }
 
   // The same, turned as far to the side as the figure has got. A walk has a way of its own
   // of going sideways. Anything else is done as it is, turned round.
-  private turned(move: Move, share: number, style: Style): Pose {
+  private turned(move: Move, share: number, style: Doing): Pose {
     const facing = this.based(move, share, style);
     const far = Math.abs(this.faced);
     if (far === 0) return facing;
-    const way = Math.sign(this.faced);
-    const one = (value: number) => Math.max(-1, Math.min(1, value));
+    const way = this.faced < 0 ? -1 : 1;
     const sideways = move.side?.(share, style);
-    const side = sideways
-      ? way < 0
-        ? flipped(sideways)
-        : sideways
-      : { ...facing, yaw: one(facing.yaw + way * 0.9), look: one(facing.look + way * 0.8) };
+    const side = sideways ? (way < 0 ? flipped(sideways) : sideways) : sideOn(facing, way);
     return far >= 1 ? side : mix(facing, side, smooth(far));
   }
 
@@ -271,6 +273,39 @@ function told(playing: Playing, through: number): void {
       }
     }
   }
+}
+
+// How far round a figure facing left or right is turned, and how far in front of its body
+// its hands are when they are in front of it.
+const SIDE_ON = 0.9;
+const IN_FRONT_BY = 26;
+
+/**
+ * A pose drawn for a figure facing out of the picture, as it looks turned to one side. The
+ * hands that were in front of the body are in front of it still, which is now to that side,
+ * and closer together. An arm lifted out to the side the figure has turned its back on is
+ * lifted forward, not behind it.
+ */
+function sideOn(pose: Pose, way: 1 | -1): Pose {
+  const angle = (SIDE_ON * Math.PI) / 2;
+  const one = (value: number) => Math.max(-1, Math.min(1, value));
+  const across = (x: number) =>
+    120 + (x - 120) * Math.cos(angle) + way * IN_FRONT_BY * Math.sin(angle);
+  const turnedTo: Pose = {
+    ...pose,
+    yaw: one(pose.yaw + way * SIDE_ON),
+    look: one(pose.look + way * 0.8),
+    handLX: across(pose.handLX),
+    handRX: across(pose.handRX),
+  };
+  if (way > 0) {
+    turnedTo.shoulderL = -pose.shoulderL;
+    turnedTo.elbowL = -pose.elbowL;
+  } else {
+    turnedTo.shoulderR = -pose.shoulderR;
+    turnedTo.elbowR = -pose.elbowR;
+  }
+  return turnedTo;
 }
 
 // A held thing turns the short way round to its new angle, not back the way it came.

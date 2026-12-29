@@ -18,6 +18,7 @@ test('jamma has the calls the contract gives a game so far', () => {
     'avatar',
     'avatarUrl',
     'figure',
+    'gloves',
     'load',
     'math',
     'moods',
@@ -34,7 +35,8 @@ test('jamma has the calls the contract gives a game so far', () => {
     'things',
     'windups',
   ]);
-  const { moves, stances, windups, moods, things, ...calls } = jamma;
+  const { moves, stances, windups, moods, things, gloves, ...calls } = jamma;
+  expect(gloves).toEqual(['web', 'h-web', 'cross']);
   expect(things).toEqual(['bat', 'ball']);
   expect(stances).toContain('squat');
   expect(windups).toContain('high-kick');

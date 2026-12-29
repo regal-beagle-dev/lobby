@@ -330,3 +330,16 @@ test('bending over brings the shoulders, the head and the hands down, and leaves
     ),
   ).toBeLessThan(0.01);
 });
+
+test('bent over side on, a body leans the way it faces, and isn’t drawn shorter', () => {
+  const right = stance(posed({ bow: 1, yaw: 1 }));
+  const left = stance(posed({ bow: 1, yaw: -1 }));
+
+  expect(pointOf(right, 'head').x).toBeGreaterThan(120 + 40);
+  expect(pointOf(left, 'head').x).toBeLessThan(120 - 40);
+  expect(right.parts.torso[3] ** 2 + right.parts.torso[2] ** 2).toBeCloseTo(1, 6);
+  // Half turned, it is some of each.
+  const half = stance(posed({ bow: 1, yaw: 0.5 }));
+  expect(pointOf(half, 'head').x).toBeGreaterThan(130);
+  expect(pointOf(half, 'head').y).toBeGreaterThan(98 + 15);
+});
