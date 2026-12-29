@@ -881,6 +881,19 @@ const KNEE = (thigh: number, shin: number): Partial<Pose> => ({
   legLOver: 1,
 });
 
+// Taking the sign from the stretch: leaning in, the glove down on the front leg and the ball
+// behind the back. Then standing set, the hands together at the chest.
+const SIGN: Partial<Pose> = {
+  ...hands([144, 239], [95, 211]),
+  armLOver: 1,
+  yaw: 1,
+  look: 0.1,
+  bow: 0.3,
+  crouch: 0.24,
+  turn: -4,
+};
+const SET = SIDE_ON(hands([129, 188], [135, 188]), 0.9);
+
 type Wound = { lasts: number; balanced: Partial<Pose>; keys: (balanced: Partial<Pose>) => Key[] };
 const WOUND: Record<WindUp, Wound> = {
   // Facing the batter, a step back, the hands up over the face, then a turn side on and the
@@ -914,17 +927,42 @@ const WOUND: Record<WindUp, Wound> = {
       [1, balanced, smooth],
     ],
   },
-  // With a runner on: side on from the start, hands at the belt, a look over at the runner,
-  // and a slide of the front foot with no lift to speak of.
+  // With a runner on, there is no wind-up. Side on from the start and leaning in for the
+  // sign, then up straight with the hands together, which is coming set, a look over at the
+  // runner, and a short lift of the knee.
   stretch: {
-    lasts: 1050,
-    balanced: { ...SIDE_ON(hands([130, 198], [136, 198])), hipL: -26, kneeL: 30, crouch: 0.08 },
+    lasts: 1550,
+    balanced: {
+      ...SIDE_ON(hands([130, 190], [136, 190])),
+      ...KNEE(64, 74),
+      turn: -2,
+      tall: 1.01,
+    },
     keys: (balanced) => [
       [0, {}],
-      [0.26, SIDE_ON(hands([128, 204], [134, 204])), smooth],
-      [0.5, { ...SIDE_ON(hands([128, 204], [134, 204])), look: 0.8, head: 2 }, smooth],
-      [0.7, SIDE_ON(hands([128, 204], [134, 204])), smooth],
-      [1, balanced, settling],
+      [0.16, SIGN, smooth],
+      [0.29, SIGN, steady],
+      // The throwing hand comes round by the hip on its way up to the glove.
+      [
+        0.36,
+        {
+          ...hands([139, 216], [118, 222]),
+          armLOver: 1,
+          yaw: 0.95,
+          look: 0.1,
+          bow: 0.14,
+          crouch: 0.1,
+          turn: -2,
+        },
+        gathering,
+      ],
+      [0.45, { ...SET, tall: 1.03 }, settling],
+      [0.51, SET, smooth],
+      [0.6, { ...SET, look: 0.8, head: 2 }, smooth],
+      [0.7, SET, smooth],
+      [0.77, SET, steady],
+      [0.94, { ...balanced, ...KNEE(72, 78), tall: 1.03 }, settling],
+      [1, balanced, smooth],
     ],
   },
   // Everything bigger: the hands right up, a long lean back, and the knee up past the belt.

@@ -321,10 +321,35 @@ test('there are five wind-ups, each its own length, and each ends balanced somew
   expect(at('wind-up', 1, 'over', { windup: 'high-kick' }).hipL).toBeLessThan(
     at('wind-up', 1, 'over', { windup: 'classic' }).hipL - 20,
   );
-  // The stretch starts side on and looks over at the runner. The classic starts face on.
-  expect(at('wind-up', 0.3, 'over', { windup: 'stretch' }).yaw).toBeGreaterThan(0.8);
+  // The classic starts face on. The stretch is side on from the start.
   expect(at('wind-up', 0.3, 'over', { windup: 'classic' }).yaw).toBe(0);
-  expect(at('wind-up', 0.5, 'over', { windup: 'stretch' }).look).toBeGreaterThan(0.7);
+  expect(at('wind-up', 0.2, 'over', { windup: 'stretch' }).yaw).toBeGreaterThan(0.8);
+});
+
+test('the stretch takes the sign, comes set, looks at the runner and lifts the knee a little', () => {
+  const stretch = (share: number) => at('wind-up', share, 'over', { windup: 'stretch' });
+  // Leaning in for the sign, side on: the glove down in front and the ball behind the back.
+  const sign = stretch(0.22);
+  expect(sign.yaw).toBeGreaterThan(0.8);
+  expect(sign.bow).toBeGreaterThan(0.2);
+  expect(sign.handLX).toBeGreaterThan(135);
+  expect(sign.handRX).toBeLessThan(105);
+  // Set: up straight and still, the hands together at the chest.
+  for (const share of [0.51, 0.7, 0.77]) {
+    const set = stretch(share);
+    expect(set.bow).toBe(0);
+    expect(Math.abs(set.handLX - set.handRX)).toBeLessThan(10);
+    expect(set.handLY).toBeLessThan(195);
+    expect(set.hipL).toBe(0);
+  }
+  // The look is over at the runner and back again while the body stays where it is.
+  expect(stretch(0.6).look).toBeGreaterThan(0.7);
+  expect(stretch(0.7).look).toBeLessThan(0.2);
+  // The knee comes up in front, and not as far as it does in a full wind-up.
+  const balanced = stretch(1);
+  expect(balanced.legLOver).toBe(1);
+  expect(balanced.hipL).toBeLessThan(-50);
+  expect(balanced.hipL).toBeGreaterThan(at('wind-up', 1, 'over', { windup: 'classic' }).hipL + 10);
 });
 
 test('a move that has a feeling says which, and when', () => {
