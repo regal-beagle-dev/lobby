@@ -24,6 +24,17 @@ const STYLES: Style[] = [
   ...STANCES.map((stance) => ({ ...USUAL, stance })),
   ...WINDUPS.flatMap((windup) => SLOTS.map((slot) => ({ ...USUAL, windup, slot }))),
 ];
+// The ways a move can differ: a stance only matters at the plate, a wind-up on the mound.
+const waysOf = (name: string): Style[] =>
+  ['bat', 'swing', 'bunt'].includes(name)
+    ? STANCES.map((stance) => ({ ...USUAL, stance }))
+    : name === 'wind-up'
+      ? WINDUPS.map((windup) => ({ ...USUAL, windup }))
+      : name === 'pitch'
+        ? WINDUPS.flatMap((windup) => SLOTS.map((slot) => ({ ...USUAL, windup, slot })))
+        : name === 'throw'
+          ? SLOTS.map((slot) => ({ ...USUAL, slot }))
+          : [USUAL];
 const moments = (steps: number) => Array.from({ length: steps + 1 }, (_, step) => step / steps);
 // The same pose, give or take the rounding of a sum.
 const same = (pose: Pose, other: Pose) => {
@@ -73,20 +84,23 @@ test('every move the contract names is there, and nothing else answers to a name
 });
 
 test('a move is a whole pose of real numbers at every moment, for every way of throwing', () => {
-  for (const move of Object.values(MOVES)) {
+  const whole = [...CHANNELS].sort().join();
+  for (const [name, move] of Object.entries(MOVES)) {
+    // Every way there is, whether or not it matters to this move: none may break it.
     for (const style of STYLES) {
-      for (const share of moments(40)) {
+      const wrong = moments(40).filter((share) => {
         const pose = move.at(share, style);
-        expect(Object.keys(pose).sort()).toEqual([...CHANNELS].sort());
-        for (const channel of CHANNELS) expect(Number.isFinite(pose[channel])).toBe(true);
-      }
+        const real = CHANNELS.every((channel) => Number.isFinite(pose[channel]));
+        return !real || Object.keys(pose).sort().join() !== whole;
+      });
+      expect(wrong, `${name} as ${JSON.stringify(style)}`).toEqual([]);
     }
   }
 });
 
 test('nothing jumps: from one moment to the next every part of a pose has moved only a little', () => {
   for (const [name, move] of Object.entries(MOVES)) {
-    for (const style of STYLES) {
+    for (const style of waysOf(name)) {
       let worst = 0;
       let before = move.at(0, style);
       for (const share of moments(400)) {
@@ -407,7 +421,7 @@ const worstElbowJump = (poses: Pose[], both: boolean) => {
 
 test('no arm flops: in every move, every way, an elbow never jumps from one side to the other', () => {
   for (const [name, move] of Object.entries(MOVES)) {
-    for (const style of STYLES) {
+    for (const style of waysOf(name)) {
       // Twice round, so a move that keeps going is checked where it starts again.
       const poses = [...moments(400), ...moments(400)].map((share) => move.at(share, style));
       const once = move.loops ? poses : poses.slice(0, 401);
