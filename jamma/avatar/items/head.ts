@@ -1,5 +1,6 @@
 import type { Art } from '../item';
 import { circle, dot, ellipse, filled, star, stroke } from '../shapes';
+import { onFace } from './face';
 
 // A cap's crown, with its seams and the button on top. Which way its peak points is the
 // difference between the three caps.
@@ -39,7 +40,8 @@ export const head: Record<string, Art> = {
   'head.cap': {
     color: '#d62828',
     coversHair: true,
-    front: crown + peak,
+    // The peak goes round with the face, so on a head seen from the side it sticks out in front.
+    front: crown + onFace(120, peak, 86, true),
     // From behind a cap shows its strap, and one worn backwards shows its peak.
     rear: crown + strap,
   },

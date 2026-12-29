@@ -319,6 +319,74 @@ test('a figure turns to the side: a profile, with one eye, an ear, and a walk th
   await expect(eye(142)).not.toHaveAttribute('display', 'none');
 });
 
+test('a figure has a bat and a ball of its own, by name, and a glove for its other hand', async ({
+  page,
+}) => {
+  await stand(page);
+  const drawn = page.locator('svg.jamma-figure');
+  const plain = await drawn.innerHTML();
+
+  expect(await page.evaluate(() => [...window.jamma.things])).toEqual(['bat', 'ball']);
+  await page.evaluate(() => window.figure.hold('bat'));
+  expect(await drawn.innerHTML()).toContain('#d9a05b');
+  await page.evaluate(() => window.figure.hold('ball'));
+  expect(await drawn.innerHTML()).not.toContain('#d9a05b');
+  await page.evaluate(() => window.figure.hold(null));
+  expect(await drawn.innerHTML()).toBe(plain);
+
+  // The glove is leather unless a game gives it a team's color, and it is on the hand that
+  // doesn't throw: the left for a right-hander, and the right for a left-hander.
+  const glove = async () => {
+    await nextFrame(page);
+    return page.evaluate(() => {
+      const mitt = [...document.querySelectorAll('svg.jamma-figure > g')].find((g) =>
+        g.innerHTML.includes('M-18 5'),
+      );
+      const box = mitt?.getBoundingClientRect();
+      const all = document.querySelector('svg.jamma-figure')?.getBoundingClientRect();
+      return box && all
+        ? { left: box.x + box.width / 2 < all.x + all.width / 2, html: mitt?.innerHTML }
+        : null;
+    });
+  };
+  await page.evaluate(() => window.figure.glove(true));
+  expect((await glove())?.html).toContain('#a9652c');
+  expect((await glove())?.left).toBe(true);
+  await page.evaluate(() => {
+    window.figure.glove('#12ab34');
+    window.figure.pose('idle', { hand: 'left', over: 0 });
+  });
+  expect((await glove())?.html).toContain('#12ab34');
+  expect((await glove())?.left).toBe(false);
+  await page.evaluate(() => window.figure.glove(false));
+  expect(await glove()).toBeNull();
+});
+
+test('a game is told when the ball leaves the hand, and where the hand is then', async ({
+  page,
+}) => {
+  await stand(page);
+
+  const thrown = await page.evaluate(async () => {
+    const seen: { x: number; y: number; after: number }[] = [];
+    const began = performance.now();
+    await window.figure.play('throw', {
+      when: {
+        release: () =>
+          seen.push({ ...window.figure.at('hand-right'), after: performance.now() - began }),
+      },
+    });
+    return { seen, took: performance.now() - began };
+  });
+
+  expect(thrown.seen).toHaveLength(1);
+  // A little under half way through, with the hand up and out to the throwing side.
+  expect(thrown.seen[0]?.after).toBeGreaterThan(200);
+  expect(thrown.seen[0]?.after).toBeLessThan(thrown.took);
+  expect(thrown.seen[0]?.x).toBeGreaterThan(150);
+  expect(thrown.seen[0]?.y).toBeLessThan(170);
+});
+
 test('a figure that is stopped stays where it is', async ({ page }) => {
   await stand(page);
 

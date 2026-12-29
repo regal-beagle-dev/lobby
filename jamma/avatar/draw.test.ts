@@ -364,3 +364,15 @@ test('everything on the face says where it is, so a head that turns can carry it
   expect(places).toEqual(expect.arrayContaining(['98', '142', '82', '158', '120']));
   expect(places.filter((place) => place === '120').length).toBeGreaterThanOrEqual(4);
 });
+
+test('a cap’s peak is on the face, so it comes round with a head that turns and sticks out in front', () => {
+  const capped = picture({ head: { item: 'head.cap' } });
+
+  expect(capped).toContain(
+    '<g class="jamma-on-face" data-at="120" data-down="86" data-out="1"><path d="M62 72',
+  );
+  // Seen from behind there is no peak to turn.
+  expect(picture({ head: { item: 'head.cap' } }, { facing: 'away' })).not.toContain(
+    'data-down="86"',
+  );
+});

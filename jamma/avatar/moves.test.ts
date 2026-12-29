@@ -58,6 +58,11 @@ const PROMISED = [
   'pitch',
   'throw',
   'catch',
+  'catch-high',
+  'scoop',
+  'slide',
+  'fist-pump',
+  'clap',
 ];
 
 test('every move the contract names is there, and nothing else answers to a name', () => {
@@ -99,7 +104,14 @@ test('nothing jumps: from one moment to the next every part of a pose has moved 
 test('a move that keeps going ends each time round exactly where it began', () => {
   const looping = Object.entries(MOVES).filter(([, move]) => move.loops);
 
-  expect(looping.map(([name]) => name).sort()).toEqual(['bat', 'idle', 'ready', 'run', 'walk']);
+  expect(looping.map(([name]) => name).sort()).toEqual([
+    'bat',
+    'clap',
+    'idle',
+    'ready',
+    'run',
+    'walk',
+  ]);
   for (const [, move] of looping) {
     for (const style of STYLES) {
       const first = move.at(0, style);
@@ -195,6 +207,19 @@ test('after the ball is gone the throwing hand comes down across the body', () =
       expect(hand.x).toBeLessThan(120);
       expect(hand.y).toBeGreaterThan(220);
     }
+  }
+});
+
+test('every catch is with the glove hand, and ends with both hands at the chest, ready to throw', () => {
+  const glove = (name: string, share: number) => pointOf(stance(at(name, share)), 'hand-left');
+  // A throw is met out in front. A fly ball is met up beside the head. A grounder, at the grass.
+  expect(glove('catch', 0.3).x).toBeLessThan(100);
+  expect(glove('catch-high', 0.5).y).toBeLessThan(140);
+  expect(glove('scoop', 0.5).y).toBeGreaterThan(262);
+  expect(at('scoop', 0.5).bow).toBeGreaterThan(0.8);
+  for (const name of ['catch', 'catch-high', 'scoop']) {
+    expect(at(name, 1)).toEqual(at('catch', 1));
+    expect(Object.keys(MOVES[name]?.marks ?? {})).toEqual(['caught']);
   }
 });
 
@@ -341,16 +366,20 @@ test('walking and running sideways swing the legs past each other and bend the k
   for (const name of ['walk', 'run']) {
     const side = MOVES[name]?.side;
     if (!side) throw new Error(`${name} has no way of going sideways`);
-    const back = side(0.25, USUAL);
-    const forward = side(0.75, USUAL);
+    const back = side(0, USUAL);
+    const forward = side(0.5, USUAL);
     expect(back.yaw).toBeGreaterThan(0.9);
     expect(back.hipL).toBeGreaterThan(15);
     expect(forward.hipL).toBeLessThan(-15);
     // The near leg bends as it comes through, and the far one as it does.
-    expect(side(0.5, USUAL).kneeL).toBeGreaterThan(20);
-    expect(side(0, USUAL).kneeR).toBeLessThan(-20);
-    for (const channel of CHANNELS)
+    expect(side(0.25, USUAL).kneeL).toBeGreaterThan(20);
+    expect(side(0.75, USUAL).kneeR).toBeLessThan(-20);
+    // Each foot is down again when the walk seen from the front puts it down.
+    expect(side(0.5, USUAL).kneeL).toBeCloseTo(0, 6);
+    expect(side(1, USUAL).kneeR).toBeCloseTo(0, 6);
+    for (const channel of CHANNELS) {
       expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
+    }
   }
 });
 
@@ -398,4 +427,41 @@ test('a hand resting where an arm could bend either way doesn’t make it flop',
   // Leaning back, the back hand is just below and outside its own shoulder.
   const waiting = moments(400).map((share) => at('bat', share, 'over', { stance: 'lean-back' }));
   expect(worstElbowJump(waiting, true)).toBeLessThan(2);
+});
+
+test('a move says the moments a game can hang something on, each a share of the way through', () => {
+  const marks = (name: string) => MOVES[name]?.marks;
+  expect(marks('pitch')).toEqual({ release: 0.45 });
+  expect(marks('throw')).toEqual({ release: 0.45 });
+  expect(marks('swing')).toEqual({ contact: 0.4 });
+  expect(marks('walk')).toEqual({ step: [0.5, 1] });
+  expect(marks('run')).toEqual(marks('walk'));
+  expect(marks('jump')).toEqual({ off: 0.3, land: 0.78 });
+  for (const move of Object.values(MOVES)) {
+    for (const at of Object.values(move.marks ?? {}).flat()) {
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThanOrEqual(1);
+    }
+  }
+  // The ball leaves as the arm comes through its slot, and a foot comes down flat.
+  expect(at('walk', 0.5).stepL).toBeCloseTo(0, 6);
+  expect(at('jump', 0.78).y).toBeCloseTo(0, 6);
+});
+
+test('a slide ends down on the ground, side on, and stays there', () => {
+  const down = stance(at('slide', 1));
+
+  expect(at('slide', 1).yaw).toBeGreaterThan(0.8);
+  expect(pointOf(down, 'chest').y).toBeGreaterThan(215);
+  expect(pointOf(down, 'head').x).toBeLessThan(pointOf(down, 'foot-left').x - 40);
+  expect(at('slide', 1)).not.toEqual(REST);
+});
+
+test('a pitch and a throw end bent right over, and a slump hangs its head', () => {
+  for (const name of ['pitch', 'throw']) {
+    expect(at(name, 0.62).bow).toBeGreaterThan(0.5);
+    expect(at(name, 0.36).bow).toBe(0);
+  }
+  expect(at('slump', 1).bow).toBeGreaterThan(0.2);
+  expect(at('ready', 0).bow).toBeGreaterThan(0.3);
 });

@@ -31,9 +31,11 @@ test('jamma has the calls the contract gives a game so far', () => {
     'stances',
     'start',
     'stop',
+    'things',
     'windups',
   ]);
-  const { moves, stances, windups, moods, ...calls } = jamma;
+  const { moves, stances, windups, moods, things, ...calls } = jamma;
+  expect(things).toEqual(['bat', 'ball']);
   expect(stances).toContain('squat');
   expect(windups).toContain('high-kick');
   expect(moods).toContain('glad');
