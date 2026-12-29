@@ -345,6 +345,59 @@ test('what a kid practices is theirs, and every math game is handed it', async (
   expect(largest(siblings.sums)).toBeGreaterThan(10);
 });
 
+test('a kid who can’t read yet gets counting, no clock, two answers and a voice', async ({
+  page,
+}) => {
+  await openAsNewDevice(page, game);
+  const kid = await addPlayer(page);
+  const handed = () =>
+    page.evaluate(async () => {
+      const math = await window.jamma.math();
+      return {
+        skills: math.skills.map((each) => each.skill),
+        clock: math.clock,
+        aloud: math.aloud,
+        counting: Array.from({ length: 30 }, () => math.ask('math.count')),
+        fives: math.ask('math.multiply', { tables: [5] }),
+      };
+    });
+
+  await page.goto('/grown-ups#learning');
+  await unlock(page);
+  await expect(page.getByRole('heading', { name: 'How questions are asked' })).toBeVisible();
+  await forWho(page, kid.nickname).click();
+  await saved(page, () => choice(page, 'Counting', 'on').click());
+  await saved(page, () => choice(page, 'Counting: up to', '5').click());
+  await saved(page, () => choice(page, 'Read questions aloud', 'on').click());
+  await saved(page, () => choice(page, 'Time the answers', 'off').click());
+  await saved(page, () => choice(page, 'Answers to choose from', '2').click());
+  await saved(page, () => choice(page, 'Multiplying', 'off').click());
+
+  await page.goto(game);
+  await pick(page, kid.nickname);
+  const theirs = await handed();
+  expect(theirs.skills[0]).toBe('math.count');
+  expect(theirs.skills).not.toContain('math.multiply');
+  expect(theirs.clock).toBe(false);
+  expect(theirs.aloud).toBe(true);
+  for (const asked of theirs.counting) {
+    expect(asked?.choices).toHaveLength(2);
+    expect(asked?.count).toBeLessThanOrEqual(5);
+    expect(asked?.question).toBe(Array(asked?.count).fill('●').join(' '));
+    expect(asked?.say).toBe('How many?');
+  }
+  // A game asking for a table they don't practice is told so.
+  expect(theirs.fives).toBeNull();
+
+  // Nobody else was changed: counting ships off, with a clock and four answers.
+  await page.getByRole('button', { name: 'Stop' }).click();
+  const everyones = await handed();
+  expect(everyones.skills).not.toContain('math.count');
+  expect(everyones.clock).toBe(true);
+  expect(everyones.aloud).toBe(false);
+  expect(everyones.fives?.choices).toHaveLength(4);
+});
+
 test('plus and minus change a number, and a run of presses is saved once', async ({ page }, {
   project,
 }) => {

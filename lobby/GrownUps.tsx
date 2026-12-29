@@ -2,7 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
 import { slotOf } from '../jamma/avatar/items';
-import { FACTS } from '../jamma/math';
+import { FACTS, LEARNING } from '../jamma/math';
 import { PAY } from '../jamma/points';
 import {
   fetchChanged,
@@ -279,7 +279,13 @@ function Desk({ by, games, players, first, onLock }: DeskProps) {
               : 'What everyone practices, unless a player has their own.'}{' '}
             Every math game asks these facts.
           </p>
-          {ready && <ul className="dials">{FACTS.map((setting) => dial(setting))}</ul>}
+          {ready &&
+            LEARNING.map((group) => (
+              <div className="group" key={group.name}>
+                <h2>{group.name}</h2>
+                <ul className="dials">{group.settings.map((setting) => dial(setting))}</ul>
+              </div>
+            ))}
           {ready && setHere.length > 0 && (
             <button
               type="button"
