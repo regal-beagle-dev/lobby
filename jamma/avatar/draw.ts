@@ -10,7 +10,7 @@
 import { isColor, turned } from './colors';
 import type { Item } from './item';
 import { itemCalled, slotOf } from './items';
-import { BRIM, HEIGHT, LINE, SLOTS, type Slot, WIDTH } from './rig';
+import { BRIM, HEIGHT, HOME, LIMBS, LINE, type Part, SLOTS, type Slot, WIDTH } from './rig';
 
 /** Nobody is drawn with no body, no face or no clothes: these stand in for a slot left empty. */
 export const PLAIN: Partial<Record<Slot, string>> = {
@@ -29,6 +29,24 @@ export type Drawing = {
   label?: string;
   /** How big the picture says it is, for an image. An element is sized by its page. */
   size?: { width: number; height: number };
+};
+
+/**
+ * The picture is drawn a group at a time, from the back to the front: what hangs behind the
+ * character, each leg, each arm, the trunk, the head, and what the hand holds.
+ */
+export const GROUPS = ['back', 'legL', 'legR', 'armL', 'armR', 'trunk', 'head', 'held'] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** One run of drawing that moves as a piece: the art, and the part of the body it is on. */
+export type Layer = { group: Group; part: Part; art: string };
+
+export type Dressed = {
+  /** What the layers refer to, such as the clip that hides hair under a hat. */
+  defs: string;
+  layers: Layer[];
+  /** The color of the body, for a hand drawn over something it holds. */
+  skin: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -57,8 +75,13 @@ const painted = (art: string, tint: string, skin: string) =>
 // another.
 let pictures = 0;
 
-/** The whole picture, as the text of one `<svg>` element. */
-export function picture(avatar: unknown, { view, label, size }: Drawing = {}): string {
+const TRUNK: readonly Part[] = ['torso', 'pelvis'];
+
+/**
+ * Everything an avatar wears, as layers from the back of the picture to the front. Each is
+ * drawn where it sits on the character standing at rest, and belongs to one part of the body.
+ */
+export function dressed(avatar: unknown): Dressed {
   const worn = new Map<Slot, Worn>();
   for (const slot of SLOTS) {
     const found = wornIn(avatar, slot);
@@ -75,14 +98,59 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
   pictures += 1;
   const clip = `jamma-under-hat-${pictures}`;
 
-  const layer = (slot: Slot, side: 'back' | 'front' | 'over') => {
+  // A boot that goes on over the trousers is drawn after them.
+  const order: Slot[] = [...SLOTS];
+  if (worn.get('feet')?.item.overTrousers) {
+    order.splice(order.indexOf('feet'), 1);
+    order.splice(order.indexOf('bottom') + 1, 0, 'feet');
+  }
+
+  const layers: Layer[] = [];
+  const add = (group: Group, part: Part, slot: Slot, art: string | undefined) => {
     const found = worn.get(slot);
-    const art = found?.item[side];
-    if (!found || !art) return '';
+    if (!found || !art) return;
     const drawn = painted(art, found.tint, skin);
-    return slot === 'hair' && underHat ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn;
+    layers.push({
+      group,
+      part,
+      art: slot === 'hair' && underHat ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn,
+    });
+  };
+  // What an item puts on these parts: every outline first, then every color, so two lengths
+  // of a limb meet with no line across the joint.
+  const pieces = (group: Group, slot: Slot, parts: readonly Part[]) => {
+    const on = worn.get(slot)?.item.parts;
+    if (!on) return;
+    for (const part of parts) add(group, part, slot, on[part]?.outline);
+    for (const part of parts) add(group, part, slot, on[part]?.fill);
   };
 
+  for (const slot of order) add('back', HOME[slot], slot, worn.get(slot)?.item.back);
+  for (const limb of LIMBS) {
+    for (const slot of order) pieces(limb, slot, [`${limb}.upper`, `${limb}.lower`]);
+  }
+  for (const slot of order) {
+    pieces('trunk', slot, TRUNK);
+    if (TRUNK.includes(HOME[slot])) add('trunk', HOME[slot], slot, worn.get(slot)?.item.front);
+  }
+  for (const slot of order) {
+    pieces('head', slot, ['head']);
+    if (HOME[slot] === 'head') add('head', 'head', slot, worn.get(slot)?.item.front);
+  }
+  add('held', HOME.hand, 'hand', worn.get('hand')?.item.front);
+
+  return {
+    defs: underHat
+      ? `<clipPath id="${clip}"><rect x="0" y="${brim}" width="${WIDTH}" height="${HEIGHT - brim}"/></clipPath>`
+      : '',
+    layers,
+    skin,
+  };
+}
+
+/** The whole picture, as the text of one `<svg>` element. */
+export function picture(avatar: unknown, { view, label, size }: Drawing = {}): string {
+  const { defs, layers } = dressed(avatar);
   const says = label
     ? ` role="img" aria-label="${label.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')}"`
     : ' aria-hidden="true"';
@@ -90,14 +158,8 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view ?? `0 0 ${WIDTH} ${HEIGHT}`}"` +
     (size ? ` width="${size.width}" height="${size.height}"` : '') +
     `${says}>` +
-    (underHat
-      ? `<clipPath id="${clip}"><rect x="0" y="${brim}" width="${WIDTH}" height="${HEIGHT - brim}"/></clipPath>`
-      : '') +
-    SLOTS.map((slot) => layer(slot, 'back')).join('') +
-    // What goes over the bottoms comes straight after them: a tall boot's leg, over trousers.
-    SLOTS.map(
-      (slot) => layer(slot, 'front') + (slot === 'bottom' ? layer('feet', 'over') : ''),
-    ).join('') +
+    defs +
+    layers.map((layer) => layer.art).join('') +
     '</svg>'
   );
 }

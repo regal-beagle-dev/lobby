@@ -48,14 +48,74 @@ export const LINE = '#1d2136';
 /** Where a hat's brim sits. Hair above it is hidden under a hat that covers the hair. */
 export const BRIM = 74;
 
-// The limbs, as the lines they are drawn along. Clothes follow the same lines.
-export const ARM_LEFT = 'M86 172 L64 220';
-export const ARM_RIGHT = 'M154 172 L176 220';
-export const LEG_LEFT = 'M106 232 V284';
-export const LEG_RIGHT = 'M134 232 V284';
+/**
+ * The parts of the body, each one stiff piece that moves as a whole. A limb is two of them,
+ * meeting at an elbow or a knee. `L` is the side on the left of the picture.
+ */
+export const PARTS = [
+  'head',
+  'torso',
+  'pelvis',
+  'armL.upper',
+  'armL.lower',
+  'armR.upper',
+  'armR.lower',
+  'legL.upper',
+  'legL.lower',
+  'legR.upper',
+  'legR.lower',
+] as const;
+
+export type Part = (typeof PARTS)[number];
+
+/** The limbs, in the order they are drawn: legs, then arms. */
+export const LIMBS = ['legL', 'legR', 'armL', 'armR'] as const;
+export type Limb = (typeof LIMBS)[number];
+
+export type Point = { x: number; y: number };
+
+/**
+ * Where each joint is on the canvas while the character stands at rest. A limb is drawn
+ * along the lines between its joints, and clothes follow the same lines.
+ */
+export const JOINTS = {
+  ground: { x: 120, y: 300 },
+  waist: { x: 120, y: 232 },
+  neck: { x: 120, y: 152 },
+  shoulderL: { x: 86, y: 172 },
+  elbowL: { x: 75, y: 196 },
+  handL: { x: 64, y: 220 },
+  shoulderR: { x: 154, y: 172 },
+  elbowR: { x: 165, y: 196 },
+  handR: { x: 176, y: 220 },
+  hipL: { x: 106, y: 232 },
+  kneeL: { x: 106, y: 258 },
+  footL: { x: 106, y: 284 },
+  hipR: { x: 134, y: 232 },
+  kneeR: { x: 134, y: 258 },
+  footR: { x: 134, y: 284 },
+} as const satisfies Record<string, Point>;
+
+export type Joint = keyof typeof JOINTS;
+
+/** The part of the body each slot's own drawing is on, and moves with. */
+export const HOME: Record<Slot, Part> = {
+  body: 'torso',
+  socks: 'pelvis',
+  feet: 'pelvis',
+  bottom: 'pelvis',
+  top: 'torso',
+  waist: 'pelvis',
+  face: 'head',
+  beard: 'head',
+  hair: 'head',
+  eyes: 'head',
+  head: 'head',
+  hand: 'armR.lower',
+};
 
 /** The torso, from the shoulders to a hem at this height. */
 export const torso = (hem: number) => `M82 180 Q82 150 110 150 H130 Q158 150 158 180 V${hem} H82 Z`;
 
 /** The hand that holds things. */
-export const GRIP = { x: 176, y: 220 };
+export const GRIP: Point = JOINTS.handR;

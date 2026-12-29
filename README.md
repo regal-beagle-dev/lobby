@@ -120,16 +120,22 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   an image's address, for a game that draws on a canvas or runs in an engine. A game never
   reads the avatar itself, so every game shows the same character.
   - Everything is drawn in code, as SVG, to one rig: `jamma/avatar/rig.ts` is the canvas,
-    the limbs and the order of the slots, and every item is drawn to fit it.
+    the parts of the body, its joints and the order of the slots, and every item is drawn to
+    fit the character standing at rest.
   - `jamma/avatar/items.json` is the list of items: each one's id, name and cost in points.
     A cost of 0 is free to everyone, and `null` can only be won or given. One marked
     `"hidden": true` ships out of sight: the dressing room doesn't offer it until a grown-up
     shows it, though a player who has it still sees it. The lobby serves that file as
     `/avatar/items.json`. How each item is drawn is in `jamma/avatar/items/`, under the same
     id.
-  - The slots are drawn in the rig's order, back to front. Socks go on over the legs and
-    under the shoes, and shoes under the trousers. A drawing can also have an `over`, which
-    is drawn after the trousers: the leg of a tall boot.
+  - The picture is drawn a group at a time, back to front: what hangs behind, each leg, each
+    arm, the trunk, the head, and what the hand holds. Within a group the slots go in the
+    rig's order: socks over the legs and under the shoes, shoes under the trousers. A boot
+    marked `overTrousers` is drawn after them.
+  - An item's `front` is on its slot's own part of the body. What it puts on a limb is in
+    `parts`, a piece for each length: a sleeve on the upper arm and one on the forearm. A
+    piece is an outline and a fill, and a limb's outlines are all drawn before its fills, so
+    an elbow or a knee has no line across it however it bends.
   - A new item is a line in the list and a drawing under the same id. A test fails if
     either is missing. An id is never renamed, because players keep what they wear.
   - A player with nothing on is the plain character. An item the list doesn't have, or a

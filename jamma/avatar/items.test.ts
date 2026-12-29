@@ -55,7 +55,8 @@ test('in each slot the free things come first, ahead of what has to be earned', 
 test('an item’s art names only the colors a picture fills in', () => {
   const known = ['{tint}', '{shade}', '{light}', '{skin}', '{line}'];
   for (const item of items) {
-    const art = (item.back ?? '') + item.front;
+    const pieces = Object.values(item.parts ?? {}).map((piece) => piece.outline + piece.fill);
+    const art = (item.back ?? '') + item.front + pieces.join('');
     for (const word of art.match(/\{[^}]*\}/g) ?? []) expect(known).toContain(word);
     if (item.color === undefined) expect(art).not.toMatch(/\{(tint|shade|light)\}/);
     else expect(isColor(item.color)).toBe(true);
@@ -112,4 +113,13 @@ test('a mustache or a beard is a slot, with a few of each in it', () => {
     'Goatee',
     'Full beard',
   ]);
+});
+
+test('whatever goes on a limb is drawn for both sides of the body', () => {
+  for (const item of items) {
+    const on = Object.keys(item.parts ?? {});
+    for (const part of on.filter((name) => name.includes('L.'))) {
+      expect(on).toContain(part.replace('L.', 'R.'));
+    }
+  }
 });
