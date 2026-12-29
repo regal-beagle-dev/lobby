@@ -65,14 +65,16 @@ export const head: Record<string, Art> = {
       ellipse(138, 13, 17, 6, '#d62828', 3) +
       circle(120, 13, 5, '#f2f4fb', 3),
   },
+  // A hat that sits on top of the head, with its brim above the forehead.
   'head.wizard-hat': {
     color: '#6a3fa0',
     coversHair: true,
+    brim: 58,
     front:
-      filled('M72 74 Q100 58 110 22 Q118 0 142 6 Q130 14 134 30 Q142 60 168 74 Z', '{tint}') +
-      ellipse(120, 76, 88, 14, '{shade}') +
-      filled(star(120, 50, 10), '#fcbf49', 2) +
-      dot(134, 30, 3, '#fcbf49'),
+      filled('M76 58 Q102 44 110 18 Q116 0 140 4 Q128 12 132 24 Q140 46 164 58 Z', '{tint}') +
+      ellipse(120, 60, 84, 13, '{shade}') +
+      filled(star(120, 38, 9), '#fcbf49', 2) +
+      dot(132, 24, 3, '#fcbf49'),
   },
   'head.pirate-hat': {
     color: '#20222e',
@@ -87,18 +89,18 @@ export const head: Record<string, Art> = {
   'head.crown': {
     color: '#fcbf49',
     front:
-      filled('M72 76 L62 30 L92 54 L120 20 L148 54 L178 30 L168 76 Z', '{tint}') +
-      stroke('M74 68 H166', '{shade}', 4) +
-      circle(92, 58, 5, '#d62828', 2) +
-      circle(120, 52, 6, '#3a86ff', 2) +
-      circle(148, 58, 5, '#37b877', 2),
+      filled('M76 56 L66 14 L94 36 L120 6 L146 36 L174 14 L164 56 Z', '{tint}') +
+      stroke('M78 48 H162', '{shade}', 4) +
+      circle(94, 40, 5, '#d62828', 2) +
+      circle(120, 34, 6, '#3a86ff', 2) +
+      circle(146, 40, 5, '#37b877', 2),
   },
   'head.party-hat': {
     color: '#ff5fa2',
     front:
-      filled('M84 64 L124 6 L158 62 Q122 76 84 64 Z', '{tint}') +
-      stroke('M100 42 Q118 50 140 36', '{light}', 5) +
-      stroke('M110 26 Q120 30 132 22', '{light}', 5) +
-      circle(124, 8, 9, '#fcbf49', 3),
+      filled('M90 50 L122 6 L152 48 Q121 60 90 50 Z', '{tint}') +
+      stroke('M103 34 Q119 41 138 30', '{light}', 5) +
+      stroke('M111 21 Q120 25 131 18', '{light}', 5) +
+      circle(122, 9, 7, '#fcbf49', 3),
   },
 };

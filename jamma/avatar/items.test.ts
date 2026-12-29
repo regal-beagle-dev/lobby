@@ -102,3 +102,14 @@ test('everything on the list has been drawn, and everything drawn is on the list
   expect(list.items.map((listed) => listed.id).sort()).toEqual(Object.keys(art).sort());
   expect(items).toHaveLength(list.items.length);
 });
+
+test('a mustache or a beard is a slot, with a few of each in it', () => {
+  expect(itemsIn('beard').map((item) => item.name)).toEqual([
+    'Mustache',
+    'Pencil mustache',
+    'Handlebar mustache',
+    'Walrus mustache',
+    'Goatee',
+    'Full beard',
+  ]);
+});

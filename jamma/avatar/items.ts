@@ -7,6 +7,7 @@
 // drawn is in `items/`, under the same id.
 
 import type { Art, Item } from './item';
+import { beard } from './items/beard';
 import { body } from './items/body';
 import { bottom, feet, top, waist } from './items/clothes';
 import { eyes } from './items/eyes';
@@ -23,6 +24,7 @@ export const art: Record<string, Art> = {
   ...body,
   ...hair,
   ...face,
+  ...beard,
   ...top,
   ...bottom,
   ...socks,

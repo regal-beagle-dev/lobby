@@ -20,7 +20,7 @@ export const PLAIN: Partial<Record<Slot, string>> = {
   bottom: 'bottom.shorts',
 };
 
-type Worn = { item: Item; tint: string };
+type Worn = { item: Item; tint: string; chose: boolean };
 
 export type Drawing = {
   /** The part of the canvas to show, as `x y width height`. All of it unless given. */
@@ -42,7 +42,7 @@ function wornIn(avatar: unknown, slot: Slot): Worn | undefined {
   if (!item) return undefined;
   const chosen =
     known && item.color && isRecord(sent) && isColor(sent.color) ? sent.color : undefined;
-  return { item, tint: chosen ?? item.color ?? LINE };
+  return { item, tint: chosen ?? item.color ?? LINE, chose: chosen !== undefined };
 }
 
 const painted = (art: string, tint: string, skin: string) =>
@@ -65,7 +65,13 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
     if (found) worn.set(slot, found);
   }
   const skin = worn.get('body')?.tint ?? LINE;
-  const underHat = worn.get('head')?.item.coversHair === true;
+  // A mustache or a beard is the color of the hair, until the player gives it one of its own.
+  const beard = worn.get('beard');
+  const hair = worn.get('hair');
+  if (beard && hair && !beard.chose) beard.tint = hair.tint;
+  const hat = worn.get('head')?.item;
+  const underHat = hat?.coversHair === true;
+  const brim = hat?.brim ?? BRIM;
   pictures += 1;
   const clip = `jamma-under-hat-${pictures}`;
 
@@ -85,7 +91,7 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
     (size ? ` width="${size.width}" height="${size.height}"` : '') +
     `${says}>` +
     (underHat
-      ? `<clipPath id="${clip}"><rect x="0" y="${BRIM}" width="${WIDTH}" height="${HEIGHT - BRIM}"/></clipPath>`
+      ? `<clipPath id="${clip}"><rect x="0" y="${brim}" width="${WIDTH}" height="${HEIGHT - brim}"/></clipPath>`
       : '') +
     SLOTS.map((slot) => layer(slot, 'back')).join('') +
     // What goes over the bottoms comes straight after them: a tall boot's leg, over trousers.

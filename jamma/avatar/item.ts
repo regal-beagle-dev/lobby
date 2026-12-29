@@ -12,6 +12,8 @@ export type Art = {
   over?: string;
   /** A hat that hides the hair above its brim. */
   coversHair?: boolean;
+  /** How far down the canvas its brim sits, for a hat that sits higher than most. */
+  brim?: number;
 };
 
 /**

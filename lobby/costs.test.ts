@@ -92,8 +92,9 @@ test('a say on hiding that doesn’t fit is as if nothing was said', () => {
 test('everything new to unlock ships hidden, so a grown-up lets each one out', () => {
   const shipped = items.filter((item) => item.hidden).map((item) => item.id);
 
-  expect(shipped).toHaveLength(23);
+  expect(shipped).toHaveLength(29);
   for (const id of [
+    'beard.mustache',
     'top.zip-jacket',
     'bottom.slacks',
     'socks.high',

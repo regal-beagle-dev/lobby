@@ -20,6 +20,7 @@ export const RACKS = [
   { slot: 'body', name: 'Skin', view: VIEWS.body },
   { slot: 'hair', name: 'Hair', view: VIEWS.hair },
   { slot: 'face', name: 'Face', view: VIEWS.face },
+  { slot: 'beard', name: 'Beard', view: VIEWS.beard },
   { slot: 'top', name: 'Top', view: VIEWS.top },
   { slot: 'bottom', name: 'Bottom', view: VIEWS.bottom },
   { slot: 'socks', name: 'Socks', view: VIEWS.socks },
@@ -40,7 +41,7 @@ export const comesOff = (slot: Slot): boolean => PLAIN[slot] === undefined;
 
 /** The colors a rack offers. Any other color can still be chosen. */
 export const colorsFor = (slot: Slot): readonly string[] =>
-  slot === 'body' ? SKIN : slot === 'hair' ? HAIR : BRIGHT;
+  slot === 'body' ? SKIN : slot === 'hair' || slot === 'beard' ? HAIR : BRIGHT;
 
 /** Whether a player can wear it: it is free, or it is among what they have. */
 export const canWear = (item: Item, theirs: ReadonlySet<string>): boolean =>
