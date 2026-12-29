@@ -8,8 +8,12 @@ export type Art = {
   back?: string;
   /** Drawn in its slot's turn. */
   front: string;
+  /** Drawn over the bottoms, and under the top: the leg of a tall boot. */
+  over?: string;
   /** A hat that hides the hair above its brim. */
   coversHair?: boolean;
+  /** How far down the canvas its brim sits, for a hat that sits higher than most. */
+  brim?: number;
 };
 
 /**
@@ -24,4 +28,6 @@ export type Item = Art & {
   name: string;
   /** In points. 0 is free to everyone, and null can't be bought: only won or given. */
   cost: number | null;
+  /** It ships out of sight, until a grown-up shows it. */
+  hidden?: boolean;
 };

@@ -1,6 +1,14 @@
 import type { Art } from '../item';
 import { circle, dot, ellipse, filled, star, stroke } from '../shapes';
 
+// A cap's crown, with its seams and the button on top. Which way its peak points is the
+// difference between the three caps.
+const crown =
+  filled('M60 78 C56 40 90 22 120 22 C150 22 184 40 180 78 Z', '{tint}') +
+  stroke('M120 24 V72 M92 30 Q80 52 79 76 M148 30 Q160 52 161 76', '{shade}', 3) +
+  stroke('M76 46 Q88 32 104 28', '{light}', 5) +
+  circle(120, 23, 5, '{shade}', 3);
+
 // Hats. One that covers the hair sits down to the brim, and the hair above it is hidden.
 export const head: Record<string, Art> = {
   'head.beanie': {
@@ -23,9 +31,26 @@ export const head: Record<string, Art> = {
     color: '#d62828',
     coversHair: true,
     front:
-      filled('M60 78 C56 40 90 24 120 24 C150 24 184 40 180 78 Z', '{tint}') +
-      filled('M68 74 Q120 60 172 74 Q166 98 120 98 Q74 98 68 74 Z', '{shade}') +
-      circle(120, 25, 5, '{shade}', 3),
+      crown +
+      filled('M62 72 Q120 52 178 72 Q184 94 120 98 Q56 94 62 72 Z', '{shade}') +
+      stroke('M76 80 Q120 66 164 80', '{light}', 3),
+  },
+  'head.sideways-cap': {
+    color: '#3a86ff',
+    coversHair: true,
+    front:
+      filled('M168 56 Q212 48 226 68 Q210 88 170 80 Z', '{shade}') +
+      crown +
+      stroke('M62 76 Q120 66 178 76', '{shade}', 5),
+  },
+  'head.backwards-cap': {
+    color: '#37b877',
+    coversHair: true,
+    front:
+      crown +
+      filled('M100 80 Q100 56 120 56 Q140 56 140 80 Z', '{skin}', 3) +
+      stroke('M100 77 H140', '{shade}', 6) +
+      stroke('M62 76 Q82 70 98 77 M142 77 Q158 70 178 76', '{shade}', 5),
   },
   'head.propeller-cap': {
     color: '#3a86ff',
@@ -40,14 +65,16 @@ export const head: Record<string, Art> = {
       ellipse(138, 13, 17, 6, '#d62828', 3) +
       circle(120, 13, 5, '#f2f4fb', 3),
   },
+  // A hat that sits on top of the head, with its brim above the forehead.
   'head.wizard-hat': {
     color: '#6a3fa0',
     coversHair: true,
+    brim: 58,
     front:
-      filled('M72 74 Q100 58 110 22 Q118 0 142 6 Q130 14 134 30 Q142 60 168 74 Z', '{tint}') +
-      ellipse(120, 76, 88, 14, '{shade}') +
-      filled(star(120, 50, 10), '#fcbf49', 2) +
-      dot(134, 30, 3, '#fcbf49'),
+      filled('M76 58 Q102 44 110 18 Q116 0 140 4 Q128 12 132 24 Q140 46 164 58 Z', '{tint}') +
+      ellipse(120, 60, 84, 13, '{shade}') +
+      filled(star(120, 38, 9), '#fcbf49', 2) +
+      dot(132, 24, 3, '#fcbf49'),
   },
   'head.pirate-hat': {
     color: '#20222e',
@@ -62,18 +89,18 @@ export const head: Record<string, Art> = {
   'head.crown': {
     color: '#fcbf49',
     front:
-      filled('M72 76 L62 30 L92 54 L120 20 L148 54 L178 30 L168 76 Z', '{tint}') +
-      stroke('M74 68 H166', '{shade}', 4) +
-      circle(92, 58, 5, '#d62828', 2) +
-      circle(120, 52, 6, '#3a86ff', 2) +
-      circle(148, 58, 5, '#37b877', 2),
+      filled('M76 56 L66 14 L94 36 L120 6 L146 36 L174 14 L164 56 Z', '{tint}') +
+      stroke('M78 48 H162', '{shade}', 4) +
+      circle(94, 40, 5, '#d62828', 2) +
+      circle(120, 34, 6, '#3a86ff', 2) +
+      circle(146, 40, 5, '#37b877', 2),
   },
   'head.party-hat': {
     color: '#ff5fa2',
     front:
-      filled('M84 64 L124 6 L158 62 Q122 76 84 64 Z', '{tint}') +
-      stroke('M100 42 Q118 50 140 36', '{light}', 5) +
-      stroke('M110 26 Q120 30 132 22', '{light}', 5) +
-      circle(124, 8, 9, '#fcbf49', 3),
+      filled('M90 50 L122 6 L152 48 Q121 60 90 50 Z', '{tint}') +
+      stroke('M103 34 Q119 41 138 30', '{light}', 5) +
+      stroke('M111 21 Q120 25 131 18', '{light}', 5) +
+      circle(122, 9, 7, '#fcbf49', 3),
   },
 };

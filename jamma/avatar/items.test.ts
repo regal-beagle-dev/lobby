@@ -69,13 +69,47 @@ test('an item is found by its id, and nothing else is', () => {
   }
 });
 
-test('the list says each item’s id, name and cost, and nothing else', () => {
-  for (const listed of list.items) expect(Object.keys(listed)).toEqual(['id', 'name', 'cost']);
+test('the list says each item’s id, name and cost, whether it ships hidden, and nothing else', () => {
+  for (const listed of list.items) {
+    const said = Object.keys(listed);
+    expect(said.slice(0, 3)).toEqual(['id', 'name', 'cost']);
+    expect(said.slice(3)).toEqual('hidden' in listed ? ['hidden'] : []);
+  }
   expect(list.items).toContainEqual({ id: 'top.tee', name: 'T-shirt', cost: 0 });
   expect(list.items).toContainEqual({ id: 'head.party-hat', name: 'Party hat', cost: null });
+  expect(list.items).toContainEqual({ id: 'top.polo', name: 'Polo shirt', cost: 40, hidden: true });
+});
+
+test('only something to unlock ships hidden, so nobody starts without a thing they could wear', () => {
+  for (const listed of list.items) {
+    if ('hidden' in listed) {
+      expect(listed.hidden).toBe(true);
+      expect(listed.cost).not.toBe(0);
+    }
+  }
+});
+
+test('socks are a slot, with a few pairs in it', () => {
+  expect(itemsIn('socks').map((item) => item.id)).toEqual([
+    'socks.ankle',
+    'socks.mid',
+    'socks.high',
+    'socks.striped',
+  ]);
 });
 
 test('everything on the list has been drawn, and everything drawn is on the list', () => {
   expect(list.items.map((listed) => listed.id).sort()).toEqual(Object.keys(art).sort());
   expect(items).toHaveLength(list.items.length);
+});
+
+test('a mustache or a beard is a slot, with a few of each in it', () => {
+  expect(itemsIn('beard').map((item) => item.name)).toEqual([
+    'Mustache',
+    'Pencil mustache',
+    'Handlebar mustache',
+    'Walrus mustache',
+    'Goatee',
+    'Full beard',
+  ]);
 });

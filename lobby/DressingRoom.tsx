@@ -7,7 +7,7 @@ import { type Held, justWon, news } from '../jamma/held';
 import type { Values } from '../jamma/settings';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
-import { priced } from './costs';
+import { isHidden, priced } from './costs';
 import { whereToWin } from './games';
 import {
   canWear,
@@ -67,7 +67,16 @@ function Room({ player, held, wins, adjusted }: RoomProps) {
   const { change, saved, trouble, retry } = useSaving(player.id, setOutfit);
 
   const on = worn(outfit, slot);
-  const choices = itemsIn(slot).map((item) => priced(item, adjusted));
+  // A hidden item is out of sight until a grown-up shows it, except to a player who has it
+  // or has it on.
+  const offered = (where: Rack['slot']) =>
+    itemsIn(where).filter(
+      (item) =>
+        !isHidden(item, adjusted) || theirs.has(item.id) || worn(outfit, where)?.id === item.id,
+    );
+  const choices = offered(slot).map((item) => priced(item, adjusted));
+  // A rack with nothing on it to offer isn't shown: socks, while every pair is hidden.
+  const racks = RACKS.filter((each) => each.slot === 'body' || offered(each.slot).length > 0);
 
   return (
     <main className="dressing-room">
@@ -87,7 +96,7 @@ function Room({ player, held, wins, adjusted }: RoomProps) {
       </div>
 
       <div className="racks" role="tablist" aria-label="What to change">
-        {RACKS.map((each) => (
+        {racks.map((each) => (
           <button
             key={each.slot}
             type="button"
@@ -101,8 +110,9 @@ function Room({ player, held, wins, adjusted }: RoomProps) {
       </div>
 
       <section role="tabpanel" aria-label={rack.name}>
-        {/* One body is all there is so far, so its rack is only its colors. */}
-        {choices.length > 1 && (
+        {/* One body is all there is so far, so its rack is only its colors. A rack whose
+            things come off always has two choices: the thing, and nothing. */}
+        {(choices.length > 1 || comesOff(slot)) && (
           <ul className="rack">
             {comesOff(slot) && (
               <li>

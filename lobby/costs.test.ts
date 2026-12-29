@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { itemCalled, items } from '../jamma/avatar/items';
-import { COSTS, costOf, priced } from './costs';
+import { COSTS, costOf, HIDING, hidingOf, isHidden, priced } from './costs';
 
 const crown = itemCalled('head.crown');
 const tee = itemCalled('top.tee');
@@ -56,4 +56,52 @@ test('with nothing changed, or a cost that doesn’t fit, it costs what it shipp
 test('a cost set for an item that has none to change is ignored', () => {
   expect(priced(tee, { 'cost.top.tee': 50 })).toBe(tee);
   expect(priced(partyHat, { 'cost.head.party-hat': 50 })).toBe(partyHat);
+});
+
+const polo = itemCalled('top.polo');
+if (!polo) throw new Error('the list has lost an item these tests use');
+
+test('an item that isn’t free from the start can be hidden, and a free one can’t', () => {
+  expect(hidingOf(polo)).toEqual({
+    key: 'hidden.top.polo',
+    name: 'Polo shirt',
+    choices: ['yes', 'no'],
+    default: 'yes',
+  });
+  expect(hidingOf(crown)?.default).toBe('no');
+  expect(hidingOf(partyHat)?.default).toBe('no');
+  expect(hidingOf(tee)).toBeUndefined();
+  expect(HIDING.map(({ item }) => item)).toEqual(items.filter((item) => item.cost !== 0));
+});
+
+test('an item is hidden as it shipped, until a grown-up says otherwise', () => {
+  expect(isHidden(polo, {})).toBe(true);
+  expect(isHidden(crown, {})).toBe(false);
+  expect(isHidden(tee, {})).toBe(false);
+
+  expect(isHidden(polo, { 'hidden.top.polo': 'no' })).toBe(false);
+  expect(isHidden(crown, { 'hidden.head.crown': 'yes' })).toBe(true);
+});
+
+test('a say on hiding that doesn’t fit is as if nothing was said', () => {
+  expect(isHidden(polo, { 'hidden.top.polo': 'maybe' })).toBe(true);
+  expect(isHidden(polo, { 'hidden.top.polo': 0 })).toBe(true);
+  expect(isHidden(tee, { 'hidden.top.tee': 'yes' })).toBe(false);
+});
+
+test('everything new to unlock ships hidden, so a grown-up lets each one out', () => {
+  const shipped = items.filter((item) => item.hidden).map((item) => item.id);
+
+  expect(shipped).toHaveLength(29);
+  for (const id of [
+    'beard.mustache',
+    'top.zip-jacket',
+    'bottom.slacks',
+    'socks.high',
+    'feet.high-tops',
+    'head.backwards-cap',
+  ]) {
+    expect(shipped).toContain(id);
+  }
+  expect(shipped).not.toContain('head.cap');
 });

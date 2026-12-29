@@ -616,6 +616,12 @@ button:disabled {
   font-size: 1.25rem;
 }
 
+/* A group inside a part that has its own heading, such as one rack of what is hidden. */
+.grown-ups .group h3 {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+}
+
 /* A nickname can be one word of twenty letters, and this page says it in several places. */
 .grown-ups {
   overflow-wrap: anywhere;

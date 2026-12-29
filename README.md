@@ -122,9 +122,14 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - Everything is drawn in code, as SVG, to one rig: `jamma/avatar/rig.ts` is the canvas,
     the limbs and the order of the slots, and every item is drawn to fit it.
   - `jamma/avatar/items.json` is the list of items: each one's id, name and cost in points.
-    A cost of 0 is free to everyone, and `null` can only be won or given. The lobby serves
-    that file as `/avatar/items.json`. How each item is drawn is in `jamma/avatar/items/`,
-    under the same id.
+    A cost of 0 is free to everyone, and `null` can only be won or given. One marked
+    `"hidden": true` ships out of sight: the dressing room doesn't offer it until a grown-up
+    shows it, though a player who has it still sees it. The lobby serves that file as
+    `/avatar/items.json`. How each item is drawn is in `jamma/avatar/items/`, under the same
+    id.
+  - The slots are drawn in the rig's order, back to front. Socks go on over the legs and
+    under the shoes, and shoes under the trousers. A drawing can also have an `over`, which
+    is drawn after the trousers: the leg of a tall boot.
   - A new item is a line in the list and a drawing under the same id. A test fails if
     either is missing. An id is never renamed, because players keep what they wear.
   - A player with nothing on is the plain character. An item the list doesn't have, or a
@@ -165,7 +170,8 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   from the device's copy when conduit takes more than two seconds, and a value that no
   longer fits comes back as the default.
   - What an item costs until a grown-up changes it is its `cost` in
-    `jamma/avatar/items.json`. Both lists are the only places a default lives.
+    `jamma/avatar/items.json`, and whether it is hidden is its `hidden` there. Both lists
+    are the only places a default lives.
 
 - Math facts. `const math = await jamma.math()` gives the facts whoever is playing
   practices, as a grown-up set them under Learning: their own, then everyone's, then the
