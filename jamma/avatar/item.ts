@@ -1,15 +1,23 @@
+import type { Part } from './rig';
+import type { Piece } from './shapes';
+
 /**
  * How one item is drawn. Its id, name and cost are in the list, `items.json`.
+ *
+ * Everything is drawn where it sits on the character standing at rest. Each drawing belongs
+ * to a part of the body and moves with it.
  */
 export type Art = {
   /** The color it is drawn in until a player chooses one. Without it, it can't be tinted. */
   color?: string;
-  /** Drawn behind the whole character: long hair, a cape. */
+  /** Drawn behind the whole character, on its slot's own part: long hair, a cape. */
   back?: string;
-  /** Drawn in its slot's turn. */
+  /** Drawn in its slot's turn, on its slot's own part: a shirt's body, a hat. */
   front: string;
-  /** Drawn over the bottoms, and under the top: the leg of a tall boot. */
-  over?: string;
+  /** What it puts on other parts: a sleeve on each length of an arm, a shoe on each foot. */
+  parts?: Partial<Record<Part, Piece>>;
+  /** A boot whose leg goes on over the trousers. */
+  overTrousers?: boolean;
   /** A hat that hides the hair above its brim. */
   coversHair?: boolean;
   /** How far down the canvas its brim sits, for a hat that sits higher than most. */

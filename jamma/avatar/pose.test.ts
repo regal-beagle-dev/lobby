@@ -1,0 +1,215 @@
+import { expect, test } from 'vitest';
+import {
+  flipped,
+  type Matrix,
+  mix,
+  moved,
+  type Pose,
+  pointOf,
+  posed,
+  REST,
+  reach,
+  SECOND_GRIP,
+  STILL,
+  stance,
+} from './pose';
+import { JOINTS, PARTS } from './rig';
+
+const near = (m: Matrix, n: Matrix) => {
+  for (const [index, value] of m.entries()) expect(value).toBeCloseTo(n[index] ?? Number.NaN, 6);
+};
+const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y);
+
+test('standing at rest, nothing is moved: every item is drawn for exactly this', () => {
+  const stood = stance(REST);
+
+  for (const part of PARTS) near(stood.parts[part], STILL);
+  near(stood.held, STILL);
+});
+
+test('a pose is the few numbers that differ from standing at rest', () => {
+  expect(posed({})).toEqual(REST);
+  expect(posed({ crouch: 0.5 })).toEqual({ ...REST, crouch: 0.5 });
+});
+
+test('a pose part of the way between two is between them in every number', () => {
+  const up = posed({ y: 40, shoulderL: 100, tall: 1.2 });
+
+  expect(mix(REST, up, 0)).toEqual(REST);
+  expect(mix(REST, up, 1)).toEqual(up);
+  expect(mix(REST, up, 0.25)).toMatchObject({ y: 10, shoulderL: 25, tall: 1.05 });
+});
+
+test('a pose turned round is its mirror image, and turned round twice is itself', () => {
+  const pose = posed({
+    x: 5,
+    torso: 8,
+    shoulderR: 90,
+    stepL: 1,
+    armROver: 1,
+    reachR: 1,
+    handRX: 200,
+    handRY: 150,
+  });
+  const other = flipped(pose);
+
+  expect(other).toMatchObject({
+    x: -5,
+    torso: -8,
+    shoulderL: 90,
+    shoulderR: 0,
+    stepR: 1,
+    stepL: 0,
+    armLOver: 1,
+    reachL: 1,
+    handLX: 40,
+    handLY: 150,
+  });
+  expect(flipped(other)).toEqual(pose);
+});
+
+test('the same numbers on both sides make a symmetrical pose', () => {
+  const stood = stance(
+    posed({ shoulderL: 70, shoulderR: 70, elbowL: 30, elbowR: 30, hipL: 20, hipR: 20 }),
+  );
+  const left = pointOf(stood, 'hand-left');
+  const right = pointOf(stood, 'hand-right');
+  const footL = pointOf(stood, 'foot-left');
+  const footR = pointOf(stood, 'foot-right');
+
+  expect(left.x + right.x).toBeCloseTo(240, 6);
+  expect(left.y).toBeCloseTo(right.y, 6);
+  expect(footL.x + footR.x).toBeCloseTo(240, 6);
+  // More is further out from the middle, on either side, and a raised arm is higher.
+  expect(left.x).toBeLessThan(JOINTS.handL.x);
+  expect(left.y).toBeLessThan(JOINTS.handL.y);
+  expect(footL.x).toBeLessThan(JOINTS.footL.x);
+});
+
+test('the trunk and the head lean to the right of the picture', () => {
+  expect(pointOf(stance(posed({ torso: 10 })), 'head').x).toBeGreaterThan(120);
+  expect(pointOf(stance(posed({ turn: -10 })), 'head').x).toBeLessThan(120);
+  expect(pointOf(stance(posed({ head: 10 })), 'head').turn).toBeCloseTo(10, 6);
+});
+
+test('crouching lowers the body and leaves both feet on the ground', () => {
+  const stood = stance(posed({ crouch: 1 }));
+
+  expect(pointOf(stood, 'chest').y).toBeGreaterThan(190 + 15);
+  expect(pointOf(stood, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  expect(pointOf(stood, 'foot-right').y).toBeCloseTo(JOINTS.ground.y, 6);
+});
+
+test('a step lifts that foot and no other part of the body', () => {
+  const stood = stance(posed({ stepL: 1 }));
+
+  expect(pointOf(stood, 'foot-left').y).toBeLessThan(JOINTS.ground.y - 15);
+  expect(pointOf(stood, 'foot-right').y).toBeCloseTo(JOINTS.ground.y, 6);
+  expect(pointOf(stood, 'chest').y).toBeCloseTo(190, 6);
+});
+
+test('a jump takes the whole body up, and squash and stretch keep the feet where they are', () => {
+  expect(pointOf(stance(posed({ y: 30 })), 'foot-left').y).toBeCloseTo(JOINTS.ground.y - 30, 6);
+  const squashed = stance(posed({ tall: 0.8, wide: 1.2 }));
+  expect(pointOf(squashed, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  expect(pointOf(squashed, 'head').y).toBeGreaterThan(98);
+});
+
+test.each([
+  ['in front of the chest', { x: 120, y: 190 }],
+  ['up by the ear', { x: 176, y: 140 }],
+  ['out to the side', { x: 200, y: 176 }],
+  ['across the body', { x: 110, y: 196 }],
+])('a hand sent to a spot %s gets there', (_where, spot) => {
+  const stood = stance(posed({ reachR: 1, handRX: spot.x, handRY: spot.y }));
+
+  expect(apart(pointOf(stood, 'hand-right'), spot)).toBeLessThan(0.01);
+});
+
+test('a hand reaches a spot whatever the trunk is doing, and goes down with a crouch', () => {
+  const leaning = stance(posed({ torso: 12, pelvis: -4, reachL: 1, handLX: 110, handLY: 186 }));
+  expect(apart(pointOf(leaning, 'hand-left'), { x: 110, y: 186 })).toBeLessThan(0.01);
+
+  const low = stance(posed({ crouch: 1, reachL: 1, handLX: 110, handLY: 186 }));
+  expect(pointOf(low, 'hand-left').y).toBeGreaterThan(186 + 15);
+});
+
+test('a spot out of reach is reached for with a straight arm', () => {
+  const stood = stance(posed({ reachR: 1, handRX: 400, handRY: 172 }));
+  const hand = pointOf(stood, 'hand-right');
+
+  expect(hand.y).toBeCloseTo(JOINTS.shoulderR.y, 0);
+  expect(apart(hand, JOINTS.shoulderR)).toBeCloseTo(apart(JOINTS.handR, JOINTS.shoulderR), 1);
+});
+
+test('an elbow bends down and out, not up and in', () => {
+  const { shoulder, elbow } = reach('R', { x: 120, y: 190 });
+  const stood = stance(posed({ shoulderR: shoulder, elbowR: elbow }));
+  const bend = moved(stood.parts['armR.upper'], JOINTS.elbowR);
+
+  expect(bend.y).toBeGreaterThan(JOINTS.shoulderR.y);
+  expect(bend.x).toBeGreaterThan(120);
+});
+
+test('a hand part of the way to a spot is part of the way there', () => {
+  const half = pointOf(stance(posed({ reachR: 0.5, handRX: 120, handRY: 190 })), 'hand-right');
+
+  expect(half.x).toBeLessThan(JOINTS.handR.x);
+  expect(half.x).toBeGreaterThan(120);
+});
+
+test('what the hand holds stays upright whatever the arm does, unless the pose says to turn with it', () => {
+  const raised: Partial<Pose> = { shoulderR: 90, elbowR: 40 };
+  const upright = stance(posed(raised));
+  const turning = stance(posed({ ...raised, heldFree: 0 }));
+  const angle = (m: Matrix) => Math.atan2(m[1], m[0]) * (180 / Math.PI);
+
+  expect(angle(upright.thing)).toBeCloseTo(0, 6);
+  expect(angle(turning.thing)).toBeCloseTo(-130, 6);
+  // It is still in the hand.
+  expect(apart(moved(upright.thing, { x: 0, y: 0 }), pointOf(upright, 'hand-right'))).toBeLessThan(
+    0.01,
+  );
+});
+
+test('a held thing turns by its own angle, and is drawn short when it points at you', () => {
+  const stood = stance(posed({ held: 90, heldLong: 0.5 }));
+  const tip = moved(stood.thing, { x: 0, y: -60 });
+  const hand = pointOf(stood, 'hand-right');
+
+  expect(tip.x - hand.x).toBeCloseTo(30, 6);
+  expect(tip.y).toBeCloseTo(hand.y, 6);
+});
+
+test('the other hand takes hold of a long thing too, just below the first', () => {
+  const pose = posed({ reachR: 1, handRX: 130, handRY: 186, held: 40, grip: 1 });
+  const both = stance(pose, 'right', true);
+  const second = moved(both.thing, { x: 0, y: SECOND_GRIP });
+
+  expect(apart(pointOf(both, 'hand-left'), second)).toBeLessThan(0.01);
+  // Something small is held in one hand, whatever the pose says.
+  expect(pointOf(stance(pose, 'right', false), 'hand-left').x).toBeCloseTo(JOINTS.handL.x, 6);
+});
+
+test('in the left hand, a held thing is the mirror image of the same pose in the right', () => {
+  const pose = posed({ reachR: 1, handRX: 150, handRY: 180, held: 30 });
+  const right = stance(pose, 'right');
+  const left = stance(flipped(pose), 'left');
+  const tip = { x: 0, y: -60 };
+
+  expect(moved(left.thing, tip).x).toBeCloseTo(240 - moved(right.thing, tip).x, 6);
+  expect(moved(left.thing, tip).y).toBeCloseTo(moved(right.thing, tip).y, 6);
+  // The player's own things are drawn at the right hand, and turned over for the left.
+  expect(moved(left.held, JOINTS.handR).x).toBeCloseTo(240 - moved(right.held, JOINTS.handR).x, 6);
+});
+
+test('a game can ask where a hand, a foot, the head or the chest is', () => {
+  const stood = stance(REST);
+
+  expect(pointOf(stood, 'hand-right')).toEqual({ ...JOINTS.handR, turn: 0 });
+  expect(pointOf(stood, 'hand-left')).toEqual({ ...JOINTS.handL, turn: 0 });
+  expect(pointOf(stood, 'foot-left').y).toBe(JOINTS.ground.y);
+  expect(pointOf(stood, 'head')).toEqual({ x: 120, y: 98, turn: 0 });
+  expect(pointOf(stood, 'chest')).toEqual({ x: 120, y: 190, turn: 0 });
+});

@@ -11,6 +11,7 @@
  */
 
 import { avatar, avatarUrl } from './avatar';
+import { type Figure, figure, moves } from './figure';
 import { mathHere, usualMath } from './math';
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
@@ -37,6 +38,16 @@ export const jamma = {
   },
   /** The same picture as an image's address, for a canvas or an engine. */
   avatarUrl: (who?: { avatar?: unknown } | null) => avatarUrl(who).catch(() => ''),
+  /** The same player with a body that moves: it walks, jumps, swings and throws. */
+  figure: (who?: { avatar?: unknown } | null): Figure | undefined => {
+    try {
+      return figure(who);
+    } catch {
+      return undefined;
+    }
+  },
+  /** The names of the moves every figure knows. */
+  moves,
   /** The game's Stop button: ends the session. */
   stop: (): void => quietly(stop),
   /** Names the function that returns the game to its menu after 30 minutes with no input. */

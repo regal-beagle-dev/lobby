@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { picture } from './draw';
+import { dressed, GROUPS, picture } from './draw';
+import { PARTS } from './rig';
 
 const plain = picture({});
 
@@ -100,37 +101,49 @@ test('part of the canvas can be shown, for a close look at one slot', () => {
   expect(picture({}, { view: '20 0 200 200' })).toContain('viewBox="20 0 200 200"');
 });
 
+// What is drawn on one leg, in the order it is drawn.
+const onLeftLeg = (avatar: unknown) =>
+  dressed(avatar)
+    .layers.filter((layer) => layer.group === 'legL')
+    .map((layer) => layer.art)
+    .join('');
+
 test('socks go on over the legs, under the shoes and under long trousers', () => {
-  const drawn = picture({
+  const leg = onLeftLeg({
+    body: { item: 'body.round', color: '#aa0000' },
     socks: { item: 'socks.high', color: '#aa0001' },
     feet: { item: 'feet.sneakers', color: '#aa0002' },
     bottom: { item: 'bottom.trousers', color: '#aa0003' },
   });
-  const leg = drawn.indexOf('M106 232 V284');
 
-  expect(drawn.indexOf('#aa0001')).toBeGreaterThan(leg);
-  expect(drawn.indexOf('#aa0001')).toBeLessThan(drawn.indexOf('#aa0002'));
-  expect(drawn.indexOf('#aa0002')).toBeLessThan(drawn.indexOf('#aa0003'));
+  expect(leg.indexOf('#aa0000')).toBeGreaterThan(-1);
+  expect(leg.lastIndexOf('#aa0000')).toBeLessThan(leg.indexOf('#aa0001'));
+  expect(leg.lastIndexOf('#aa0001')).toBeLessThan(leg.indexOf('#aa0002'));
+  expect(leg.lastIndexOf('#aa0002')).toBeLessThan(leg.indexOf('#aa0003'));
 });
 
 test('a tall boot goes on over the trousers, and under a top that hangs down', () => {
-  const drawn = picture({
+  const avatar = {
     feet: { item: 'feet.tall-boots', color: '#bb0001' },
     bottom: { item: 'bottom.leggings', color: '#bb0002' },
     top: { item: 'top.dress', color: '#bb0003' },
-  });
+  };
+  const leg = onLeftLeg(avatar);
+  const drawn = picture(avatar);
 
-  expect(drawn.lastIndexOf('#bb0002')).toBeLessThan(drawn.indexOf('#bb0001'));
+  expect(leg.indexOf('#bb0002')).toBeGreaterThan(-1);
+  expect(leg.lastIndexOf('#bb0002')).toBeLessThan(leg.indexOf('#bb0001'));
   expect(drawn.lastIndexOf('#bb0001')).toBeLessThan(drawn.indexOf('#bb0003'));
 });
 
 test('a shoe that isn’t tall stays under the trousers', () => {
-  const drawn = picture({
+  const leg = onLeftLeg({
     feet: { item: 'feet.high-tops', color: '#cc0001' },
     bottom: { item: 'bottom.jeans', color: '#cc0002' },
   });
 
-  expect(drawn.lastIndexOf('#cc0001')).toBeLessThan(drawn.indexOf('#cc0002'));
+  expect(leg.indexOf('#cc0001')).toBeGreaterThan(-1);
+  expect(leg.lastIndexOf('#cc0001')).toBeLessThan(leg.indexOf('#cc0002'));
 });
 
 test('a mustache is the color of the hair, until the player gives it a color of its own', () => {
@@ -171,4 +184,74 @@ test('a hat that sits high hides only the hair above its own brim', () => {
   expect(clipAt('head.cap')).toBe('74');
   expect(clipAt('head.wizard-hat')).toBe('58');
   expect(clipAt('head.crown')).toBeUndefined();
+});
+
+const everything = {
+  hair: { item: 'hair.long' },
+  beard: { item: 'beard.full' },
+  top: { item: 'top.hoodie' },
+  bottom: { item: 'bottom.jeans' },
+  socks: { item: 'socks.striped' },
+  feet: { item: 'feet.tall-boots' },
+  waist: { item: 'waist.belt' },
+  eyes: { item: 'eyes.shades' },
+  head: { item: 'head.cap' },
+  hand: { item: 'hand.oak-staff' },
+};
+
+test('a picture is its layers, one after another, with nothing in between', () => {
+  const { defs, layers } = dressed(everything);
+  const drawn = picture(everything);
+  // The clip is numbered, so the two are compared without it.
+  const unnumbered = (text: string) => text.replaceAll(/jamma-under-hat-\d+/g, 'clip');
+
+  expect(unnumbered(drawn)).toContain(unnumbered(defs + layers.map((layer) => layer.art).join('')));
+});
+
+test('the layers go from the back of the picture to the front, a group at a time', () => {
+  const groups = dressed(everything).layers.map((layer) => GROUPS.indexOf(layer.group));
+
+  expect(groups).toEqual([...groups].sort((a, b) => a - b));
+  expect(new Set(groups).size).toBe(GROUPS.length);
+});
+
+test('every layer is on a part of the body, and a limb’s are on that limb', () => {
+  for (const { group, part } of dressed(everything).layers) {
+    expect(PARTS).toContain(part);
+    if (group.startsWith('leg') || group.startsWith('arm'))
+      expect(part.startsWith(group)).toBe(true);
+    if (group === 'head') expect(part).toBe('head');
+    if (group === 'trunk') expect(['torso', 'pelvis']).toContain(part);
+  }
+});
+
+test('an arm has no line across its elbow: both lengths are outlined before either is filled', () => {
+  const arm = dressed({ top: { item: 'top.tank' } }).layers.filter(
+    (layer) => layer.group === 'armL',
+  );
+
+  expect(arm.map((layer) => layer.part)).toEqual([
+    'armL.upper',
+    'armL.lower',
+    'armL.upper',
+    'armL.lower',
+  ]);
+  expect(arm.map((layer) => layer.art.includes('stroke="#1d2136"'))).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
+});
+
+test('what the hand holds is a layer of its own, on the arm that holds it', () => {
+  const held = dressed(everything).layers.filter((layer) => layer.group === 'held');
+
+  expect(held).toHaveLength(1);
+  expect(held[0]?.part).toBe('armR.lower');
+  expect(dressed({}).layers.some((layer) => layer.group === 'held')).toBe(false);
+});
+
+test('the skin is the body’s color, for a hand drawn over something it holds', () => {
+  expect(dressed({ body: { item: 'body.round', color: '#4a2c1a' } }).skin).toBe('#4a2c1a');
 });

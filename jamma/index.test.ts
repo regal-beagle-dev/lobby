@@ -17,8 +17,10 @@ test('jamma has the calls the contract gives a game so far', () => {
   expect(Object.keys(jamma).sort()).toEqual([
     'avatar',
     'avatarUrl',
+    'figure',
     'load',
     'math',
+    'moves',
     'onIdle',
     'pick',
     'player',
@@ -28,7 +30,12 @@ test('jamma has the calls the contract gives a game so far', () => {
     'start',
     'stop',
   ]);
-  for (const call of Object.values(jamma)) expect(call).toBeTypeOf('function');
+  const { moves, ...calls } = jamma;
+  for (const call of Object.values(calls)) expect(call).toBeTypeOf('function');
+  // The moves are a list of names, and a game can't change it.
+  expect(moves).toContain('walk');
+  expect(moves).toContain('pitch');
+  expect(Object.isFrozen(moves)).toBe(true);
 });
 
 test('a run has the calls the contract gives it, and so does a question', () => {

@@ -1,24 +1,50 @@
 import type { Art } from '../item';
-import { ARM_LEFT, ARM_RIGHT, LEG_LEFT, LEG_RIGHT } from '../rig';
-import { circle, ellipse, filled, limb } from '../shapes';
+import { JOINTS, type Point } from '../rig';
+import { circle, ellipse, filled, length, type Piece, whole } from '../shapes';
+
+const {
+  shoulderL,
+  elbowL,
+  handL,
+  shoulderR,
+  elbowR,
+  handR,
+  hipL,
+  kneeL,
+  footL,
+  hipR,
+  kneeR,
+  footR,
+} = JOINTS;
+
+// A shin, with the foot on the end of it.
+const shin = (knee: Point, ankle: Point, foot: number): Piece => {
+  const leg = length(knee, ankle, 26, '{tint}');
+  return { outline: leg.outline, fill: leg.fill + ellipse(foot, 293, 17, 9, '{tint}') };
+};
 
 // The character itself. Its color is the skin.
 export const body: Record<string, Art> = {
   'body.round': {
     color: '#dea77c',
-    front:
-      limb(LEG_LEFT, 26, '{tint}') +
-      limb(LEG_RIGHT, 26, '{tint}') +
-      ellipse(102, 293, 17, 9, '{tint}') +
-      ellipse(138, 293, 17, 9, '{tint}') +
-      limb(ARM_LEFT, 22, '{tint}') +
-      limb(ARM_RIGHT, 22, '{tint}') +
-      filled(
-        'M82 180 Q82 150 110 150 H130 Q158 150 158 180 V214 Q158 240 132 240 H108 Q82 240 82 214 Z',
-        '{tint}',
-      ) +
-      circle(57, 102, 11, '{tint}') +
-      circle(183, 102, 11, '{tint}') +
-      ellipse(120, 98, 64, 60, '{tint}'),
+    front: filled(
+      'M82 180 Q82 150 110 150 H130 Q158 150 158 180 V214 Q158 240 132 240 H108 Q82 240 82 214 Z',
+      '{tint}',
+    ),
+    parts: {
+      'legL.upper': length(hipL, kneeL, 26, '{tint}'),
+      'legL.lower': shin(kneeL, footL, 102),
+      'legR.upper': length(hipR, kneeR, 26, '{tint}'),
+      'legR.lower': shin(kneeR, footR, 138),
+      'armL.upper': length(shoulderL, elbowL, 22, '{tint}'),
+      'armL.lower': length(elbowL, handL, 22, '{tint}'),
+      'armR.upper': length(shoulderR, elbowR, 22, '{tint}'),
+      'armR.lower': length(elbowR, handR, 22, '{tint}'),
+      head: whole(
+        circle(57, 102, 11, '{tint}') +
+          circle(183, 102, 11, '{tint}') +
+          ellipse(120, 98, 64, 60, '{tint}'),
+      ),
+    },
   },
 };
