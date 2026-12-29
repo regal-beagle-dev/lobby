@@ -881,8 +881,8 @@ const KNEE = (thigh: number, shin: number): Partial<Pose> => ({
   legLOver: 1,
 });
 
-// Taking the sign from the stretch: leaning in, the glove down on the front leg and the ball
-// behind the back. Then standing set, the hands together at the chest.
+// How a pitcher stands in the stretch: side on and leaning in, the glove down on the front
+// leg and the ball behind the back. Then standing set, the hands together at the chest.
 const SIGN: Partial<Pose> = {
   ...hands([144, 239], [95, 211]),
   armLOver: 1,
@@ -927,11 +927,11 @@ const WOUND: Record<WindUp, Wound> = {
       [1, balanced, smooth],
     ],
   },
-  // With a runner on, there is no wind-up. Side on from the start and leaning in for the
-  // sign, then up straight with the hands together, which is coming set, a look over at the
-  // runner, and a short lift of the knee.
+  // With a runner on there is no wind-up, and the pitcher stands another way: side on to the
+  // batter from the first moment, leaning in with the glove on the front leg. Then up straight
+  // with the hands together, which is coming set, and a short lift of the knee.
   stretch: {
-    lasts: 1550,
+    lasts: 1250,
     balanced: {
       ...SIDE_ON(hands([130, 190], [136, 190])),
       ...KNEE(64, 74),
@@ -939,12 +939,11 @@ const WOUND: Record<WindUp, Wound> = {
       tall: 1.01,
     },
     keys: (balanced) => [
-      [0, {}],
-      [0.16, SIGN, smooth],
-      [0.29, SIGN, steady],
+      [0, SIGN],
+      [0.26, SIGN, steady],
       // The throwing hand comes round by the hip on its way up to the glove.
       [
-        0.36,
+        0.33,
         {
           ...hands([139, 216], [118, 222]),
           armLOver: 1,
@@ -956,12 +955,10 @@ const WOUND: Record<WindUp, Wound> = {
         },
         gathering,
       ],
-      [0.45, { ...SET, tall: 1.03 }, settling],
-      [0.51, SET, smooth],
-      [0.6, { ...SET, look: 0.8, head: 2 }, smooth],
-      [0.7, SET, smooth],
-      [0.77, SET, steady],
-      [0.94, { ...balanced, ...KNEE(72, 78), tall: 1.03 }, settling],
+      [0.44, { ...SET, tall: 1.03 }, settling],
+      [0.5, SET, smooth],
+      [0.68, SET, steady],
+      [0.93, { ...balanced, ...KNEE(72, 78), tall: 1.03 }, settling],
       [1, balanced, smooth],
     ],
   },
@@ -1031,6 +1028,7 @@ const windUp: Move = {
   loops: false,
   handed: true,
   shows: 1,
+  eases: 220,
   moods: [[0.55, 2, 'set']],
   at: (t, { windup }) => woundUp(windup)(t),
 };
