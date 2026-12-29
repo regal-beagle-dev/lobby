@@ -99,3 +99,36 @@ test('an image says how big it is, and an element leaves that to its page', () =
 test('part of the canvas can be shown, for a close look at one slot', () => {
   expect(picture({}, { view: '20 0 200 200' })).toContain('viewBox="20 0 200 200"');
 });
+
+test('socks go on over the legs, under the shoes and under long trousers', () => {
+  const drawn = picture({
+    socks: { item: 'socks.high', color: '#aa0001' },
+    feet: { item: 'feet.sneakers', color: '#aa0002' },
+    bottom: { item: 'bottom.trousers', color: '#aa0003' },
+  });
+  const leg = drawn.indexOf('M106 232 V284');
+
+  expect(drawn.indexOf('#aa0001')).toBeGreaterThan(leg);
+  expect(drawn.indexOf('#aa0001')).toBeLessThan(drawn.indexOf('#aa0002'));
+  expect(drawn.indexOf('#aa0002')).toBeLessThan(drawn.indexOf('#aa0003'));
+});
+
+test('a tall boot goes on over the trousers, and under a top that hangs down', () => {
+  const drawn = picture({
+    feet: { item: 'feet.tall-boots', color: '#bb0001' },
+    bottom: { item: 'bottom.leggings', color: '#bb0002' },
+    top: { item: 'top.dress', color: '#bb0003' },
+  });
+
+  expect(drawn.lastIndexOf('#bb0002')).toBeLessThan(drawn.indexOf('#bb0001'));
+  expect(drawn.lastIndexOf('#bb0001')).toBeLessThan(drawn.indexOf('#bb0003'));
+});
+
+test('a shoe that isn’t tall stays under the trousers', () => {
+  const drawn = picture({
+    feet: { item: 'feet.high-tops', color: '#cc0001' },
+    bottom: { item: 'bottom.jeans', color: '#cc0002' },
+  });
+
+  expect(drawn.lastIndexOf('#cc0001')).toBeLessThan(drawn.indexOf('#cc0002'));
+});

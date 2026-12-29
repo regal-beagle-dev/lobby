@@ -11,6 +11,7 @@ export const HEIGHT = 320;
 /** The contract's slots, from the back of the picture to the front. */
 export const SLOTS = [
   'body',
+  'socks',
   'feet',
   'bottom',
   'top',
@@ -32,6 +33,7 @@ export const VIEWS: Record<Slot, string> = {
   top: '40 130 160 160',
   bottom: '50 180 140 140',
   feet: '70 216 100 100',
+  socks: '70 216 100 100',
   head: '10 -10 220 220',
   eyes: '50 34 140 140',
   waist: '60 160 120 120',

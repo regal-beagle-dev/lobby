@@ -22,6 +22,7 @@ export const RACKS = [
   { slot: 'face', name: 'Face', view: VIEWS.face },
   { slot: 'top', name: 'Top', view: VIEWS.top },
   { slot: 'bottom', name: 'Bottom', view: VIEWS.bottom },
+  { slot: 'socks', name: 'Socks', view: VIEWS.socks },
   { slot: 'feet', name: 'Shoes', view: VIEWS.feet },
   { slot: 'head', name: 'Hat', view: VIEWS.head },
   { slot: 'eyes', name: 'Glasses', view: VIEWS.eyes },

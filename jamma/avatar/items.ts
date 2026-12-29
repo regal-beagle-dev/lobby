@@ -14,6 +14,7 @@ import { face } from './items/face';
 import { hair } from './items/hair';
 import { hand } from './items/hand';
 import { head } from './items/head';
+import { socks } from './items/socks';
 import list from './items.json' with { type: 'json' };
 import type { Slot } from './rig';
 
@@ -24,6 +25,7 @@ export const art: Record<string, Art> = {
   ...face,
   ...top,
   ...bottom,
+  ...socks,
   ...feet,
   ...head,
   ...eyes,

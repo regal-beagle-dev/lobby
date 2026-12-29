@@ -69,7 +69,7 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
   pictures += 1;
   const clip = `jamma-under-hat-${pictures}`;
 
-  const layer = (slot: Slot, side: 'back' | 'front') => {
+  const layer = (slot: Slot, side: 'back' | 'front' | 'over') => {
     const found = worn.get(slot);
     const art = found?.item[side];
     if (!found || !art) return '';
@@ -88,7 +88,10 @@ export function picture(avatar: unknown, { view, label, size }: Drawing = {}): s
       ? `<clipPath id="${clip}"><rect x="0" y="${BRIM}" width="${WIDTH}" height="${HEIGHT - BRIM}"/></clipPath>`
       : '') +
     SLOTS.map((slot) => layer(slot, 'back')).join('') +
-    SLOTS.map((slot) => layer(slot, 'front')).join('') +
+    // What goes over the bottoms comes straight after them: a tall boot's leg, over trousers.
+    SLOTS.map(
+      (slot) => layer(slot, 'front') + (slot === 'bottom' ? layer('feet', 'over') : ''),
+    ).join('') +
     '</svg>'
   );
 }

@@ -1,6 +1,14 @@
 import type { Art } from '../item';
 import { circle, dot, ellipse, filled, star, stroke } from '../shapes';
 
+// A cap's crown, with its seams and the button on top. Which way its peak points is the
+// difference between the three caps.
+const crown =
+  filled('M60 78 C56 40 90 22 120 22 C150 22 184 40 180 78 Z', '{tint}') +
+  stroke('M120 24 V72 M92 30 Q80 52 79 76 M148 30 Q160 52 161 76', '{shade}', 3) +
+  stroke('M76 46 Q88 32 104 28', '{light}', 5) +
+  circle(120, 23, 5, '{shade}', 3);
+
 // Hats. One that covers the hair sits down to the brim, and the hair above it is hidden.
 export const head: Record<string, Art> = {
   'head.beanie': {
@@ -23,9 +31,26 @@ export const head: Record<string, Art> = {
     color: '#d62828',
     coversHair: true,
     front:
-      filled('M60 78 C56 40 90 24 120 24 C150 24 184 40 180 78 Z', '{tint}') +
-      filled('M68 74 Q120 60 172 74 Q166 98 120 98 Q74 98 68 74 Z', '{shade}') +
-      circle(120, 25, 5, '{shade}', 3),
+      crown +
+      filled('M62 72 Q120 52 178 72 Q184 94 120 98 Q56 94 62 72 Z', '{shade}') +
+      stroke('M76 80 Q120 66 164 80', '{light}', 3),
+  },
+  'head.sideways-cap': {
+    color: '#3a86ff',
+    coversHair: true,
+    front:
+      filled('M168 56 Q212 48 226 68 Q210 88 170 80 Z', '{shade}') +
+      crown +
+      stroke('M62 76 Q120 66 178 76', '{shade}', 5),
+  },
+  'head.backwards-cap': {
+    color: '#37b877',
+    coversHair: true,
+    front:
+      crown +
+      filled('M100 80 Q100 56 120 56 Q140 56 140 80 Z', '{skin}', 3) +
+      stroke('M100 77 H140', '{shade}', 6) +
+      stroke('M62 76 Q82 70 98 77 M142 77 Q158 70 178 76', '{shade}', 5),
   },
   'head.propeller-cap': {
     color: '#3a86ff',
