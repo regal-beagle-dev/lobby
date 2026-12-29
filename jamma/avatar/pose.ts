@@ -202,6 +202,12 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 // A thigh is this long, and a knee lifted all the way hides this share of it.
 const THIGH = JOINTS.kneeL.y - JOINTS.hipL.y;
 const LIFT = 0.86;
+// From a knee down to the ground under the foot.
+const SHIN = JOINTS.ground.y - JOINTS.kneeL.y;
+// Side on, how many degrees the knees come forward in a full crouch, which brings the body
+// down as far as a crouch seen from the front, and how far a knee lifted all the way comes up.
+const SQUATS = 65;
+const KNEE_UP = 80;
 // Bent right over side on, the trunk leans this many degrees.
 const TIPS = 52;
 // Bent right over, the trunk looks this much shorter.
@@ -324,7 +330,19 @@ export function stance(
   const tipped = bow * TIPS * Math.sin(side);
   const upright = 1 - BOWS * bow * Math.abs(Math.cos(side));
   const waist = JOINTS.waist.y;
-  const pelvis = chain(slide(0, crouch * LIFT * THIGH), about(JOINTS.waist, pose.pelvis));
+  // Knees bent toward whoever is looking, the thighs are drawn shorter and the body comes
+  // down. Bent side on, the knees come forward and the shins go back, and it comes down as far.
+  const facing = Math.sin(side);
+  const headOn = Math.abs(Math.cos(side));
+  // The knees go forward by one angle and the shins lean back by another, so that the feet
+  // stay flat where they are.
+  const kneesOut = SQUATS * crouch * Math.abs(facing) * RADIANS;
+  const shinsBack = Math.asin((THIGH * Math.sin(kneesOut)) / SHIN);
+  const sunk =
+    crouch * LIFT * THIGH * headOn +
+    THIGH * (1 - Math.cos(kneesOut)) +
+    SHIN * (1 - Math.cos(shinsBack));
+  const pelvis = chain(slide(0, sunk), about(JOINTS.waist, pose.pelvis));
   const torso = after(pelvis, about(JOINTS.waist, pose.torso + tipped));
   const lean = pose.pelvis + pose.torso + tipped;
 
@@ -343,19 +361,27 @@ export function stance(
     const upper = after(shoulders(side_), about(top, sign * (shoulder - hang)));
     return { upper, lower: after(upper, about(bend, sign * elbow)) };
   };
-  const leg = (side: Side, hipTurn: number, kneeTurn: number, step: number) => {
-    const sign = SIDES[side].sign;
-    const hip = side === 'L' ? JOINTS.hipL : JOINTS.hipR;
-    const knee = side === 'L' ? JOINTS.kneeL : JOINTS.kneeR;
-    const short = 1 - LIFT * clamp(Math.max(step, crouch));
-    const swung = chain(pelvis, brought(hip, hips), about(hip, sign * hipTurn));
+  const leg = (which: Side, hipTurn: number, kneeTurn: number, step: number) => {
+    const sign = SIDES[which].sign;
+    const hip = which === 'L' ? JOINTS.hipL : JOINTS.hipR;
+    const knee = which === 'L' ? JOINTS.kneeL : JOINTS.kneeR;
+    const lifted = clamp(Math.max(step, crouch));
+    // A knee lifted further than the crouch is one foot off the ground.
+    const raised = lifted - crouch;
+    const short = 1 - LIFT * lifted * headOn;
+    // Side on, a bent knee comes forward and a lifted one comes up in front, and the shin
+    // hangs back under it.
+    const way = Math.sign(facing);
+    const forward = (kneesOut / RADIANS) * way + KNEE_UP * raised * facing;
+    const back = ((kneesOut + shinsBack) / RADIANS) * way + KNEE_UP * raised * facing;
+    const swung = chain(pelvis, brought(hip, hips), about(hip, sign * hipTurn - forward));
     return {
       upper: after(swung, scaled(hip, 1, short)),
-      lower: chain(swung, slide(0, (short - 1) * THIGH), about(knee, sign * kneeTurn)),
+      lower: chain(swung, slide(0, (short - 1) * THIGH), about(knee, sign * kneeTurn + back)),
     };
   };
 
-  const drop = slide(0, crouch * LIFT * THIGH);
+  const drop = slide(0, sunk);
   const holding: Side = hand === 'left' ? 'L' : 'R';
   const other: Side = holding === 'L' ? 'R' : 'L';
   // A hand with a spot of its own to go to takes its arm there, as far as the pose says.

@@ -432,7 +432,8 @@ test('no arm flops: in every move, every way, an elbow never jumps from one side
     }
     const side = move.side;
     if (side) {
-      const poses = [...moments(400), ...moments(400)].map((share) => side(share, USUAL));
+      const round = moments(400).map((share) => side(share, USUAL));
+      const poses = move.loops ? [...round, ...round] : round;
       expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
     }
   }
@@ -463,13 +464,27 @@ test('a move says the moments a game can hang something on, each a share of the 
   expect(at('jump', 0.78).y).toBeCloseTo(0, 6);
 });
 
-test('a slide ends down on the ground, side on, and stays there', () => {
-  const down = stance(at('slide', 1));
+test('a slide seen from the side ends down on the ground, feet first, and stays there', () => {
+  const slid = MOVES.slide?.side?.(1, USUAL) ?? REST;
+  const down = stance(slid);
 
-  expect(at('slide', 1).yaw).toBeGreaterThan(0.8);
+  expect(slid.yaw).toBeGreaterThan(0.8);
   expect(pointOf(down, 'chest').y).toBeGreaterThan(215);
   expect(pointOf(down, 'head').x).toBeLessThan(pointOf(down, 'foot-left').x - 40);
-  expect(at('slide', 1)).not.toEqual(REST);
+});
+
+test('a slide coming straight at you, or going straight away, is not a slide to the side', () => {
+  const slid = at('slide', 1);
+  const down = stance(slid);
+
+  // Facing out of the picture still, sat down on the ground with the legs out in front.
+  expect(slid.yaw).toBe(0);
+  expect(Math.abs(slid.turn)).toBeLessThan(10);
+  expect(slid.crouch).toBe(1);
+  expect(pointOf(down, 'chest').y).toBeGreaterThan(235);
+  expect(Math.abs(pointOf(down, 'head').x - 120)).toBeLessThan(20);
+  expect(slid).toMatchObject({ legLOver: 1, legROver: 1 });
+  expect(slid).not.toEqual(REST);
 });
 
 test('a pitch and a throw end bent right over, and a slump hangs its head', () => {

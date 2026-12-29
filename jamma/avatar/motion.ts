@@ -301,19 +301,26 @@ const IN_FRONT_BY = 26;
  * A pose drawn for a figure facing out of the picture, as it looks turned to one side. The
  * hands that were in front of the body are in front of it still, which is now to that side,
  * and closer together. An arm lifted out to the side the figure has turned its back on is
- * lifted forward, not behind it.
+ * lifted forward, not behind it. A lean to one side all but disappears.
  */
 function sideOn(pose: Pose, way: 1 | -1): Pose {
   const angle = (SIDE_ON * Math.PI) / 2;
   const one = (value: number) => Math.max(-1, Math.min(1, value));
   const across = (x: number) =>
     120 + (x - 120) * Math.cos(angle) + way * IN_FRONT_BY * Math.sin(angle);
+  // A lean or a step to one side is toward or away from whoever is looking now, so there is
+  // next to nothing of it to see.
+  const edgeOn = Math.cos(angle);
   const turnedTo: Pose = {
     ...pose,
     yaw: one(pose.yaw + way * SIDE_ON),
     look: one(pose.look + way * 0.8),
     handLX: across(pose.handLX),
     handRX: across(pose.handRX),
+    torso: pose.torso * edgeOn,
+    pelvis: pose.pelvis * edgeOn,
+    head: pose.head * edgeOn,
+    x: pose.x * edgeOn,
   };
   if (way > 0) {
     turnedTo.shoulderL = -pose.shoulderL;

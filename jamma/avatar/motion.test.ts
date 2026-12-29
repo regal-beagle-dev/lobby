@@ -458,3 +458,26 @@ test('turned to the side, an arm lifted out to the side is lifted forward, not b
   expect(waving('left').x).toBeLessThan(110);
   expect(waving('right').y).toBeLessThan(200);
 });
+
+test('turned to the side, a lean to one side all but disappears, and a slide is its own thing', () => {
+  const motion = new Motion();
+  motion.toward = 'right';
+  motion.at(0);
+  motion.at(1000);
+  void motion.hold({ torso: 20, pelvis: 10, x: 30, head: 10 }, { over: 0 }, 1000);
+  const leaning = motion.at(1000);
+  expect(Math.abs(leaning.torso)).toBeLessThan(4);
+  expect(Math.abs(leaning.x)).toBeLessThan(6);
+
+  // Facing out of the picture a slide comes straight on. Turned to the side it goes that way.
+  void motion.play('slide', { over: 0 }, 2000);
+  const sideways = motion.at(2000 + lasting('slide'));
+  expect(sideways).toEqual(move('slide').side?.(1, USUAL));
+  expect(sideways.turn).toBeLessThan(-30);
+
+  const facing = new Motion();
+  void facing.play('slide', { over: 0 }, 0);
+  const straight = facing.at(lasting('slide'));
+  expect(straight.yaw).toBe(0);
+  expect(Math.abs(straight.turn)).toBeLessThan(10);
+});

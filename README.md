@@ -212,6 +212,10 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A scoop and a dive take `how.to`, `left` or `right`, for the side of the picture the ball
     is to. To the glove's own side it is an open reach. To the other it is a backhand, the
     body turned right round. `across` works out which before a left-hander's move is turned.
+  - Knees bent toward whoever is looking are thighs drawn shorter. Knees bent side on come
+    forward, with the shins back under them, and the body comes down as far. A slide has two
+    ways of being seen: `at` is straight toward or away, down on the seat with the legs out
+    in front, and `side` is across the picture, as a walk's is.
   - A figure facing left or right does a move drawn for the front as it looks from the side,
     in `sideOn`: hands that were in front of the body are in front of it still, and an arm
     lifted out to the side it has turned its back on is lifted forward. A body bent over

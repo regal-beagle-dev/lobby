@@ -343,3 +343,31 @@ test('bent over side on, a body leans the way it faces, and isn’t drawn shorte
   expect(pointOf(half, 'head').x).toBeGreaterThan(130);
   expect(pointOf(half, 'head').y).toBeGreaterThan(98 + 15);
 });
+
+test('side on, a crouch brings the knees forward and the body down as far, feet where they were', () => {
+  const front = stance(posed({ crouch: 1 }));
+  const side = stance(posed({ crouch: 1, yaw: 1 }));
+  const knee = moved(side.parts['legL.upper'], JOINTS.kneeL);
+
+  // The thighs aren't drawn short: they turn, and the knees are out in front.
+  expect(side.parts['legL.upper'][3] ** 2 + side.parts['legL.upper'][2] ** 2).toBeCloseTo(1, 6);
+  expect(knee.x).toBeGreaterThan(120 + 15);
+  expect(pointOf(side, 'chest').y).toBeCloseTo(pointOf(front, 'chest').y, 0);
+  expect(pointOf(side, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 0);
+  expect(Math.abs(pointOf(side, 'foot-left').x - 120)).toBeLessThan(8);
+  // Facing the other way, they are out in front that way.
+  const other = moved(stance(posed({ crouch: 1, yaw: -1 })).parts['legL.upper'], JOINTS.kneeL);
+  expect(other.x).toBeLessThan(120 - 15);
+});
+
+test('side on, a lifted knee comes up in front with the shin hanging under it', () => {
+  const side = stance(posed({ stepL: 1, yaw: 1 }));
+  const knee = moved(side.parts['legL.upper'], JOINTS.kneeL);
+  const foot = pointOf(side, 'foot-left');
+
+  expect(knee.x).toBeGreaterThan(120 + 20);
+  expect(knee.y).toBeLessThan(JOINTS.kneeL.y - 15);
+  expect(Math.abs(foot.x - knee.x)).toBeLessThan(6);
+  expect(foot.y).toBeLessThan(JOINTS.ground.y - 15);
+  expect(pointOf(side, 'foot-right').y).toBeCloseTo(JOINTS.ground.y, 0);
+});

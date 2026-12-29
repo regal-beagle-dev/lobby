@@ -1525,9 +1525,9 @@ const dive: Move = {
   at: (t, doing) => (across(doing) > 0 ? divedAcross : divedOpen)(t),
 };
 
-// A slide into a base, feet first, going to the right of the picture: a low step, then down
-// on one hip, leaning right back, with the near leg out along the ground, the far knee up
-// and the hands up behind. It stays down.
+// A slide into a base, feet first. Seen from the side, going to the right of the picture, it
+// is a low step, then down on one hip, leaning right back, with the near leg out along the
+// ground, the far knee up and the hands up behind. It stays down.
 const SLID = {
   yaw: 0.9,
   look: 0.7,
@@ -1545,6 +1545,27 @@ const SLID = {
   elbowR: 30,
   head: 22,
 };
+// The same slide coming straight at whoever is looking, or going straight away from them:
+// down on the seat with the legs out in front, which is toward them, and the hands up.
+const SLID_TOWARD = {
+  y: -32,
+  crouch: 1,
+  bow: 0.25,
+  hipL: 30,
+  kneeL: 66,
+  hipR: 18,
+  kneeR: 42,
+  legLOver: 1,
+  legROver: 1,
+  shoulderL: 102,
+  elbowL: 26,
+  shoulderR: 90,
+  elbowR: 32,
+  turn: -4,
+  head: -3,
+  tall: 0.96,
+  wide: 1.04,
+};
 const slide: Move = {
   lasts: 760,
   loops: false,
@@ -1553,7 +1574,18 @@ const slide: Move = {
   marks: { down: 0.5 },
   moods: [[0, 2, 'set']],
   at: keyed([
-    [0, { yaw: 0.9, look: 0.8, turn: 6, crouch: 0.2 }],
+    [0, { crouch: 0.2 }],
+    [0.2, { crouch: 0.6, bow: 0.1, y: -6, shoulderL: 30, shoulderR: 30 }, smooth],
+    [
+      0.5,
+      { ...SLID_TOWARD, y: -37, tall: 0.9, wide: 1.08, shoulderL: 100, shoulderR: 86 },
+      gathering,
+    ],
+    [0.7, { ...SLID_TOWARD, y: -30 }, settling],
+    [1, SLID_TOWARD, smooth],
+  ]),
+  side: keyed([
+    [0, { yaw: 0.9, look: 0.8, turn: 6, hipL: 10, kneeL: 6, hipR: 10, kneeR: -20 }],
     [
       0.2,
       {

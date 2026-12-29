@@ -77,8 +77,9 @@ const order = (group: Group | 'fist' | 'gloveL' | 'gloveR', pose: Pose, away: bo
     if (away) return turned;
     return Math.max(turned, said > 1.5 ? behind + 7.5 : said > 0.5 ? behind + 3 : behind);
   };
+  // A leg in front of the body is hidden by it when the body is seen from behind.
   const leg = (side: 'L' | 'R', said: number, usual: number) =>
-    said > 0.5 ? 5.5 : near === '' ? usual : near === side ? 2 : 1;
+    said > 0.5 && !away ? 5.5 : near === '' ? usual : near === side ? 2 : 1;
   switch (group) {
     case 'back':
       return 0;
