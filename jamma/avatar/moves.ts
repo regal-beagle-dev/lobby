@@ -40,13 +40,29 @@ export type Mood = (typeof MOODS)[number];
 export type Style = { slot: ArmSlot; stance: StanceName; windup: WindUp };
 export const USUAL: Style = { slot: 'three-quarter', stance: 'classic', windup: 'classic' };
 
+/**
+ * What a move is told when it is asked for a pose: the figure's style, the hand it throws
+ * with, and the side of the picture the ball is to, for a move that goes after one.
+ */
+export type Doing = Style & {
+  hand?: 'left' | 'right';
+  /** Whether the pose will be turned round before it is shown, as it is for half of all figures. */
+  mirrored?: boolean;
+  to?: 'left' | 'right';
+};
+
 export type Move = {
   /** How long it takes, once through, in milliseconds. */
   lasts: number | ((style: Style) => number);
   /** Whether it keeps going, like a walk, or plays once, like a jump. */
   loops: boolean;
-  /** One-sided, so it is turned round for a left hand. */
+  /**
+   * One-sided: drawn with the throwing hand on the right of the picture, and turned round for
+   * a figure whose throwing hand is on the left of it.
+   */
   handed?: boolean;
+  /** Done with the hand that isn't holding anything: drawn with the one on the left of the picture. */
+  free?: boolean;
   /** How far through it the pose is that says what the move is, for a device that reduces motion. */
   shows: number;
   /** How long the ease into it takes, in milliseconds, unless the game says. */
@@ -58,9 +74,9 @@ export type Move = {
   marks?: Readonly<Record<string, number | readonly number[]>>;
   /** How it feels, from one share of the way through to another. Past the end, it lasts. */
   moods?: readonly (readonly [from: number, to: number, mood: Mood])[];
-  at: (share: number, style: Style) => Pose;
+  at: (share: number, doing: Doing) => Pose;
   /** The same move going sideways, to the right of the picture, where that is its own thing. */
-  side?: (share: number, style: Style) => Pose;
+  side?: (share: number, doing: Doing) => Pose;
 };
 
 export const lastsOf = (move: Move, style: Style): number =>
@@ -353,7 +369,7 @@ const cheer: Move = {
 const hello: Move = {
   lasts: 1700,
   loops: false,
-  handed: true,
+  free: true,
   shows: 0.5,
   at: (t) => {
     const up = t < 0.2 ? springy(t / 0.2) : t > 0.82 ? 1 - smooth((t - 0.82) / 0.18) : 1;
@@ -512,13 +528,15 @@ type Stood = {
   sway: number;
   tap?: number;
 };
-// Every stance is turned part of the way to the side, hands out in front of the chest, and
-// holds the bat out far enough that it never crosses the head.
+// Most stances are side on to the pitcher, so a batter seen from behind the plate is seen from
+// the side. The open one is turned to face the pitcher, and shows its back from there. Every
+// one has the hands out in front of the chest and holds the bat out far enough that it never
+// crosses the head.
 const STOOD: Record<StanceName, Stood> = {
   classic: {
     hand: [146, 184],
-    angle: 50,
-    body: { bow: 0.08, yaw: 0.5, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
+    angle: 55,
+    body: { bow: 0.08, yaw: 0.88, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
     beats: 2,
     bounce: 0.035,
     waggle: 4,
@@ -527,10 +545,10 @@ const STOOD: Record<StanceName, Stood> = {
   // Feet far apart and sat right down, with the bat held still.
   squat: {
     hand: [144, 190],
-    angle: 54,
+    angle: 60,
     body: {
       bow: 0.2,
-      yaw: 0.4,
+      yaw: 0.6,
       crouch: 0.64,
       torso: 2,
       hipL: 26,
@@ -547,8 +565,8 @@ const STOOD: Record<StanceName, Stood> = {
   // Standing tall and side on, feet together, the bat as near to straight up as it goes.
   upright: {
     hand: [148, 178],
-    angle: 43,
-    body: { yaw: 0.65, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
+    angle: 47,
+    body: { yaw: 0.95, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
     beats: 1,
     bounce: 0.012,
     waggle: 2.5,
@@ -583,7 +601,7 @@ const STOOD: Record<StanceName, Stood> = {
     angle: 80,
     body: {
       bow: 0.05,
-      yaw: 0.5,
+      yaw: 0.88,
       crouch: 0.18,
       torso: 3,
       head: -2,
@@ -600,8 +618,8 @@ const STOOD: Record<StanceName, Stood> = {
   // Hands down at the belt, and the bat going round in big lazy circles.
   'low-hands': {
     hand: [140, 200],
-    angle: 58,
-    body: { bow: 0.16, yaw: 0.5, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
+    angle: 62,
+    body: { bow: 0.16, yaw: 0.82, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
     beats: 2,
     bounce: 0.04,
     waggle: 9,
@@ -613,7 +631,7 @@ const STOOD: Record<StanceName, Stood> = {
     angle: 62,
     body: {
       bow: 0.04,
-      yaw: 0.75,
+      yaw: 1,
       crouch: 0.26,
       x: 4,
       turn: 4,
@@ -633,10 +651,10 @@ const STOOD: Record<StanceName, Stood> = {
   // Never still: bouncing knees and the bat whipping back and forth.
   waggle: {
     hand: [146, 184],
-    angle: 66,
+    angle: 70,
     body: {
       bow: 0.1,
-      yaw: 0.5,
+      yaw: 0.85,
       crouch: 0.24,
       torso: 2,
       head: -2,
@@ -680,15 +698,17 @@ const bat: Move = {
   },
 };
 
-// The bat goes back, then all the way round in front of the body and out past the other
-// shoulder. As it comes through it points at whoever is looking, so it is drawn short.
+// A long swing. The bat goes back, then the hands go out over the plate until the arms are
+// nearly straight, with the bat on past them, and it comes all the way round in front of the
+// body at arm's length and out past the other shoulder. As it comes through the middle it
+// points at whoever is looking, so it is drawn short.
 const swung = (stance: StanceName) =>
   keyed([
     [0, stood(stance)],
     [
       0.24,
       batting([150, 180], 66, {
-        yaw: 0.7,
+        yaw: 0.72,
         bow: 0.1,
         crouch: 0.28,
         torso: 7,
@@ -703,30 +723,30 @@ const swung = (stance: StanceName) =>
       settling,
     ],
     [
-      0.36,
-      batting([146, 186], 98, {
-        yaw: 0.45,
-        bow: 0.14,
+      0.37,
+      batting([172, 194], 104, {
+        yaw: 0.66,
+        bow: 0.16,
         crouch: 0.32,
-        torso: 3,
-        pelvis: -5,
-        x: 0,
-        head: -2,
+        torso: 4,
+        pelvis: -3,
+        x: 3,
+        head: -3,
         hipL: 14,
         hipR: 6,
       }),
       gathering,
     ],
     [
-      0.43,
-      batting([124, 198], 178, {
-        yaw: 0.1,
-        bow: 0.2,
+      0.44,
+      batting([130, 205], 178, {
+        yaw: 0.2,
+        bow: 0.22,
         crouch: 0.32,
-        torso: -5,
-        pelvis: -8,
-        x: -5,
-        head: 3,
+        torso: -3,
+        pelvis: -7,
+        x: -3,
+        head: 2,
         hipL: 14,
         heldLong: 0.5,
         wide: 1.03,
@@ -734,12 +754,12 @@ const swung = (stance: StanceName) =>
       steady,
     ],
     [
-      0.5,
-      batting([106, 196], 262, {
-        yaw: -0.25,
+      0.51,
+      batting([88, 196], 262, {
+        yaw: -0.3,
         bow: 0.2,
         crouch: 0.28,
-        torso: -11,
+        torso: -10,
         pelvis: -8,
         x: -8,
         head: 6,
@@ -751,9 +771,9 @@ const swung = (stance: StanceName) =>
       steady,
     ],
     [
-      0.63,
-      batting([100, 186], 304, {
-        yaw: -0.5,
+      0.64,
+      batting([86, 184], 304, {
+        yaw: -0.55,
         bow: 0.12,
         crouch: 0.22,
         torso: -12,
@@ -768,8 +788,8 @@ const swung = (stance: StanceName) =>
     ],
     [
       1,
-      batting([102, 188], 292, {
-        yaw: -0.45,
+      batting([90, 186], 292, {
+        yaw: -0.5,
         bow: 0.06,
         crouch: 0.18,
         torso: -9,
@@ -784,18 +804,19 @@ const swung = (stance: StanceName) =>
     ],
   ]);
 
-// Squared round to the pitcher and bent over the plate, the bat held out level in both hands.
-const BUNTING = batting([140, 200], -84, {
+// Squared part of the way round to the pitcher and bent over, with the bat held out level over
+// the plate, away from the body: one hand at the handle and the other slid up the barrel.
+const BUNTING = batting([150, 198], 88, {
   gripSlide: 1,
-  yaw: 0.05,
+  yaw: 0.35,
   bow: 0.3,
   crouch: 0.36,
   hipL: 10,
   hipR: 10,
   kneeL: -6,
   kneeR: -6,
-  torso: -2,
-  head: 2,
+  torso: 2,
+  head: -2,
 });
 const bunted = (stance: StanceName) =>
   keyed([
@@ -860,6 +881,19 @@ const KNEE = (thigh: number, shin: number): Partial<Pose> => ({
   legLOver: 1,
 });
 
+// How a pitcher stands in the stretch: side on and leaning in, the glove down on the front
+// leg and the ball behind the back. Then standing set, the hands together at the chest.
+const SIGN: Partial<Pose> = {
+  ...hands([144, 239], [95, 211]),
+  armLOver: 1,
+  yaw: 1,
+  look: 0.1,
+  bow: 0.3,
+  crouch: 0.24,
+  turn: -4,
+};
+const SET = SIDE_ON(hands([129, 188], [135, 188]), 0.9);
+
 type Wound = { lasts: number; balanced: Partial<Pose>; keys: (balanced: Partial<Pose>) => Key[] };
 const WOUND: Record<WindUp, Wound> = {
   // Facing the batter, a step back, the hands up over the face, then a turn side on and the
@@ -893,17 +927,39 @@ const WOUND: Record<WindUp, Wound> = {
       [1, balanced, smooth],
     ],
   },
-  // With a runner on: side on from the start, hands at the belt, a look over at the runner,
-  // and a slide of the front foot with no lift to speak of.
+  // With a runner on there is no wind-up, and the pitcher stands another way: side on to the
+  // batter from the first moment, leaning in with the glove on the front leg. Then up straight
+  // with the hands together, which is coming set, and a short lift of the knee.
   stretch: {
-    lasts: 1050,
-    balanced: { ...SIDE_ON(hands([130, 198], [136, 198])), hipL: -26, kneeL: 30, crouch: 0.08 },
+    lasts: 1250,
+    balanced: {
+      ...SIDE_ON(hands([130, 190], [136, 190])),
+      ...KNEE(64, 74),
+      turn: -2,
+      tall: 1.01,
+    },
     keys: (balanced) => [
-      [0, {}],
-      [0.26, SIDE_ON(hands([128, 204], [134, 204])), smooth],
-      [0.5, { ...SIDE_ON(hands([128, 204], [134, 204])), look: 0.8, head: 2 }, smooth],
-      [0.7, SIDE_ON(hands([128, 204], [134, 204])), smooth],
-      [1, balanced, settling],
+      [0, SIGN],
+      [0.26, SIGN, steady],
+      // The throwing hand comes round by the hip on its way up to the glove.
+      [
+        0.33,
+        {
+          ...hands([139, 216], [118, 222]),
+          armLOver: 1,
+          yaw: 0.95,
+          look: 0.1,
+          bow: 0.14,
+          crouch: 0.1,
+          turn: -2,
+        },
+        gathering,
+      ],
+      [0.44, { ...SET, tall: 1.03 }, settling],
+      [0.5, SET, smooth],
+      [0.68, SET, steady],
+      [0.93, { ...balanced, ...KNEE(72, 78), tall: 1.03 }, settling],
+      [1, balanced, smooth],
     ],
   },
   // Everything bigger: the hands right up, a long lean back, and the knee up past the belt.
@@ -972,6 +1028,7 @@ const windUp: Move = {
   loops: false,
   handed: true,
   shows: 1,
+  eases: 220,
   moods: [[0.55, 2, 'set']],
   at: (t, { windup }) => woundUp(windup)(t),
 };
@@ -1280,7 +1337,162 @@ const caughtHigh: Move = {
   ]),
 };
 
+// Which side of the body a ball is to, for the figure that goes after it: -1 for the glove's
+// own side, 1 for the other, where the glove has to come across, and 0 for straight ahead.
+// A move is drawn with the glove on the left of the picture, and turned round for a figure
+// whose glove is on the right of it, so the side is worked out before it is turned.
+const across = ({ to, mirrored }: Doing): -1 | 0 | 1 => {
+  if (!to) return 0;
+  const left = to === 'left';
+  return left === !mirrored ? -1 : 1;
+};
+
 // A ball along the ground: right down over it, the glove to the grass, and up.
+const scooped = keyed([
+  [0, {}],
+  [
+    0.3,
+    {
+      ...hands([100, 238], [130, 234]),
+      ...IN_FRONT,
+      crouch: 0.8,
+      bow: 0.7,
+      hipL: 14,
+      hipR: 14,
+      kneeL: -10,
+      kneeR: -10,
+      head: 2,
+    },
+    settling,
+  ],
+  [
+    0.5,
+    {
+      ...hands([104, 250], [120, 246]),
+      ...IN_FRONT,
+      crouch: 1,
+      bow: 0.92,
+      hipL: 18,
+      hipR: 18,
+      kneeL: -12,
+      kneeR: -12,
+      wide: 1.04,
+    },
+    settling,
+  ],
+  [
+    0.74,
+    { ...hands([106, 214], [120, 212]), ...IN_FRONT, crouch: 0.5, bow: 0.34, hipL: 10, hipR: 10 },
+    smooth,
+  ],
+  [1, CAUGHT, springy],
+]);
+// One to the glove's own side: a lunge that way, and the glove out along the grass.
+const scoopedOpen = keyed([
+  [0, {}],
+  [
+    0.3,
+    {
+      ...hands([78, 236], [112, 232]),
+      ...IN_FRONT,
+      x: -10,
+      turn: -5,
+      yaw: -0.3,
+      crouch: 0.8,
+      bow: 0.7,
+      hipL: 26,
+      hipR: 4,
+      kneeL: -16,
+      head: -4,
+    },
+    settling,
+  ],
+  [
+    0.5,
+    {
+      ...hands([70, 246], [104, 240]),
+      ...IN_FRONT,
+      x: -16,
+      turn: -8,
+      yaw: -0.35,
+      crouch: 1,
+      bow: 0.92,
+      hipL: 30,
+      hipR: 6,
+      kneeL: -18,
+      wide: 1.04,
+      head: -6,
+    },
+    settling,
+  ],
+  [
+    0.74,
+    {
+      ...hands([100, 214], [116, 212]),
+      ...IN_FRONT,
+      x: -8,
+      turn: -3,
+      crouch: 0.5,
+      bow: 0.34,
+      hipL: 14,
+      hipR: 8,
+    },
+    smooth,
+  ],
+  [1, CAUGHT, springy],
+]);
+// One to the other side: turned right round that way, and the glove brought across, backhand.
+const scoopedBack = keyed([
+  [0, {}],
+  [
+    0.3,
+    {
+      ...hands([138, 236], [150, 220]),
+      ...IN_FRONT,
+      x: 10,
+      turn: 5,
+      yaw: 0.8,
+      look: 0.4,
+      crouch: 0.8,
+      bow: 0.7,
+      hipR: 14,
+      head: 4,
+    },
+    settling,
+  ],
+  [
+    0.5,
+    {
+      ...hands([146, 244], [156, 226]),
+      ...IN_FRONT,
+      x: 16,
+      turn: 8,
+      yaw: 0.9,
+      look: 0.5,
+      crouch: 1,
+      bow: 0.92,
+      hipR: 20,
+      wide: 1.04,
+      head: 6,
+    },
+    settling,
+  ],
+  [
+    0.74,
+    {
+      ...hands([112, 214], [124, 212]),
+      ...IN_FRONT,
+      x: 8,
+      turn: 3,
+      yaw: 0.4,
+      crouch: 0.5,
+      bow: 0.34,
+      hipR: 10,
+    },
+    smooth,
+  ],
+  [1, CAUGHT, springy],
+]);
 const scoop: Move = {
   lasts: 820,
   loops: false,
@@ -1288,50 +1500,70 @@ const scoop: Move = {
   shows: 0.5,
   marks: { caught: 0.5 },
   moods: [[0.1, 0.5, 'set']],
-  at: keyed([
-    [0, {}],
-    [
-      0.3,
-      {
-        ...hands([100, 238], [130, 234]),
-        ...IN_FRONT,
-        crouch: 0.8,
-        bow: 0.7,
-        hipL: 14,
-        hipR: 14,
-        kneeL: -10,
-        kneeR: -10,
-        head: 2,
-      },
-      settling,
-    ],
-    [
-      0.5,
-      {
-        ...hands([104, 250], [120, 246]),
-        ...IN_FRONT,
-        crouch: 1,
-        bow: 0.92,
-        hipL: 18,
-        hipR: 18,
-        kneeL: -12,
-        kneeR: -12,
-        wide: 1.04,
-      },
-      settling,
-    ],
-    [
-      0.74,
-      { ...hands([106, 214], [120, 212]), ...IN_FRONT, crouch: 0.5, bow: 0.34, hipL: 10, hipR: 10 },
-      smooth,
-    ],
-    [1, CAUGHT, springy],
-  ]),
+  at: (t, doing) => [scoopedOpen, scooped, scoopedBack][across(doing) + 1]?.(t) ?? scooped(t),
 };
 
-// A slide into a base, feet first, going to the right of the picture: a low step, then down
-// on one hip, leaning right back, with the near leg out along the ground, the far knee up
-// and the hands up behind. It stays down.
+// A dive: a step the other way, then laid right out in the air with the glove reaching, down
+// on the grass, a skid, and it stays down with the glove up to show the ball.
+const DOVE = (way: -1 | 1): Partial<Pose> => ({
+  turn: 84 * way,
+  y: 50,
+  x: 30 * way,
+  shoulderL: 118,
+  elbowL: 8,
+  armLOver: 2,
+  shoulderR: 26,
+  elbowR: -26,
+  hipL: 5,
+  hipR: 12,
+  kneeR: -20,
+  head: -16 * way,
+});
+const dived = (way: -1 | 1) =>
+  keyed([
+    [0, {}],
+    [
+      0.18,
+      { crouch: 0.55, bow: 0.2, turn: -6 * way, x: -6 * way, shoulderL: 20, shoulderR: 20 },
+      settling,
+    ],
+    [
+      0.45,
+      {
+        ...DOVE(way),
+        turn: 66 * way,
+        y: 78,
+        x: 12 * way,
+        tall: 1.07,
+        wide: 0.96,
+        shoulderL: 126,
+        elbowR: -10,
+        kneeR: -8,
+        head: -8 * way,
+      },
+      gathering,
+    ],
+    [0.6, { ...DOVE(way), turn: 86 * way, y: 46, x: 22 * way, tall: 0.95, wide: 1.06 }, gathering],
+    [0.8, { ...DOVE(way), turn: 83 * way, y: 51 }, settling],
+    [1, DOVE(way), smooth],
+  ]);
+const divedOpen = dived(-1);
+const divedAcross = dived(1);
+const dive: Move = {
+  lasts: 900,
+  loops: false,
+  handed: true,
+  shows: 0.45,
+  eases: 70,
+  marks: { caught: 0.5, down: 0.6 },
+  moods: [[0, 2, 'set']],
+  // With nowhere said, it is to the glove's own side.
+  at: (t, doing) => (across(doing) > 0 ? divedAcross : divedOpen)(t),
+};
+
+// A slide into a base, feet first. Seen from the side, going to the right of the picture, it
+// is a low step, then down on one hip, leaning right back, with the near leg out along the
+// ground, the far knee up and the hands up behind. It stays down.
 const SLID = {
   yaw: 0.9,
   look: 0.7,
@@ -1349,6 +1581,27 @@ const SLID = {
   elbowR: 30,
   head: 22,
 };
+// The same slide coming straight at whoever is looking, or going straight away from them:
+// down on the seat with the legs out in front, which is toward them, and the hands up.
+const SLID_TOWARD = {
+  y: -32,
+  crouch: 1,
+  bow: 0.25,
+  hipL: 30,
+  kneeL: 66,
+  hipR: 18,
+  kneeR: 42,
+  legLOver: 1,
+  legROver: 1,
+  shoulderL: 102,
+  elbowL: 26,
+  shoulderR: 90,
+  elbowR: 32,
+  turn: -4,
+  head: -3,
+  tall: 0.96,
+  wide: 1.04,
+};
 const slide: Move = {
   lasts: 760,
   loops: false,
@@ -1357,7 +1610,18 @@ const slide: Move = {
   marks: { down: 0.5 },
   moods: [[0, 2, 'set']],
   at: keyed([
-    [0, { yaw: 0.9, look: 0.8, turn: 6, crouch: 0.2 }],
+    [0, { crouch: 0.2 }],
+    [0.2, { crouch: 0.6, bow: 0.1, y: -6, shoulderL: 30, shoulderR: 30 }, smooth],
+    [
+      0.5,
+      { ...SLID_TOWARD, y: -37, tall: 0.9, wide: 1.08, shoulderL: 100, shoulderR: 86 },
+      gathering,
+    ],
+    [0.7, { ...SLID_TOWARD, y: -30 }, settling],
+    [1, SLID_TOWARD, smooth],
+  ]),
+  side: keyed([
+    [0, { yaw: 0.9, look: 0.8, turn: 6, hipL: 10, kneeL: 6, hipR: 10, kneeR: -20 }],
     [
       0.2,
       {
@@ -1480,6 +1744,7 @@ export const MOVES: Record<string, Move> = {
   catch: caught,
   'catch-high': caughtHigh,
   scoop,
+  dive,
   slide,
   'fist-pump': fistPump,
   clap,

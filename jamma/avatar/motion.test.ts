@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Motion, poseFrom } from './motion';
 import { lastsOf, MOVES, type Style, USUAL } from './moves';
-import { flipped, REST } from './pose';
+import { flipped, pointOf, REST, stance } from './pose';
 
 // A promise that is kept says so by the next turn of the loop.
 async function kept(promise: Promise<void>): Promise<boolean> {
@@ -19,6 +19,9 @@ const move = (name: string) => {
   return found;
 };
 const as = (slot: Style['slot']): Style => ({ ...USUAL, slot });
+// A one-sided move as a right-hander who faces you does it: the other way round from how it
+// is drawn, since their right hand is on the left of the picture.
+const seen = flipped;
 const lasting = (name: string) => lastsOf(move(name), USUAL);
 
 test('a figure that has been asked for nothing stands at rest', () => {
@@ -119,8 +122,10 @@ test('what a game says about how to play a move is used only where it makes sens
   void motion.play('pitch', odd as never, 0);
 
   expect(motion.hand).toBe('right');
-  expect(motion.at(lasting('pitch') * 0.45)).toEqual(move('pitch').at(0.45, as('three-quarter')));
-  expect(motion.at(lasting('pitch'))).toEqual(REST);
+  expect(motion.at(lasting('pitch') * 0.45)).toEqual(
+    seen(move('pitch').at(0.45, as('three-quarter'))),
+  );
+  expect(motion.at(lasting('pitch'))).toEqual(seen(REST));
   expect(motion.busy).toBe(false);
 });
 
@@ -131,25 +136,50 @@ test('the slot is how a pitch is thrown', () => {
     return motion.at(lasting('pitch') * 0.45);
   };
 
-  expect(release('over')).toEqual(move('pitch').at(0.45, as('over')));
-  expect(release('sidearm')).toEqual(move('pitch').at(0.45, as('sidearm')));
+  expect(release('over')).toEqual(seen(move('pitch').at(0.45, as('over'))));
+  expect(release('sidearm')).toEqual(seen(move('pitch').at(0.45, as('sidearm'))));
   expect(release('over')).not.toEqual(release('sidearm'));
 });
 
-test('a left hand turns a one-sided move round, and stays the hand until a game says otherwise', () => {
+test('left and right are the player’s own hands, so facing you a right hand is on the left of the picture', () => {
   const motion = new Motion();
-  void motion.play('swing', { hand: 'left', over: 0 }, 0);
+  expect(motion.lead).toBe('left');
+  // A move is drawn with the throwing hand on the right of the picture, so it is turned round.
+  void motion.play('swing', { over: 0 }, 0);
   expect(motion.at(lasting('swing'))).toEqual(flipped(move('swing').at(1, as('over'))));
 
-  void motion.play('bat', { over: 0 }, 5000);
+  // A left-hander's throwing hand is on the right of the picture, as drawn. The hand stays said.
+  void motion.play('bat', { hand: 'left', over: 0 }, 5000);
+  expect(motion.lead).toBe('right');
+  expect(motion.at(5000)).toEqual(move('bat').at(0, as('over')));
+  void motion.play('swing', { over: 0 }, 6000);
   expect(motion.hand).toBe('left');
-  expect(motion.at(5000)).toEqual(flipped(move('bat').at(0, as('over'))));
 
-  void motion.play('bat', { hand: 'right', over: 0 }, 6000);
-  expect(motion.at(6000)).toEqual(move('bat').at(0, as('over')));
-  // A move with no sides to it is the same in either hand.
-  void motion.play('jump', { hand: 'left', over: 0 }, 7000);
-  expect(motion.at(7000 + lasting('jump') / 2)).toEqual(move('jump').at(0.5, as('over')));
+  // Seen from behind, the sides are the other way round: a right hand is on the right.
+  motion.away = true;
+  expect(motion.lead).toBe('left');
+  void motion.play('bat', { hand: 'right', over: 0 }, 7000);
+  expect(motion.lead).toBe('right');
+  expect(motion.at(7000)).toEqual(move('bat').at(0, as('over')));
+  // A move with no sides to it is the same whichever hand.
+  void motion.play('jump', { hand: 'left', over: 0 }, 8000);
+  expect(motion.at(8000 + lasting('jump') / 2)).toEqual(move('jump').at(0.5, as('over')));
+});
+
+test('a wave is with the hand that isn’t holding anything', () => {
+  const waving = (carrying: boolean) => {
+    const motion = new Motion();
+    motion.carrying = carrying;
+    void motion.play('wave', { over: 0 }, 0);
+    return motion.at(lasting('wave') * 0.5);
+  };
+
+  // What a player holds of their own is in the hand on the right of the picture.
+  expect(waving(false).shoulderL).toBeGreaterThan(60);
+  expect(waving(false).shoulderR).toBeLessThan(10);
+  // A ball a game hands a right-hander is in their right hand, on the left of the picture.
+  expect(waving(true).shoulderR).toBeGreaterThan(60);
+  expect(waving(true).shoulderL).toBeLessThan(10);
 });
 
 test('a bat comes back to the shoulder the short way round, not back through the swing', () => {
@@ -235,20 +265,20 @@ test('on a device that reduces motion a walk is one still pose, and needs no mor
 test('a stance, a wind-up and an arm slot are the figure’s own, and stay until a game says otherwise', () => {
   const motion = new Motion();
   void motion.play('bat', { stance: 'squat', over: 0 }, 0);
-  expect(motion.at(0)).toEqual(move('bat').at(0, { ...USUAL, stance: 'squat' }));
+  expect(motion.at(0)).toEqual(seen(move('bat').at(0, { ...USUAL, stance: 'squat' })));
 
   void motion.play('swing', { over: 0 }, 1000);
-  expect(motion.at(1000)).toEqual(move('swing').at(0, { ...USUAL, stance: 'squat' }));
+  expect(motion.at(1000)).toEqual(seen(move('swing').at(0, { ...USUAL, stance: 'squat' })));
 
   void motion.play('wind-up', { windup: 'high-kick', slot: 'sidearm', over: 0 }, 2000);
   const wound = lastsOf(move('wind-up'), { ...USUAL, windup: 'high-kick' });
   // The knee is up past the belt, and the body side on.
-  expect(motion.at(2000 + wound - 1).hipL).toBeLessThan(-100);
-  expect(motion.at(2000 + wound - 1).yaw).toBeGreaterThan(0.8);
+  expect(motion.at(2000 + wound - 1).hipR).toBeLessThan(-100);
+  expect(motion.at(2000 + wound - 1).yaw).toBeLessThan(-0.8);
   motion.at(2000 + wound);
   void motion.play('pitch', { over: 0 }, 5000);
   expect(motion.at(5000 + lasting('pitch') * 0.45)).toEqual(
-    move('pitch').at(0.45, { stance: 'squat', windup: 'high-kick', slot: 'sidearm' }),
+    seen(move('pitch').at(0.45, { stance: 'squat', windup: 'high-kick', slot: 'sidearm' })),
   );
   expect(motion.style).toEqual({ stance: 'squat', windup: 'high-kick', slot: 'sidearm' });
 
@@ -359,4 +389,126 @@ test('what a game does at a moment can go wrong without stopping the figure', ()
   void motion.play('jump', { over: 0, when: { land: boom } }, 0);
 
   expect(motion.at(lasting('jump'))).toEqual(REST);
+});
+
+test('the side a ball is to is a side of the picture, whichever hand the glove is on', () => {
+  const gloveAt = (hand: 'left' | 'right', to: 'left' | 'right') => {
+    const motion = new Motion();
+    void motion.play('scoop', { hand, to, over: 0 }, 0);
+    const pose = motion.at(lasting('scoop') * 0.5);
+    // Facing you, a right-hander's glove is on the right of the picture.
+    return pointOf(stance(pose), hand === 'right' ? 'hand-right' : 'hand-left').x;
+  };
+
+  for (const hand of ['left', 'right'] as const) {
+    expect(gloveAt(hand, 'left')).toBeLessThan(105);
+    expect(gloveAt(hand, 'right')).toBeGreaterThan(135);
+  }
+  // A dive too.
+  const dove = (hand: 'left' | 'right', to: 'left' | 'right') => {
+    const motion = new Motion();
+    void motion.play('dive', { hand, to, over: 0 }, 0);
+    return motion.at(lasting('dive')).turn;
+  };
+  for (const hand of ['left', 'right'] as const) {
+    expect(dove(hand, 'left')).toBeLessThan(-80);
+    expect(dove(hand, 'right')).toBeGreaterThan(80);
+  }
+});
+
+test('turned to the side, hands that were in front of the body are in front of it still', () => {
+  const hands = (way: 'left' | 'right', name: string, share: number) => {
+    const motion = new Motion();
+    motion.toward = way;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play(name, { over: 0 }, 1000);
+    const placed = stance(motion.at(1000 + lasting(name) * share));
+    return { left: pointOf(placed, 'hand-left'), right: pointOf(placed, 'hand-right') };
+  };
+
+  // Waiting for the ball, both hands are down in front, not one in front and one behind.
+  const ready = hands('right', 'ready', 0);
+  expect(ready.left.x).toBeGreaterThan(125);
+  expect(ready.right.x).toBeGreaterThan(125);
+  expect(Math.abs(ready.left.x - ready.right.x)).toBeLessThan(16);
+  const readyLeft = hands('left', 'ready', 0);
+  expect(readyLeft.left.x).toBeLessThan(115);
+  expect(readyLeft.right.x).toBeLessThan(115);
+  // A clap meets in front of the chest.
+  const clap = hands('right', 'clap', 0.5);
+  expect(clap.left.x).toBeGreaterThan(130);
+  expect(Math.abs(clap.left.x - clap.right.x)).toBeLessThan(8);
+  // A fist is pumped in front, whichever way that is. It is a right-hander's right fist.
+  expect(hands('left', 'fist-pump', 0.42).left.x).toBeLessThan(110);
+  expect(hands('right', 'fist-pump', 0.42).left.x).toBeGreaterThan(130);
+});
+
+test('a body a move has already turned side on is left as it is when it is seen from that side', () => {
+  // A right-hander taking the sign from the stretch has turned to the left of the picture.
+  const sign = (way?: 'left' | 'right') => {
+    const motion = new Motion();
+    if (way) motion.toward = way;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play('wind-up', { windup: 'stretch', over: 0 }, 1000);
+    const stretch = lastsOf(move('wind-up'), { ...USUAL, windup: 'stretch' });
+    return motion.at(1000 + stretch * 0.22);
+  };
+  const facing = sign();
+  expect(facing.yaw).toBeLessThan(-0.9);
+  // The glove is in front, which is to the left, and the ball is behind the back.
+  expect(facing.handRX).toBeLessThan(105);
+  expect(facing.handLX).toBeGreaterThan(135);
+
+  const fromThatSide = sign('left');
+  expect(fromThatSide.yaw).toBe(-1);
+  expect(fromThatSide.handRX).toBeCloseTo(facing.handRX, 6);
+  expect(fromThatSide.handLX).toBeCloseTo(facing.handLX, 6);
+  expect(fromThatSide.turn).toBeCloseTo(facing.turn, 6);
+
+  // From the other side the chest is toward whoever is looking, and the hands are in the
+  // middle of it, not out to one side.
+  const fromTheOther = sign('right');
+  expect(Math.abs(fromTheOther.yaw)).toBeLessThan(0.2);
+  expect(Math.abs(fromTheOther.handRX - 120)).toBeLessThan(8);
+  expect(Math.abs(fromTheOther.handLX - 120)).toBeLessThan(8);
+});
+
+test('turned to the side, an arm lifted out to the side is lifted forward, not behind', () => {
+  const waving = (way: 'left' | 'right') => {
+    const motion = new Motion();
+    motion.toward = way;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play('wave', { over: 0 }, 1000);
+    return pointOf(stance(motion.at(1000 + lasting('wave') * 0.5)), 'hand-left');
+  };
+
+  expect(waving('right').x).toBeGreaterThan(130);
+  expect(waving('left').x).toBeLessThan(110);
+  expect(waving('right').y).toBeLessThan(200);
+});
+
+test('turned to the side, a lean to one side all but disappears, and a slide is its own thing', () => {
+  const motion = new Motion();
+  motion.toward = 'right';
+  motion.at(0);
+  motion.at(1000);
+  void motion.hold({ torso: 20, pelvis: 10, x: 30, head: 10 }, { over: 0 }, 1000);
+  const leaning = motion.at(1000);
+  expect(Math.abs(leaning.torso)).toBeLessThan(4);
+  expect(Math.abs(leaning.x)).toBeLessThan(6);
+
+  // Facing out of the picture a slide comes straight on. Turned to the side it goes that way.
+  void motion.play('slide', { over: 0 }, 2000);
+  const sideways = motion.at(2000 + lasting('slide'));
+  expect(sideways).toEqual(move('slide').side?.(1, USUAL));
+  expect(sideways.turn).toBeLessThan(-30);
+
+  const facing = new Motion();
+  void facing.play('slide', { over: 0 }, 0);
+  const straight = facing.at(lasting('slide'));
+  expect(straight.yaw).toBe(0);
+  expect(Math.abs(straight.turn)).toBeLessThan(10);
 });

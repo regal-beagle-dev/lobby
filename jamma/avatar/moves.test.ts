@@ -71,6 +71,7 @@ const PROMISED = [
   'catch',
   'catch-high',
   'scoop',
+  'dive',
   'slide',
   'fist-pump',
   'clap',
@@ -252,7 +253,7 @@ test('a wave is with the hand that isn’t holding anything', () => {
 
   expect(pointOf(waving, 'hand-left').y).toBeLessThan(170);
   expect(pointOf(waving, 'hand-right').y).toBeGreaterThan(210);
-  expect(moveCalled('wave')?.handed).toBe(true);
+  expect(moveCalled('wave')?.free).toBe(true);
 });
 
 test('each move says which pose tells what it is, for a device that reduces motion', () => {
@@ -320,10 +321,35 @@ test('there are five wind-ups, each its own length, and each ends balanced somew
   expect(at('wind-up', 1, 'over', { windup: 'high-kick' }).hipL).toBeLessThan(
     at('wind-up', 1, 'over', { windup: 'classic' }).hipL - 20,
   );
-  // The stretch starts side on and looks over at the runner. The classic starts face on.
-  expect(at('wind-up', 0.3, 'over', { windup: 'stretch' }).yaw).toBeGreaterThan(0.8);
   expect(at('wind-up', 0.3, 'over', { windup: 'classic' }).yaw).toBe(0);
-  expect(at('wind-up', 0.5, 'over', { windup: 'stretch' }).look).toBeGreaterThan(0.7);
+});
+
+test('the stretch stands side on from the start, comes set and lifts the knee a little', () => {
+  const stretch = (share: number) => at('wind-up', share, 'over', { windup: 'stretch' });
+  // From the first moment it is side on and leaning in: the glove down in front and the ball
+  // behind the back. A wind-up starts facing the batter.
+  for (const share of [0, 0.2]) {
+    const stood = stretch(share);
+    expect(stood.yaw).toBeGreaterThan(0.8);
+    expect(stood.bow).toBeGreaterThan(0.2);
+    expect(stood.handLX).toBeGreaterThan(135);
+    expect(stood.handRX).toBeLessThan(105);
+  }
+  expect(at('wind-up', 0, 'over', { windup: 'classic' }).yaw).toBe(0);
+  // Set: up straight and still, the hands together at the chest, looking at the batter.
+  for (const share of [0.5, 0.6, 0.68]) {
+    const set = stretch(share);
+    expect(set.bow).toBe(0);
+    expect(Math.abs(set.handLX - set.handRX)).toBeLessThan(10);
+    expect(set.handLY).toBeLessThan(195);
+    expect(set.hipL).toBe(0);
+    expect(set.look).toBeLessThan(0.2);
+  }
+  // The knee comes up in front, and not as far as it does in a full wind-up.
+  const balanced = stretch(1);
+  expect(balanced.legLOver).toBe(1);
+  expect(balanced.hipL).toBeLessThan(-50);
+  expect(balanced.hipL).toBeGreaterThan(at('wind-up', 1, 'over', { windup: 'classic' }).hipL + 10);
 });
 
 test('a move that has a feeling says which, and when', () => {
@@ -431,7 +457,8 @@ test('no arm flops: in every move, every way, an elbow never jumps from one side
     }
     const side = move.side;
     if (side) {
-      const poses = [...moments(400), ...moments(400)].map((share) => side(share, USUAL));
+      const round = moments(400).map((share) => side(share, USUAL));
+      const poses = move.loops ? [...round, ...round] : round;
       expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
     }
   }
@@ -462,13 +489,27 @@ test('a move says the moments a game can hang something on, each a share of the 
   expect(at('jump', 0.78).y).toBeCloseTo(0, 6);
 });
 
-test('a slide ends down on the ground, side on, and stays there', () => {
-  const down = stance(at('slide', 1));
+test('a slide seen from the side ends down on the ground, feet first, and stays there', () => {
+  const slid = MOVES.slide?.side?.(1, USUAL) ?? REST;
+  const down = stance(slid);
 
-  expect(at('slide', 1).yaw).toBeGreaterThan(0.8);
+  expect(slid.yaw).toBeGreaterThan(0.8);
   expect(pointOf(down, 'chest').y).toBeGreaterThan(215);
   expect(pointOf(down, 'head').x).toBeLessThan(pointOf(down, 'foot-left').x - 40);
-  expect(at('slide', 1)).not.toEqual(REST);
+});
+
+test('a slide coming straight at you, or going straight away, is not a slide to the side', () => {
+  const slid = at('slide', 1);
+  const down = stance(slid);
+
+  // Facing out of the picture still, sat down on the ground with the legs out in front.
+  expect(slid.yaw).toBe(0);
+  expect(Math.abs(slid.turn)).toBeLessThan(10);
+  expect(slid.crouch).toBe(1);
+  expect(pointOf(down, 'chest').y).toBeGreaterThan(235);
+  expect(Math.abs(pointOf(down, 'head').x - 120)).toBeLessThan(20);
+  expect(slid).toMatchObject({ legLOver: 1, legROver: 1 });
+  expect(slid).not.toEqual(REST);
 });
 
 test('a pitch and a throw end bent right over, and a slump hangs its head', () => {
@@ -478,4 +519,70 @@ test('a pitch and a throw end bent right over, and a slump hangs its head', () =
   }
   expect(at('slump', 1).bow).toBeGreaterThan(0.2);
   expect(at('ready', 0).bow).toBeGreaterThan(0.3);
+});
+
+test('a bunt holds the bat out level, away from the body, with the hands apart on it', () => {
+  const bunting = stance(at('bunt', 1), 'right', true);
+  const hand = pointOf(bunting, 'hand-right');
+  const tip = moved(bunting.thing, { x: 0, y: -100 });
+  const other = pointOf(bunting, 'hand-left');
+
+  expect(tip.x - hand.x).toBeGreaterThan(90);
+  expect(Math.abs(tip.y - hand.y)).toBeLessThan(15);
+  expect(hand.x - other.x).toBeGreaterThan(30);
+  // The barrel is out past the body, not across the chest.
+  expect(tip.x).toBeGreaterThan(pointOf(bunting, 'chest').x + 100);
+});
+
+test('a scoop goes straight down, to the glove’s side, or across to the other', () => {
+  const glove = (to?: 'left' | 'right') =>
+    pointOf(
+      stance(MOVES.scoop?.at(0.5, { ...USUAL, hand: 'right', ...(to ? { to } : {}) }) ?? REST),
+      'hand-left',
+    );
+
+  expect(Math.abs(glove().x - 104)).toBeLessThan(6);
+  expect(glove('left').x).toBeLessThan(80);
+  expect(glove('right').x).toBeGreaterThan(135);
+  for (const to of [undefined, 'left', 'right'] as const) expect(glove(to).y).toBeGreaterThan(255);
+  // Across the body it is a backhand: turned right round that way.
+  expect(MOVES.scoop?.at(0.5, { ...USUAL, hand: 'right', to: 'right' }).yaw).toBeGreaterThan(0.8);
+});
+
+test('a dive lays the body right out to the side that was asked for, and stays down', () => {
+  const down = (to?: 'left' | 'right') =>
+    MOVES.dive?.at(1, { ...USUAL, hand: 'right', ...(to ? { to } : {}) }) ?? REST;
+
+  expect(down('left').turn).toBeLessThan(-80);
+  expect(down('right').turn).toBeGreaterThan(80);
+  // With nowhere said, it is to the glove's own side.
+  expect(down()).toEqual(down('left'));
+  expect(pointOf(stance(down('left')), 'head').x).toBeLessThan(0);
+  expect(pointOf(stance(down('right')), 'head').x).toBeGreaterThan(240);
+  // It is in the air on the way.
+  expect(MOVES.dive?.at(0.45, { ...USUAL, to: 'left' }).y).toBeGreaterThan(60);
+  expect(MOVES.dive?.marks).toEqual({ caught: 0.5, down: 0.6 });
+});
+
+test('most stances are side on to the pitcher, and the open one shows its chest to them', () => {
+  const turned = (stance: StanceName) => at('bat', 0, 'over', { stance }).yaw;
+
+  // Side on: from behind the plate you see the batter's side.
+  for (const stance of [
+    'classic',
+    'upright',
+    'high-hands',
+    'low-hands',
+    'lean-back',
+    'waggle',
+  ] as const) {
+    expect(turned(stance), stance).toBeGreaterThanOrEqual(0.8);
+  }
+  // Open: from behind the plate you see the batter's back, and the pitcher sees their chest.
+  expect(turned('open')).toBeLessThan(0.3);
+  // A squat is part of the way between.
+  expect(turned('squat')).toBeGreaterThan(turned('open'));
+  expect(turned('squat')).toBeLessThan(turned('classic'));
+  // A bunt squares round to the pitcher, whatever the stance was.
+  expect(at('bunt', 1).yaw).toBeLessThan(0.5);
 });

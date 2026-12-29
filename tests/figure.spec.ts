@@ -335,12 +335,12 @@ test('a figure has a bat and a ball of its own, by name, and a glove for its oth
   expect(await drawn.innerHTML()).toBe(plain);
 
   // The glove is leather unless a game gives it a team's color, and it is on the hand that
-  // doesn't throw: the left for a right-hander, and the right for a left-hander.
+  // doesn't throw. Facing you, a right-hander's left hand is on the right of the picture.
   const glove = async () => {
     await nextFrame(page);
     return page.evaluate(() => {
       const mitt = [...document.querySelectorAll('svg.jamma-figure > g')].find((g) =>
-        g.innerHTML.includes('M-18 5'),
+        g.innerHTML.includes('M-17 -8 Q-27 10'),
       );
       const box = mitt?.getBoundingClientRect();
       const all = document.querySelector('svg.jamma-figure')?.getBoundingClientRect();
@@ -351,13 +351,28 @@ test('a figure has a bat and a ball of its own, by name, and a glove for its oth
   };
   await page.evaluate(() => window.figure.glove(true));
   expect((await glove())?.html).toContain('#a9652c');
-  expect((await glove())?.left).toBe(true);
+  expect((await glove())?.left).toBe(false);
   await page.evaluate(() => {
     window.figure.glove('#12ab34');
     window.figure.pose('idle', { hand: 'left', over: 0 });
   });
   expect((await glove())?.html).toContain('#12ab34');
+  expect((await glove())?.left).toBe(true);
+  // Seen from behind, the sides are the other way round.
+  await page.evaluate(() => window.figure.facing('away'));
   expect((await glove())?.left).toBe(false);
+  await page.evaluate(() => window.figure.facing('front'));
+  // A glove has one of three webs, and keeps the one it has when only its color is said.
+  expect(await page.evaluate(() => [...window.jamma.gloves])).toEqual(['web', 'h-web', 'cross']);
+  const plainWeb = (await glove())?.html;
+  await page.evaluate(() => window.figure.glove({ web: 'h-web', color: '#12ab34' }));
+  const hWeb = (await glove())?.html;
+  expect(hWeb).not.toBe(plainWeb);
+  await page.evaluate(() => window.figure.glove('#aa0011'));
+  const recolored = (await glove())?.html;
+  const uncolored = (html?: string) => html?.replaceAll(/#[0-9a-f]{6}/g, '#');
+  expect(recolored).toContain('#aa0011');
+  expect(uncolored(recolored)).toBe(uncolored(hWeb));
   await page.evaluate(() => window.figure.glove(false));
   expect(await glove()).toBeNull();
 });
@@ -373,7 +388,7 @@ test('a game is told when the ball leaves the hand, and where the hand is then',
     await window.figure.play('throw', {
       when: {
         release: () =>
-          seen.push({ ...window.figure.at('hand-right'), after: performance.now() - began }),
+          seen.push({ ...window.figure.at('hand-throwing'), after: performance.now() - began }),
       },
     });
     return { seen, took: performance.now() - began };
@@ -383,7 +398,8 @@ test('a game is told when the ball leaves the hand, and where the hand is then',
   // A little under half way through, with the hand up and out to the throwing side.
   expect(thrown.seen[0]?.after).toBeGreaterThan(200);
   expect(thrown.seen[0]?.after).toBeLessThan(thrown.took);
-  expect(thrown.seen[0]?.x).toBeGreaterThan(150);
+  // A right-hander's throwing hand is on the left of the picture.
+  expect(thrown.seen[0]?.x).toBeLessThan(90);
   expect(thrown.seen[0]?.y).toBeLessThan(170);
 });
 

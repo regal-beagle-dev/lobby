@@ -152,9 +152,12 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     turned or a knee is lifted, and where that puts each part of the body. For a limb, more
     is further out from the middle on either side, so the same numbers left and right make a
     symmetrical pose.
-  - `jamma/avatar/moves.ts` is the moves: each is a pose for every moment of it. They are
-    written for the right hand, the one on the right of the picture, and turned round for
-    `hand: 'left'`, which then stays the figure's hand until a game says otherwise.
+  - `jamma/avatar/moves.ts` is the moves: each is a pose for every moment of it. A
+    one-sided move is drawn with the throwing hand on the right of the picture, and turned
+    round for a figure whose throwing hand is on the left of it. `hand` is the player's own
+    left or right, so a right-hander who faces you has the ball on the left of the picture
+    and the glove on the right, and seen from behind it is the other way round. What a
+    player holds of their own stays where their picture has it.
   - `jamma/avatar/motion.ts` plays them. It eases into a move from whatever the figure was
     doing, and keeps `play`'s promise when the move ends or another takes its place. It is
     told the time, so its tests need no clock. `jamma/figure.ts` is the part on the page.
@@ -183,6 +186,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - `figure.facing('left')` or `'right'` turns the whole figure to the side for every move.
     A walk and a run have a way of their own of going sideways, in `side`: the legs swing
     past each other.
+  - Most stances are side on to the pitcher, so from behind the plate the batter is seen
+    from the side. The open one is turned to face the pitcher, so from behind it shows its
+    back. A stance's turn is the `yaw` in its `body`.
   - No stance lets the bat cross the head. A test checks every stance at every moment.
   - `figure.facing('away')` turns a figure's back. It has no face then, hair covers the back
     of its head, and an item with a `rear` is drawn that way: a cap shows its strap, a shirt
@@ -200,6 +206,20 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     `jamma/avatar/things.ts`, so every game's bat is the same bat. `figure.glove(true)` puts
     a glove on the hand that doesn't throw, in leather or a color. Catching is with the
     glove hand: `catch` for a throw, `catch-high` for a fly ball, `scoop` for a grounder.
+  - A glove has one of three webs, `jamma.gloves`: the plain closed `web`, an `h-web` and a
+    `cross`, set with `figure.glove({ web, color })`. It is drawn with the arm coming down
+    into it, so its fingers are on past the hand.
+  - A scoop and a dive take `how.to`, `left` or `right`, for the side of the picture the ball
+    is to. To the glove's own side it is an open reach. To the other it is a backhand, the
+    body turned right round. `across` works out which before a left-hander's move is turned.
+  - Knees bent toward whoever is looking are thighs drawn shorter. Knees bent side on come
+    forward, with the shins back under them, and the body comes down as far. A slide has two
+    ways of being seen: `at` is straight toward or away, down on the seat with the legs out
+    in front, and `side` is across the picture, as a walk's is.
+  - A figure facing left or right does a move drawn for the front as it looks from the side,
+    in `sideOn`: hands that were in front of the body are in front of it still, and an arm
+    lifted out to the side it has turned its back on is lifted forward. A body bent over
+    leans the way it faces.
   - A move has moments a game can hang something on, in `marks`: `release` in a pitch,
     `contact` in a swing, `step` in a walk, `caught`, `land`. A game names what to do with
     `how.when`. A moment comes by the clock, not by what is drawn, so it is the same on a
