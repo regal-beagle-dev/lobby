@@ -31,6 +31,13 @@ const STANDING = {
   kneeL: 0,
   hipR: 0,
   kneeR: 0,
+  /**
+   * How far the body, and the head, are turned to face the right of the picture: 0 is facing
+   * whoever is looking, 1 is side on, and less than 0 is to the left. A body side on is
+   * narrower, with its far arm and leg behind it. A head side on is in profile.
+   */
+  yaw: 0,
+  look: 0,
   /** How far a knee is lifted toward whoever is looking, from 0 to 1. */
   stepL: 0,
   stepR: 0,
@@ -59,6 +66,9 @@ const STANDING = {
   armLOver: 0,
   armROver: 0,
   heldBack: 0,
+  /** Above a half, a leg is in front of the other leg and of the trunk: a knee lifted high. */
+  legLOver: 0,
+  legROver: 0,
 };
 
 export type Channel = keyof typeof STANDING;
@@ -90,8 +100,9 @@ const SWAPS: [Channel, Channel][] = [
   ['reachL', 'reachR'],
   ['handLY', 'handRY'],
   ['armLOver', 'armROver'],
+  ['legLOver', 'legROver'],
 ];
-const LEANS: Channel[] = ['x', 'turn', 'pelvis', 'torso', 'head'];
+const LEANS: Channel[] = ['x', 'turn', 'pelvis', 'torso', 'head', 'yaw', 'look'];
 
 /** The same pose the other way round, for whoever bats or throws with the other hand. */
 export function flipped(pose: Pose): Pose {
@@ -171,6 +182,10 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 const THIGH = JOINTS.kneeL.y - JOINTS.hipL.y;
 const LIFT = 0.86;
 
+// How far out from straight down an arm hangs at rest, in degrees.
+const SPLAY =
+  Math.atan2(JOINTS.shoulderL.x - JOINTS.elbowL.x, JOINTS.elbowL.y - JOINTS.shoulderL.y) / RADIANS;
+
 const ARM = Math.hypot(JOINTS.elbowL.x - JOINTS.shoulderL.x, JOINTS.elbowL.y - JOINTS.shoulderL.y);
 
 const SIDES = {
@@ -183,7 +198,7 @@ const wrapped = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 1
 
 /**
  * The shoulder and elbow that put a hand on a spot, with the trunk where `trunk` puts it and
- * leaning `lean` degrees. Of the two ways an arm can bend to get there, it takes the one
+ * leaning `lean` degrees, and `hang` is what a turned body takes off the shoulder. Of the two ways an arm can bend to get there, it takes the one
  * whose elbow points more down and out. A spot out of reach is reached for with a straight arm.
  */
 export function reach(
@@ -191,6 +206,7 @@ export function reach(
   spot: Point,
   lean = 0,
   trunk: Matrix = about(JOINTS.waist, lean),
+  hang = 0,
 ) {
   const { sign, shoulder, elbow } = SIDES[side];
   const from = moved(trunk, shoulder);
@@ -206,7 +222,7 @@ export function reach(
   const hanging = Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x);
   const atShoulder = wrapped((upper - hanging) / RADIANS - lean);
   const atElbow = wrapped((lower - hanging) / RADIANS - lean - atShoulder);
-  return { shoulder: sign * atShoulder, elbow: sign * atElbow };
+  return { shoulder: sign * atShoulder + hang, elbow: sign * atElbow };
 }
 
 /** Where the other hand takes hold of what is held, down from the hand that holds it. */
@@ -250,9 +266,23 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
   const torso = after(pelvis, about(JOINTS.waist, pose.torso));
   const lean = pose.pelvis + pose.torso;
 
-  const arm = (side: Side, shoulder: number, elbow: number) => {
-    const { sign, shoulder: top, elbow: bend } = SIDES[side];
-    const upper = after(torso, about(top, sign * shoulder));
+  // A body turned to the side is narrower, and its shoulders and hips are closer together
+  // across the picture. The trunk's drawing is squeezed. The limbs are not: each hangs from
+  // where the turn puts its joint.
+  const side = clamp(pose.yaw, -1, 1) * 90 * RADIANS;
+  const middle = ground.x;
+  const squeezed = scaled({ x: middle, y: 0 }, 0.6 + 0.4 * Math.cos(side), 1);
+  const brought = (joint: Point, share: number) => slide((middle - joint.x) * (1 - share), 0);
+  const shoulders = (side_: Side) => after(torso, brought(SIDES[side_].shoulder, Math.cos(side)));
+  const hips = 0.25 + 0.75 * Math.cos(side);
+
+  // At rest the arms hang out a little to each side. Side on, that is toward and away from
+  // whoever is looking, so they are drawn hanging straight down.
+  const hang = SPLAY * (1 - Math.cos(side));
+
+  const arm = (side_: Side, shoulder: number, elbow: number) => {
+    const { sign, shoulder: top, elbow: bend } = SIDES[side_];
+    const upper = after(shoulders(side_), about(top, sign * (shoulder - hang)));
     return { upper, lower: after(upper, about(bend, sign * elbow)) };
   };
   const leg = (side: Side, hipTurn: number, kneeTurn: number, step: number) => {
@@ -260,7 +290,7 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
     const hip = side === 'L' ? JOINTS.hipL : JOINTS.hipR;
     const knee = side === 'L' ? JOINTS.kneeL : JOINTS.kneeR;
     const short = 1 - LIFT * clamp(Math.max(step, crouch));
-    const swung = after(pelvis, about(hip, sign * hipTurn));
+    const swung = chain(pelvis, brought(hip, hips), about(hip, sign * hipTurn));
     return {
       upper: after(swung, scaled(hip, 1, short)),
       lower: chain(swung, slide(0, (short - 1) * THIGH), about(knee, sign * kneeTurn)),
@@ -278,7 +308,7 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
         : [pose.shoulderR, pose.elbowR, pose.reachR, pose.handRX, pose.handRY];
     return toward(
       { shoulder, elbow },
-      reach(side, moved(drop, { x, y }), lean, torso),
+      reach(side, moved(drop, { x, y }), lean, shoulders(side), hang),
       clamp(share),
     );
   };
@@ -300,7 +330,7 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
   const grip = both ? clamp(pose.grip) : 0;
   if (grip > 0) {
     const up = (SECOND_GRIP + GRIP_SLIDE * clamp(pose.gripSlide)) / clamp(pose.heldLong, 0.05, 2);
-    const onto = reach(other, moved(thing, { x: 0, y: up }), lean, torso);
+    const onto = reach(other, moved(thing, { x: 0, y: up }), lean, shoulders(other), hang);
     angles[other] = toward(angles[other], onto, grip);
   }
   const second = arm(other, angles[other].shoulder, angles[other].elbow);
@@ -312,8 +342,8 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
   return {
     parts: {
       head: placed(chain(torso, about(JOINTS.neck, pose.head), scaled(JOINTS.neck, full, full))),
-      torso: placed(torso),
-      pelvis: placed(pelvis),
+      torso: placed(after(torso, squeezed)),
+      pelvis: placed(after(pelvis, squeezed)),
       'armL.upper': placed(arms.L.upper),
       'armL.lower': placed(arms.L.lower),
       'armR.upper': placed(arms.R.upper),

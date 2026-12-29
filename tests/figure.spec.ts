@@ -278,6 +278,47 @@ test('a batter takes a stance by name, and the names are listed for a game to of
   expect(stood.moods).toEqual(['glad', 'sad', 'ouch', 'set', 'wow']);
 });
 
+test('a figure turns to the side: a profile, with one eye, an ear, and a walk that goes sideways', async ({
+  page,
+}) => {
+  await stand(page);
+  const eye = (at: number) =>
+    page.locator(`svg.jamma-figure .jamma-own .jamma-on-face[data-at="${at}"]`);
+  await expect(eye(98)).not.toHaveAttribute('display', 'none');
+  await expect(eye(142)).not.toHaveAttribute('display', 'none');
+
+  await page.evaluate(() => window.figure.facing('right'));
+  // The eye on the far side has gone round out of sight. The near one is over by the nose.
+  await expect(eye(142)).toHaveAttribute('display', 'none');
+  await expect(eye(98)).not.toHaveAttribute('display', 'none');
+  const across = await eye(98).evaluate((bit) => bit.getBoundingClientRect().x);
+  const middle = await page
+    .locator('svg.jamma-figure')
+    .evaluate((drawn) => drawn.getBoundingClientRect().x + drawn.getBoundingClientRect().width / 2);
+  expect(across).toBeGreaterThan(middle + 10);
+
+  // Walking that way, the feet go back and forth across the picture, not up and down.
+  const feet = await page.evaluate(async () => {
+    void window.figure.play('walk');
+    const seen: number[] = [];
+    for (let frame = 0; frame < 50; frame += 1) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      seen.push(window.figure.at('foot-left').x);
+    }
+    return Math.max(...seen) - Math.min(...seen);
+  });
+  expect(feet).toBeGreaterThan(12);
+
+  await page.evaluate(() => {
+    window.figure.facing('left');
+    window.figure.pose('idle', { over: 0 });
+  });
+  await expect(eye(98)).toHaveAttribute('display', 'none');
+  await page.evaluate(() => window.figure.facing('front'));
+  await expect(eye(98)).not.toHaveAttribute('display', 'none');
+  await expect(eye(142)).not.toHaveAttribute('display', 'none');
+});
+
 test('a figure that is stopped stays where it is', async ({ page }) => {
   await stand(page);
 

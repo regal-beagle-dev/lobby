@@ -8,8 +8,9 @@ import type { Mood } from './moves';
 import { dot, stroke } from './shapes';
 
 const cheeks =
-  onFace(82, dot(82, 123, 9, '#ff6b6b', 0.35)) + onFace(158, dot(158, 123, 9, '#ff6b6b', 0.35));
-const mouth = (art: string) => onFace(120, underNose(art));
+  onFace(82, dot(82, 123, 9, '#ff6b6b', 0.35), 123) +
+  onFace(158, dot(158, 123, 9, '#ff6b6b', 0.35), 123);
+const mouth = (art: string) => onFace(120, underNose(art), 136);
 const line = (at: number, d: string, width: number) => onFace(at, stroke(d, '{line}', width));
 
 export const FACES: Record<Mood, string> = {

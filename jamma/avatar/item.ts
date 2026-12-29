@@ -21,6 +21,8 @@ export type Art = {
    * buttons, a cap without its peak. Without it the front does for the back as well.
    */
   rear?: string;
+  /** Hair that leaves the sides and back of the head bare: a crest. */
+  bare?: boolean;
   /** A body smaller than the tallest, as a share of it. The head stays the size it is. */
   build?: number;
   /** A boot whose leg goes on over the trousers. */

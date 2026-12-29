@@ -23,6 +23,10 @@ const shin = (knee: Point, ankle: Point, foot: number): Piece => {
   return { outline: leg.outline, fill: leg.fill + ellipse(foot, 293, 17, 9, '{tint}') };
 };
 
+// An ear is marked, so a head that turns can hide the one on its far side.
+const ear = (cx: number) =>
+  `<g class="jamma-ear" data-at="${cx}">${circle(cx, 102, 11, '{tint}')}</g>`;
+
 // The character itself. Its color is the skin. A smaller one is the same drawing: the body
 // under the head is that share of the tallest, and the head is the size it always is.
 const drawn: Art = {
@@ -40,11 +44,7 @@ const drawn: Art = {
     'armL.lower': length(elbowL, handL, 22, '{tint}'),
     'armR.upper': length(shoulderR, elbowR, 22, '{tint}'),
     'armR.lower': length(elbowR, handR, 22, '{tint}'),
-    head: whole(
-      circle(57, 102, 11, '{tint}') +
-        circle(183, 102, 11, '{tint}') +
-        ellipse(120, 98, 64, 60, '{tint}'),
-    ),
+    head: whole(ear(57) + ear(183) + ellipse(120, 98, 64, 60, '{tint}')),
   },
 };
 

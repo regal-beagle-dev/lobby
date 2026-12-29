@@ -62,6 +62,8 @@ export type Dressed = {
   build: number;
   /** The player's own eyes, for a face that is put on over theirs. */
   eyes: Eyes;
+  /** The hair that covers the side of a head turned away, or nothing for a bare head. */
+  sideHair: string;
 };
 
 /** The player's two eyes, drawn and ready to go in a face. */
@@ -73,12 +75,16 @@ const withEyes = (art: string, eyes: Eyes) =>
 // so a head that turns carries them round. A beard sits under the nose, with the mouth.
 const onTheFace = (slot: Slot, art: string) =>
   slot === 'nose'
-    ? onFace(120, art, true)
+    ? onFace(120, art, 116, true)
     : slot === 'beard'
-      ? onFace(120, underNose(art))
+      ? onFace(120, underNose(art), 138)
       : slot === 'eyes'
         ? onFace(120, art)
-        : art;
+        : slot === 'hair'
+          ? `<g class="jamma-hair">${art}</g>`
+          : slot === 'head'
+            ? `<g class="jamma-hat">${art}</g>`
+            : art;
 
 // From behind, a head of hair covers everything its fringe leaves open at the front.
 const BACK_OF_HAIR = filled(
@@ -188,6 +194,9 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
   for (const limb of LIMBS) {
     for (const slot of order) pieces(limb, slot, [`${limb}.upper`, `${limb}.lower`]);
   }
+  const cover = hair && !hair.item.bare ? painted(BACK_OF_HAIR, hair.tint, skin) : '';
+  const sideHair = cover && underHat ? `<g clip-path="url(#${clip})">${cover}</g>` : cover;
+
   for (const slot of order) {
     pieces('trunk', slot, TRUNK);
     if (TRUNK.includes(HOME[slot])) add('trunk', HOME[slot], slot, facingArt(slot));
@@ -206,6 +215,7 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     skin,
     build: worn.get('body')?.item.build ?? 1,
     eyes,
+    sideHair,
   };
 }
 

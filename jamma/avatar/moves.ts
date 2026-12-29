@@ -54,6 +54,8 @@ export type Move = {
   /** How it feels, from one share of the way through to another. Past the end, it lasts. */
   moods?: readonly (readonly [from: number, to: number, mood: Mood])[];
   at: (share: number, style: Style) => Pose;
+  /** The same move going sideways, to the right of the picture, where that is its own thing. */
+  side?: (share: number, style: Style) => Pose;
 };
 
 export const lastsOf = (move: Move, style: Style): number =>
@@ -148,12 +150,40 @@ const stride =
     });
   };
 
+// The same walk seen from the side, going to the right of the picture. The legs swing past
+// each other, each knee bends as its foot comes through, and the arms swing the other way.
+const sideways =
+  (reach: number, lift: number, bob: number, lean: number, pump: number, bend: number) =>
+  (t: number) => {
+    const swing = wave(t);
+    const through = Math.cos(TURN * t);
+    return posed({
+      yaw: 0.92,
+      look: 0.8,
+      turn: lean,
+      y: (bob * (1 + Math.cos(2 * TURN * t))) / 2,
+      // The near leg is back when the far one is forward.
+      hipL: reach * swing,
+      hipR: reach * swing,
+      kneeL: lift * Math.max(0, -through),
+      kneeR: -lift * Math.max(0, through),
+      shoulderL: -pump * swing,
+      shoulderR: -pump * swing,
+      elbowL: -bend - pump * 0.3 * swing,
+      elbowR: bend - pump * 0.3 * swing,
+      head: -1.5 * wave(t * 2, 0.1),
+      // Whatever is carried is held out ahead, clear of the body.
+      held: 30,
+    });
+  };
+
 const walk: Move = {
   lasts: 760,
   loops: true,
   shows: 0.25,
   eases: 180,
   at: stride(0.5, 4, 3, 9, 12),
+  side: sideways(24, 36, 3, 2, 22, 14),
 };
 const run: Move = {
   lasts: 460,
@@ -167,6 +197,7 @@ const run: Move = {
     // Whatever is carried is held out to the side, clear of the face.
     held: 38 + 8 * wave(t),
   }),
+  side: (t) => ({ ...sideways(40, 76, 7, 9, 42, 84)(t), crouch: 0.1 }),
 };
 
 const jump: Move = {
@@ -460,24 +491,26 @@ type Stood = {
   sway: number;
   tap?: number;
 };
+// Every stance is turned part of the way to the side, hands out in front of the chest, and
+// holds the bat out far enough that it never crosses the head.
 const STOOD: Record<StanceName, Stood> = {
   classic: {
-    hand: [132, 186],
-    angle: 40,
-    body: { crouch: 0.2, torso: 3, head: -2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
+    hand: [146, 184],
+    angle: 46,
+    body: { yaw: 0.5, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
     beats: 2,
     bounce: 0.035,
-    waggle: 6,
+    waggle: 4,
     sway: 1.2,
   },
   // Feet far apart and sat right down, with the bat held still.
   squat: {
-    hand: [130, 192],
-    angle: 28,
+    hand: [144, 190],
+    angle: 54,
     body: {
-      crouch: 0.62,
+      yaw: 0.4,
+      crouch: 0.64,
       torso: 2,
-      head: -1,
       hipL: 26,
       hipR: 26,
       kneeL: -20,
@@ -486,29 +519,30 @@ const STOOD: Record<StanceName, Stood> = {
     },
     beats: 1,
     bounce: 0.02,
-    waggle: 3,
+    waggle: 2,
     sway: 0.6,
   },
-  // Standing tall, feet together, the bat straight up.
+  // Standing tall and side on, feet together, the bat as near to straight up as it goes.
   upright: {
-    hand: [133, 178],
-    angle: 14,
-    body: { crouch: 0.04, torso: 1, head: -1, hipL: 2, hipR: 2, tall: 1.02 },
+    hand: [148, 178],
+    angle: 43,
+    body: { yaw: 0.65, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
     beats: 1,
-    bounce: 0.015,
-    waggle: 4,
+    bounce: 0.012,
+    waggle: 2.5,
     sway: 1.6,
   },
-  // The front foot out to the side and tapping, the chest turned to the pitcher.
+  // Chest turned to the pitcher, the front foot out to the side and tapping.
   open: {
-    hand: [134, 186],
-    angle: 52,
+    hand: [140, 188],
+    angle: 58,
     body: {
+      yaw: 0.15,
       crouch: 0.22,
-      torso: -3,
-      pelvis: -4,
+      torso: -2,
+      pelvis: -3,
       head: 2,
-      hipL: 24,
+      hipL: 22,
       hipR: 5,
       kneeL: -14,
       kneeR: -3,
@@ -516,40 +550,41 @@ const STOOD: Record<StanceName, Stood> = {
     },
     beats: 2,
     bounce: 0.03,
-    waggle: 5,
+    waggle: 4,
     sway: 1,
     tap: 0.3,
   },
   // Hands up by the ear and the bat laid back flat.
   'high-hands': {
-    hand: [136, 170],
-    angle: 72,
-    body: { crouch: 0.18, torso: 4, head: -3, hipL: 8, hipR: 8, kneeL: -5, kneeR: -5 },
+    hand: [150, 170],
+    angle: 80,
+    body: { yaw: 0.5, crouch: 0.18, torso: 3, head: -2, hipL: 8, hipR: 8, kneeL: -5, kneeR: -5 },
     beats: 2,
     bounce: 0.03,
-    waggle: 4,
+    waggle: 5,
     sway: 1,
   },
   // Hands down at the belt, and the bat going round in big lazy circles.
   'low-hands': {
-    hand: [124, 198],
-    angle: 22,
-    body: { crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
+    hand: [140, 200],
+    angle: 52,
+    body: { yaw: 0.5, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
     beats: 2,
     bounce: 0.04,
-    waggle: 14,
+    waggle: 11,
     sway: 1.5,
   },
-  // All the weight on the back foot, leaning away, the front toe just touching.
+  // Turned well away, all the weight on the back foot, the front toe just touching.
   'lean-back': {
-    hand: [137, 184],
-    angle: 58,
+    hand: [148, 184],
+    angle: 62,
     body: {
+      yaw: 0.75,
       crouch: 0.26,
-      x: 5,
+      x: 4,
       turn: 4,
-      torso: 7,
-      head: -6,
+      torso: 5,
+      head: -4,
       hipL: 12,
       hipR: 8,
       kneeL: -6,
@@ -557,18 +592,18 @@ const STOOD: Record<StanceName, Stood> = {
     },
     beats: 2,
     bounce: 0.03,
-    waggle: 5,
+    waggle: 4,
     sway: 0.8,
     tap: 0.22,
   },
   // Never still: bouncing knees and the bat whipping back and forth.
   waggle: {
-    hand: [132, 184],
-    angle: 44,
-    body: { crouch: 0.24, torso: 3, head: -2, hipL: 8, hipR: 8, kneeL: -5, kneeR: -5 },
+    hand: [146, 184],
+    angle: 66,
+    body: { yaw: 0.5, crouch: 0.24, torso: 2, head: -2, hipL: 8, hipR: 8, kneeL: -5, kneeR: -5 },
     beats: 4,
     bounce: 0.07,
-    waggle: 20,
+    waggle: 15,
     sway: 2.2,
   },
 };
@@ -608,12 +643,13 @@ const swung = (stance: StanceName) =>
     [0, stood(stance)],
     [
       0.24,
-      batting([138, 182], 66, {
+      batting([150, 180], 66, {
+        yaw: 0.7,
         crouch: 0.28,
-        torso: 10,
+        torso: 7,
         turn: 3,
         x: 6,
-        head: -6,
+        head: -5,
         stepL: 0.6,
         hipL: 8,
         hipR: 6,
@@ -623,7 +659,8 @@ const swung = (stance: StanceName) =>
     ],
     [
       0.36,
-      batting([134, 187], 98, {
+      batting([146, 186], 98, {
+        yaw: 0.45,
         crouch: 0.32,
         torso: 3,
         pelvis: -5,
@@ -636,7 +673,8 @@ const swung = (stance: StanceName) =>
     ],
     [
       0.43,
-      batting([123, 198], 178, {
+      batting([124, 198], 178, {
+        yaw: 0.1,
         crouch: 0.32,
         torso: -5,
         pelvis: -8,
@@ -651,6 +689,7 @@ const swung = (stance: StanceName) =>
     [
       0.5,
       batting([106, 196], 262, {
+        yaw: -0.25,
         crouch: 0.28,
         torso: -11,
         pelvis: -8,
@@ -665,12 +704,13 @@ const swung = (stance: StanceName) =>
     ],
     [
       0.63,
-      batting([104, 186], 304, {
+      batting([100, 186], 304, {
+        yaw: -0.5,
         crouch: 0.22,
-        torso: -14,
+        torso: -12,
         pelvis: -5,
         x: -9,
-        head: 9,
+        head: 8,
         hipL: 12,
         stepR: 0.5,
         hipR: 8,
@@ -679,9 +719,10 @@ const swung = (stance: StanceName) =>
     ],
     [
       1,
-      batting([106, 188], 292, {
+      batting([102, 188], 292, {
+        yaw: -0.45,
         crouch: 0.18,
-        torso: -10,
+        torso: -9,
         pelvis: -3,
         x: -7,
         head: 6,
@@ -695,6 +736,7 @@ const swung = (stance: StanceName) =>
 
 const BUNTING = batting([140, 200], -84, {
   gripSlide: 1,
+  yaw: 0.05,
   crouch: 0.42,
   hipL: 10,
   hipR: 10,
@@ -744,152 +786,126 @@ const bunt: Move = {
 };
 
 // A pitcher, facing the batter. A wind-up ends balanced, and the pitch starts from there, so
-// a game can wait at the top for as long as it likes. Hands held `UP` are in front of the
-// face, the way a pitcher looks in over the glove.
+// a game can wait at the top for as long as it likes. Most turn the body side on and lift
+// the front knee, which is in front of the body, and then the pitch unwinds it all. Hands
+// held `UP` are in front of the face, the way a pitcher looks in over the glove.
 const BELT = { ...hands([117, 204], [123, 204]), ...IN_FRONT };
 const CHEST = { ...hands([118, 190], [124, 190]), ...IN_FRONT };
 const UP = { ...hands([117, 137], [123, 137]), armLOver: 2, armROver: 2 };
+// Side on, with the hands together in front of the chest.
+const SIDE_ON = (hands_: Partial<Pose>, yaw = 0.85): Partial<Pose> => ({
+  ...hands_,
+  ...IN_FRONT,
+  yaw,
+  look: 0.12,
+});
+// A knee lifted, seen from the side: the thigh comes up in front and the shin hangs from it.
+const KNEE = (thigh: number, shin: number): Partial<Pose> => ({
+  hipL: -thigh,
+  kneeL: shin,
+  legLOver: 1,
+});
 
 type Wound = { lasts: number; balanced: Partial<Pose>; keys: (balanced: Partial<Pose>) => Key[] };
 const WOUND: Record<WindUp, Wound> = {
-  // A step back, the hands up over the face, a turn, and a knee lifted to the belt.
+  // Facing the batter, a step back, the hands up over the face, then a turn side on and the
+  // knee up to the belt.
   classic: {
-    lasts: 1350,
-    balanced: {
-      ...hands([121, 190], [127, 190]),
-      ...IN_FRONT,
-      stepL: 1,
-      hipL: 5,
-      turn: 3,
-      torso: 5,
-      head: -4,
-      tall: 1.02,
-      x: 2,
-    },
+    lasts: 1450,
+    balanced: { ...SIDE_ON(hands([132, 184], [138, 184])), ...KNEE(84, 86), turn: -3, tall: 1.02 },
     keys: (balanced) => [
       [0, {}],
-      [0.16, { ...BELT, crouch: 0.06 }, smooth],
+      [0.14, { ...BELT, crouch: 0.05 }, smooth],
       [
-        0.36,
+        0.34,
         {
           ...hands([116, 152], [122, 152]),
           armLOver: 2,
           armROver: 2,
-          stepL: 0.28,
+          hipL: 10,
           x: -4,
-          turn: -3,
+          turn: -2,
           tall: 1.02,
         },
         smooth,
       ],
-      [0.5, { ...UP, x: -3, turn: -2, tall: 1.04, head: 2 }, settling],
+      [0.48, { ...UP, x: -3, tall: 1.04, yaw: 0.1 }, settling],
       [
         0.68,
-        { ...hands([122, 176], [128, 176]), ...IN_FRONT, turn: 3, torso: 4, wide: 0.97, x: 1 },
+        { ...SIDE_ON(hands([128, 180], [134, 180]), 0.7), hipL: -24, kneeL: 30, x: 1 },
         smooth,
       ],
-      [0.9, { ...balanced, tall: 1.05, torso: 8 }, settling],
+      [0.9, { ...balanced, ...KNEE(96, 90), tall: 1.05, turn: -5 }, settling],
       [1, balanced, smooth],
     ],
   },
-  // From the set, with a runner on: hands at the chest, a look over, and a short lift.
+  // With a runner on: side on from the start, hands at the belt, a look over at the runner,
+  // and a slide of the front foot with no lift to speak of.
   stretch: {
-    lasts: 980,
-    balanced: {
-      ...hands([122, 192], [128, 192]),
-      ...IN_FRONT,
-      stepL: 0.55,
-      hipL: 3,
-      turn: 2,
-      torso: 3,
-      head: -3,
-      wide: 0.98,
-      x: 1,
-    },
+    lasts: 1050,
+    balanced: { ...SIDE_ON(hands([130, 198], [136, 198])), hipL: -26, kneeL: 30, crouch: 0.08 },
     keys: (balanced) => [
       [0, {}],
-      [0.3, { ...CHEST, wide: 0.97, turn: 2, head: -3 }, smooth],
-      [0.52, { ...CHEST, wide: 0.97, turn: 2, head: -11, torso: 1 }, smooth],
-      [0.7, { ...CHEST, wide: 0.97, turn: 2, head: -3 }, smooth],
+      [0.26, SIDE_ON(hands([128, 204], [134, 204])), smooth],
+      [0.5, { ...SIDE_ON(hands([128, 204], [134, 204])), look: 0.8, head: 2 }, smooth],
+      [0.7, SIDE_ON(hands([128, 204], [134, 204])), smooth],
       [1, balanced, settling],
     ],
   },
-  // Everything bigger: the hands right up, a long lean back, and the foot kicked high.
+  // Everything bigger: the hands right up, a long lean back, and the knee up past the belt.
   'high-kick': {
-    lasts: 1550,
+    lasts: 1600,
     balanced: {
-      ...hands([126, 180], [132, 180]),
-      ...IN_FRONT,
-      stepL: 1,
-      hipL: 4,
-      kneeL: -70,
-      turn: 6,
-      torso: 12,
-      head: -8,
+      ...SIDE_ON(hands([126, 178], [132, 178])),
+      ...KNEE(116, 100),
+      turn: -7,
+      torso: -3,
       tall: 1.04,
-      x: 4,
     },
     keys: (balanced) => [
       [0, {}],
       [0.14, BELT, smooth],
-      [0.34, { ...UP, stepL: 0.2, x: -3, tall: 1.03 }, settling],
-      [0.5, { ...CHEST, turn: 2, torso: 2 }, smooth],
-      [0.8, { ...balanced, torso: 17, turn: 8, tall: 1.07, kneeL: -84 }, settling],
+      [0.34, { ...UP, hipL: 8, x: -3, tall: 1.03 }, settling],
+      [0.52, { ...SIDE_ON(hands([128, 184], [134, 184]), 0.75), hipL: -34, kneeL: 44 }, smooth],
+      [0.82, { ...balanced, ...KNEE(130, 96), turn: -10, tall: 1.07 }, settling],
       [1, balanced, smooth],
     ],
   },
-  // Turned half away, the knee across the body, and a pause before it all unwinds.
+  // Turned right round, back half to the batter and looking away, before it all unwinds.
   twist: {
-    lasts: 1450,
+    lasts: 1500,
     balanced: {
-      ...hands([130, 192], [136, 192]),
-      ...IN_FRONT,
-      stepL: 0.95,
-      hipL: -12,
-      kneeL: -35,
-      turn: 6,
-      pelvis: 6,
-      torso: 6,
-      wide: 0.9,
-      head: -10,
-      x: 3,
+      ...SIDE_ON(hands([122, 188], [128, 188]), 1),
+      ...KNEE(74, 96),
+      look: 0.85,
+      pelvis: -4,
+      turn: -2,
     },
     keys: (balanced) => [
       [0, {}],
       [0.16, BELT, smooth],
       [
-        0.42,
-        {
-          ...hands([128, 198], [134, 198]),
-          ...IN_FRONT,
-          stepL: 0.5,
-          hipL: -10,
-          turn: 4,
-          pelvis: 5,
-          torso: 4,
-          wide: 0.93,
-          head: -6,
-        },
+        0.45,
+        { ...SIDE_ON(hands([126, 190], [132, 190]), 0.9), look: 0.5, hipL: -38, kneeL: 48 },
         smooth,
       ],
-      [0.72, { ...balanced, wide: 0.87, torso: 10, head: -13 }, settling],
+      [0.76, { ...balanced, ...KNEE(84, 100), torso: -3 }, settling],
       [1, balanced, smooth],
     ],
   },
-  // No wind-up to speak of: hands to the chest and a slide of the front foot.
+  // No wind-up to speak of: hands to the chest, half a turn, and a slide of the front foot.
   quick: {
-    lasts: 520,
+    lasts: 540,
     balanced: {
-      ...hands([121, 192], [127, 192]),
-      ...IN_FRONT,
-      stepL: 0.3,
+      ...SIDE_ON(hands([123, 192], [129, 192]), 0.45),
+      look: 0.05,
+      hipL: -12,
+      kneeL: 14,
       crouch: 0.14,
-      turn: 1,
-      torso: 2,
     },
     keys: (balanced) => [
       [0, {}],
-      [0.55, { ...CHEST, crouch: 0.1 }, smooth],
+      [0.55, { ...CHEST, yaw: 0.25, crouch: 0.1 }, smooth],
       [1, balanced, settling],
     ],
   },
@@ -926,6 +942,7 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
       {
         ...hands([78, 200], [172, 226]),
         armLOver: 1,
+        yaw: 0.6,
         stepL: quick ? 0.5 : 0.8,
         crouch: 0.1,
         turn: 3,
@@ -939,6 +956,7 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
       {
         ...stride,
         ...hands(undefined, back),
+        yaw: 0.35,
         shoulderL: 58,
         elbowL: -14,
         x: -2,
@@ -957,6 +975,7 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
         ...stride,
         ...hands([104, 204], lets),
         armLOver: 1,
+        yaw: -0.05,
         x: -5,
         torso: lean,
         pelvis: -6,
@@ -973,6 +992,7 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
         ...stride,
         ...hands([105, 205], through),
         ...IN_FRONT,
+        yaw: -0.2,
         x: -6,
         torso: lean * 0.3 - 9,
         pelvis: -6,
@@ -990,6 +1010,7 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
       {
         ...hands([106, 206], [100, 240]),
         ...IN_FRONT,
+        yaw: -0.35,
         x: -7,
         torso: -15,
         pelvis: -5,
@@ -1008,6 +1029,7 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
       {
         ...hands([104, 208], [106, 236]),
         ...IN_FRONT,
+        yaw: -0.15,
         x: -5,
         torso: -9,
         pelvis: -3,

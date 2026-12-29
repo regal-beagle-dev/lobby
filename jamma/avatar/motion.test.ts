@@ -242,7 +242,9 @@ test('a stance, a wind-up and an arm slot are the figure’s own, and stay until
 
   void motion.play('wind-up', { windup: 'high-kick', slot: 'sidearm', over: 0 }, 2000);
   const wound = lastsOf(move('wind-up'), { ...USUAL, windup: 'high-kick' });
-  expect(motion.at(2000 + wound - 1).stepL).toBeGreaterThan(0.9);
+  // The knee is up past the belt, and the body side on.
+  expect(motion.at(2000 + wound - 1).hipL).toBeLessThan(-100);
+  expect(motion.at(2000 + wound - 1).yaw).toBeGreaterThan(0.8);
   motion.at(2000 + wound);
   void motion.play('pitch', { over: 0 }, 5000);
   expect(motion.at(5000 + lasting('pitch') * 0.45)).toEqual(
@@ -272,4 +274,32 @@ test('a move with a feeling shows it while it lasts, and a slump stays sad until
   void motion.play('idle', { over: 0 }, 9000);
   motion.at(9001);
   expect(motion.mood).toBeUndefined();
+});
+
+test('a figure turned to the side does every move that way round, and a walk goes sideways', () => {
+  const motion = new Motion();
+  expect(motion.at(0).yaw).toBe(0);
+  // Standing still, it turns when it is told to, and takes a moment over it.
+  motion.toward = 'right';
+  expect(motion.busy).toBe(true);
+  const partWay = motion.at(100).yaw;
+  expect(partWay).toBeGreaterThan(0);
+  expect(partWay).toBeLessThan(0.9);
+  expect(motion.at(600).yaw).toBeCloseTo(0.9, 6);
+  expect(motion.at(600).look).toBeCloseTo(0.8, 6);
+  expect(motion.busy).toBe(false);
+
+  // A walk has a way of its own of going sideways: the legs swing past each other.
+  void motion.play('walk', { over: 0 }, 1000);
+  const striding = motion.at(1000 + lasting('walk') * 0.25);
+  expect(striding).toEqual(move('walk').side?.(0.25, USUAL));
+  expect(striding.hipL).toBeGreaterThan(15);
+  expect(striding.stepL).toBe(0);
+
+  motion.toward = 'left';
+  expect(motion.at(1000 + lasting('walk') * 1.25)).toEqual(flipped(striding));
+  expect(motion.at(1000 + lasting('walk') * 1.25).yaw).toBeLessThan(-0.9);
+
+  motion.toward = undefined;
+  expect(motion.at(1000 + lasting('walk') * 2.25)).toEqual(move('walk').at(0.25, USUAL));
 });

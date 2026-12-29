@@ -2,11 +2,12 @@ import type { Art } from '../item';
 import { dot, filled, star, stroke } from '../shapes';
 
 /**
- * Something on the face, and where it is from side to side. A head that turns carries each
- * thing round with it, so each says where it starts. `out` is for a nose, which sticks out.
+ * Something on the face, and where it is: how far across, and how far down. A head that
+ * turns carries each thing round with it, so each says where it starts. `out` is for a
+ * nose, which sticks out past the edge of a face seen from the side.
  */
-export const onFace = (at: number, art: string, out = false) =>
-  `<g class="jamma-on-face" data-at="${at}"${out ? ' data-out="1"' : ''}>${art}</g>`;
+export const onFace = (at: number, art: string, down = 104, out = false) =>
+  `<g class="jamma-on-face" data-at="${at}" data-down="${down}"${out ? ' data-out="1"' : ''}>${art}</g>`;
 
 /** A mouth, or a beard round it, sits a little below where it is drawn: under the nose. */
 export const underNose = (art: string) => `<g transform="translate(0 4)">${art}</g>`;
@@ -14,9 +15,10 @@ export const underNose = (art: string) => `<g transform="translate(0 4)">${art}<
 // The player's own eyes. Their shape and color are the player's to choose, so a face only
 // says that they are open. A face with eyes of its own, shut or starry, draws those.
 const eyes = '{eyeL}{eyeR}';
-const cheek = (cx: number, r = 9, strong = 0.35) => onFace(cx, dot(cx, 123, r, '#ff6b6b', strong));
+const cheek = (cx: number, r = 9, strong = 0.35) =>
+  onFace(cx, dot(cx, 123, r, '#ff6b6b', strong), 123);
 const cheeks = cheek(82) + cheek(158);
-const mouth = (art: string) => onFace(120, underNose(art));
+const mouth = (art: string) => onFace(120, underNose(art), 136);
 const smile = mouth(stroke('M106 127 Q120 140 134 127', '{line}', 4));
 // A mouth open in a laugh, with the tongue showing.
 const laughing = mouth(

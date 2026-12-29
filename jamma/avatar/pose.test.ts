@@ -227,3 +227,34 @@ test('a smaller body stands on the same spot, with shorter arms and the same hea
   expect(moved(small.held, JOINTS.handR).y).toBeCloseTo(pointOf(small, 'hand-right').y, 6);
   expect(pointOf(small, 'hand-right').y).toBeGreaterThan(JOINTS.handR.y);
 });
+
+test('a body turned side on is narrower, with its shoulders and hips together and its limbs unsqueezed', () => {
+  const side = stance(posed({ yaw: 1 }));
+  const [across] = side.parts.torso;
+
+  expect(across).toBeCloseTo(0.6, 6);
+  // An arm keeps its own width, hangs straight down, and both hang from the middle.
+  expect(side.parts['armL.upper'][0] ** 2 + side.parts['armL.upper'][1] ** 2).toBeCloseTo(1, 6);
+  const left = pointOf(side, 'hand-left');
+  const right = pointOf(side, 'hand-right');
+  expect(left.x).toBeCloseTo(120, 0);
+  expect(right.x).toBeCloseTo(120, 0);
+  expect(left.y).toBeGreaterThan(JOINTS.handL.y);
+  expect(Math.abs(pointOf(side, 'foot-left').x - pointOf(side, 'foot-right').x)).toBeLessThan(10);
+  // Half way round is half way there.
+  expect(stance(posed({ yaw: 0.5 })).parts.torso[0]).toBeGreaterThan(0.8);
+  expect(pointOf(stance(posed({ yaw: 0.5 })), 'hand-left').x).toBeGreaterThan(JOINTS.handL.x);
+});
+
+test('a hand still gets to its spot on a body that is turned', () => {
+  const spot = { x: 140, y: 186 };
+  const turned = stance(posed({ yaw: 0.7, reachL: 1, handLX: spot.x, handLY: spot.y }));
+
+  expect(apart(pointOf(turned, 'hand-left'), spot)).toBeLessThan(0.01);
+});
+
+test('a pose turned round faces the other way', () => {
+  const other = flipped(posed({ yaw: 0.8, look: 0.5, legLOver: 1 }));
+
+  expect(other).toMatchObject({ yaw: -0.8, look: -0.5, legROver: 1, legLOver: 0 });
+});

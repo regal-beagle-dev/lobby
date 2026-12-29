@@ -263,12 +263,27 @@ test('there are five wind-ups, each its own length, and each ends balanced somew
   const ends = WINDUPS.map((windup) => JSON.stringify(at('wind-up', 1, 'over', { windup })));
   expect(new Set(ends).size).toBe(WINDUPS.length);
   // A full wind-up brings the hands up in front of the face on the way.
-  expect(at('wind-up', 0.5, 'over', { windup: 'classic' })).toMatchObject({
+  expect(at('wind-up', 0.48, 'over', { windup: 'classic' })).toMatchObject({
     armLOver: 2,
     armROver: 2,
   });
-  for (const windup of WINDUPS)
-    expect(at('wind-up', 1, 'over', { windup }).stepL).toBeGreaterThan(0.2);
+  // Every one ends turned at least part of the way side on, with the front leg forward.
+  for (const windup of WINDUPS) {
+    const balanced = at('wind-up', 1, 'over', { windup });
+    expect(balanced.yaw).toBeGreaterThan(0.4);
+    expect(balanced.hipL).toBeLessThan(-10);
+  }
+  // The ones that lift the knee lift it in front of the body, not behind the other leg.
+  for (const windup of ['classic', 'high-kick', 'twist'] as const) {
+    expect(at('wind-up', 1, 'over', { windup }).legLOver).toBe(1);
+  }
+  expect(at('wind-up', 1, 'over', { windup: 'high-kick' }).hipL).toBeLessThan(
+    at('wind-up', 1, 'over', { windup: 'classic' }).hipL - 20,
+  );
+  // The stretch starts side on and looks over at the runner. The classic starts face on.
+  expect(at('wind-up', 0.3, 'over', { windup: 'stretch' }).yaw).toBeGreaterThan(0.8);
+  expect(at('wind-up', 0.3, 'over', { windup: 'classic' }).yaw).toBe(0);
+  expect(at('wind-up', 0.5, 'over', { windup: 'stretch' }).look).toBeGreaterThan(0.7);
 });
 
 test('a move that has a feeling says which, and when', () => {
@@ -283,5 +298,57 @@ test('a move that has a feeling says which, and when', () => {
       expect(from).toBeLessThan(to);
       expect(MOODS).toContain(mood);
     }
+  }
+});
+
+// Whether a spot is on the head or an ear, with room for half the width of a bat.
+const onHead = (placed: ReturnType<typeof stance>, spot: { x: number; y: number }) => {
+  const room = 9;
+  const middle = pointOf(placed, 'head');
+  const across = spot.x - middle.x;
+  const down = spot.y - middle.y;
+  const onFace = (across / (64 + room)) ** 2 + (down / (60 + room)) ** 2 < 1;
+  const onEar = Math.hypot(Math.abs(across) - 63, down - 4) < 11 + room;
+  return onFace || onEar;
+};
+
+test('in no stance, at any moment of waiting, does the bat cross the head', () => {
+  for (const stance of STANCES) {
+    for (const share of moments(60)) {
+      const placed = stance_(at('bat', share, 'over', { stance }));
+      for (let up = 20; up <= 100; up += 8) {
+        const spot = moved(placed.thing, { x: 0, y: -up });
+        expect(onHead(placed, spot), `${stance} at ${share}, ${up} up the bat`).toBe(false);
+      }
+    }
+  }
+});
+
+test('a pitch unwinds the turn: side on at the top, chest to the batter as the ball goes', () => {
+  for (const windup of ['classic', 'stretch', 'high-kick', 'twist'] as const) {
+    expect(at('pitch', 0, 'over', { windup }).yaw).toBeGreaterThan(0.8);
+    expect(Math.abs(at('pitch', 0.45, 'over', { windup }).yaw)).toBeLessThan(0.1);
+  }
+});
+
+test('a swing turns the body through, from side on to past square', () => {
+  expect(at('swing', 0.24).yaw).toBeGreaterThan(0.6);
+  expect(at('swing', 0.63).yaw).toBeLessThan(-0.4);
+});
+
+test('walking and running sideways swing the legs past each other and bend the knee coming through', () => {
+  for (const name of ['walk', 'run']) {
+    const side = MOVES[name]?.side;
+    if (!side) throw new Error(`${name} has no way of going sideways`);
+    const back = side(0.25, USUAL);
+    const forward = side(0.75, USUAL);
+    expect(back.yaw).toBeGreaterThan(0.9);
+    expect(back.hipL).toBeGreaterThan(15);
+    expect(forward.hipL).toBeLessThan(-15);
+    // The near leg bends as it comes through, and the far one as it does.
+    expect(side(0.5, USUAL).kneeL).toBeGreaterThan(20);
+    expect(side(0, USUAL).kneeR).toBeLessThan(-20);
+    for (const channel of CHANNELS)
+      expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
   }
 });

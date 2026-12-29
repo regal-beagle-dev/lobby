@@ -142,6 +142,7 @@ export const hair: Record<string, Art> = {
   // From behind the crest runs on down the back of the head.
   'hair.mohawk': {
     color: '#37b877',
+    bare: true,
     front: filled(MOHAWK, '{tint}'),
     rear:
       filled(MOHAWK, '{tint}') +

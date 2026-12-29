@@ -45,6 +45,9 @@ type Playing = {
 };
 
 const EASES = 160;
+// How long a figure takes to turn to the side, in milliseconds.
+const TURNS = 220;
+const STANDING: Move = { lasts: 0, loops: false, shows: 1, at: () => REST };
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const within = (value: unknown, low: number, high: number, otherwise: number) =>
@@ -73,8 +76,15 @@ export class Motion {
   hand: Hand = 'right';
   /** How this figure stands at the plate, winds up and throws. It stays as last said, too. */
   style: Style = USUAL;
+  /** The side of the picture the figure is turned to face, if it isn't facing out of it. */
+  toward: Hand | undefined;
   private shown: Pose = REST;
   private playing: Playing | undefined;
+  // What it came to rest in, which it goes on doing while it turns: standing, to begin with.
+  private resting: { move: Move; style: Style } | undefined = { move: STANDING, style: USUAL };
+  // How far it has turned to the side, from -1 for the left to 1 for the right, and when.
+  private faced = 0;
+  private turnedAt = 0;
   private feels: Mood | undefined;
   private readonly still: () => boolean;
 
@@ -94,8 +104,9 @@ export class Motion {
   hold(target: unknown, how: How | undefined, now: number): Promise<void> {
     this.take(how);
     const move = moveCalled(target);
-    let pose = move ? move.at(move.loops ? move.shows : 1, this.style) : poseFrom(target);
-    if (move?.handed && this.hand === 'left') pose = flipped(pose);
+    const pose = move
+      ? this.based(move, move.loops ? move.shows : 1, this.style)
+      : poseFrom(target);
     const lasts = within(how?.over, 0, 60_000, 200);
     return this.start(
       { lasts, loops: false, shows: 1, eases: lasts, at: () => pose },
@@ -136,8 +147,13 @@ export class Motion {
 
   /** The pose at this moment. Asking moves the figure on, and ends a move that is over. */
   at(now: number): Pose {
+    this.turn(now);
     const playing = this.playing;
-    if (!playing) return this.shown;
+    if (!playing) {
+      const { resting } = this;
+      if (resting) this.shown = this.turned(resting.move, 1, resting.style);
+      return this.shown;
+    }
     const { move } = playing;
     const since = Math.max(0, now - playing.started);
     const through = playing.lasts > 0 ? (since * playing.speed) / playing.lasts : 1;
@@ -151,8 +167,7 @@ export class Motion {
         ? through % 1
         : Math.min(1, through);
 
-    let pose = move.at(share, playing.style);
-    if (move.handed && this.hand === 'left') pose = flipped(pose);
+    let pose = this.turned(move, share, playing.style);
     const eased = still || playing.over <= 0 ? 1 : smooth(Math.min(1, since / playing.over));
     if (eased < 1) pose = mix(nearer(playing.from, pose), pose, eased);
     this.shown = pose;
@@ -161,10 +176,43 @@ export class Motion {
 
     if (ended) {
       this.playing = undefined;
+      this.resting = { move, style: playing.style };
       playing.done();
       if (playing.next) void this.play(playing.next, undefined, now);
     }
     return pose;
+  }
+
+  // A move as the figure does it with its own hand.
+  private based(move: Move, share: number, style: Style): Pose {
+    const pose = move.at(share, style);
+    return move.handed && this.hand === 'left' ? flipped(pose) : pose;
+  }
+
+  // The same, turned as far to the side as the figure has got. A walk has a way of its own
+  // of going sideways. Anything else is done as it is, turned round.
+  private turned(move: Move, share: number, style: Style): Pose {
+    const facing = this.based(move, share, style);
+    const far = Math.abs(this.faced);
+    if (far === 0) return facing;
+    const way = Math.sign(this.faced);
+    const one = (value: number) => Math.max(-1, Math.min(1, value));
+    const sideways = move.side?.(share, style);
+    const side = sideways
+      ? way < 0
+        ? flipped(sideways)
+        : sideways
+      : { ...facing, yaw: one(facing.yaw + way * 0.9), look: one(facing.look + way * 0.8) };
+    return far >= 1 ? side : mix(facing, side, smooth(far));
+  }
+
+  // Turning to the side, or back, takes a moment.
+  private turn(now: number): void {
+    const wanted = this.toward === 'left' ? -1 : this.toward === 'right' ? 1 : 0;
+    const passed = Math.max(0, now - this.turnedAt);
+    this.turnedAt = now;
+    const step = this.still() ? 2 : passed / TURNS;
+    this.faced += Math.max(-step, Math.min(step, wanted - this.faced));
   }
 
   /** How the figure feels just now, if the move it is in has a feeling. */
@@ -175,6 +223,8 @@ export class Motion {
   /** Whether the pose is still changing, so the page needs drawing again. */
   get busy(): boolean {
     const playing = this.playing;
+    const wanted = this.toward === 'left' ? -1 : this.toward === 'right' ? 1 : 0;
+    if (this.faced !== wanted) return true;
     return playing !== undefined && !(this.still() && playing.loops);
   }
 
@@ -182,6 +232,7 @@ export class Motion {
   stop(): void {
     this.playing?.done();
     this.playing = undefined;
+    this.resting = undefined;
   }
 
   /** The pose it last made. */
