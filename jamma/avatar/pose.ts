@@ -52,7 +52,10 @@ const STANDING = {
   /** How much the other hand holds it too, from 0 to 1, and how far apart the hands slide. */
   grip: 0,
   gripSlide: 0,
-  /** Above a half, an arm is in front of the trunk, or the held thing is behind the head. */
+  /**
+   * Above a half an arm is in front of the trunk, and above one and a half in front of the
+   * head too. Above a half the held thing is behind the head.
+   */
   armLOver: 0,
   armROver: 0,
   heldBack: 0,
@@ -155,6 +158,10 @@ export const moved = (m: Matrix, spot: Point): Point => ({
   y: m[1] * spot.x + m[3] * spot.y + m[5],
 });
 
+/** A matrix as SVG writes one, for a `transform`. */
+export const written = (m: Matrix) =>
+  `matrix(${m.map((n) => Math.round(n * 1000) / 1000).join(' ')})`;
+
 /** How far a matrix turns what it moves, in degrees. */
 export const turnOf = (m: Matrix): number => Math.atan2(m[1], m[0]) / RADIANS;
 
@@ -227,15 +234,18 @@ export type Stance = {
 /**
  * Works a pose out into where everything is. `hand` is the one that holds things, and
  * `both` says whether what it holds is long enough for the other hand to take hold of too.
+ * `build` is how big the body is under the head, as a share of the tallest: a smaller
+ * player has the same head, and holds the same sword.
  */
-export function stance(pose: Pose, hand: Hand = 'right', both = false): Stance {
+export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1): Stance {
   const crouch = clamp(pose.crouch);
   const ground = JOINTS.ground;
   const root = chain(
     slide(pose.x, -pose.y),
     about(ground, pose.turn),
-    scaled(ground, pose.wide, pose.tall),
+    scaled(ground, pose.wide * build, pose.tall * build),
   );
+  const full = 1 / build;
   const pelvis = chain(slide(0, crouch * LIFT * THIGH), about(JOINTS.waist, pose.pelvis));
   const torso = after(pelvis, about(JOINTS.waist, pose.torso));
   const lean = pose.pelvis + pose.torso;
@@ -278,10 +288,10 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false): Stance {
   const free = clamp(pose.heldFree) * turnOf(first.lower);
   const inHand = after(first.lower, about(SIDES[holding].hand, sign * pose.held - free));
   const thing = chain(inHand, slide(SIDES[holding].hand.x, SIDES[holding].hand.y), [
-    sign,
+    sign * full,
     0,
     0,
-    clamp(pose.heldLong, 0.05, 2),
+    clamp(pose.heldLong, 0.05, 2) * full,
     0,
     0,
   ]);
@@ -301,7 +311,7 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false): Stance {
   const placed = (m: Matrix) => after(root, m);
   return {
     parts: {
-      head: placed(after(torso, about(JOINTS.neck, pose.head))),
+      head: placed(chain(torso, about(JOINTS.neck, pose.head), scaled(JOINTS.neck, full, full))),
       torso: placed(torso),
       pelvis: placed(pelvis),
       'armL.upper': placed(arms.L.upper),
@@ -313,7 +323,7 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false): Stance {
       'legR.upper': placed(legR.upper),
       'legR.lower': placed(legR.lower),
     },
-    held: placed(holding === 'R' ? inHand : after(inHand, MIRROR)),
+    held: placed(chain(inHand, holding === 'R' ? STILL : MIRROR, scaled(JOINTS.handR, full, full))),
     thing: placed(thing),
   };
 }

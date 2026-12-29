@@ -9,6 +9,16 @@ const swept =
 const parted =
   'M58 104 C50 56 86 32 120 32 C154 32 190 56 182 104 C178 84 160 64 120 58 C80 64 62 84 58 104 Z';
 
+// Long hair from behind: down over the shoulders, and no wider than the head.
+const hanging = (ends: string) =>
+  filled(
+    `M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L186 176 ${ends} L54 176 Z`,
+    '{tint}',
+  ) + stroke('M96 60 Q90 120 96 178 M144 60 Q150 120 144 178', '{shade}', 3);
+
+const MOHAWK =
+  'M100 70 L96 36 L108 44 L112 12 L122 34 L132 10 L136 42 L148 34 L142 70 Q120 60 100 70 Z';
+
 export const hair: Record<string, Art> = {
   'hair.short': { color: BROWN, front: filled(swept, '{tint}') },
   'hair.spiky': {
@@ -54,6 +64,7 @@ export const hair: Record<string, Art> = {
   },
   'hair.long': {
     color: BROWN,
+    rear: hanging('Q186 190 170 190 H70 Q54 190 54 176'),
     back: filled(
       'M50 96 C42 38 90 24 120 24 C150 24 198 38 190 96 L196 196 Q196 214 178 214 H62 Q44 214 44 196 Z',
       '{tint}',
@@ -86,6 +97,9 @@ export const hair: Record<string, Art> = {
   },
   'hair.wavy': {
     color: BROWN,
+    rear: hanging(
+      'Q176 196 162 186 Q148 198 134 186 Q120 198 106 186 Q92 198 78 186 Q64 196 54 176',
+    ),
     back: filled(
       'M48 96 C40 38 90 24 120 24 C150 24 200 38 192 96 C204 120 184 138 198 160 C206 180 186 196 194 218 Q160 232 150 214 H90 Q80 232 46 218 C54 196 34 180 42 160 C56 138 36 120 48 96 Z',
       '{tint}',
@@ -125,11 +139,12 @@ export const hair: Record<string, Art> = {
       circle(56, 212, 7, '#ff5fa2', 3) +
       circle(184, 212, 7, '#ff5fa2', 3),
   },
+  // From behind the crest runs on down the back of the head.
   'hair.mohawk': {
     color: '#37b877',
-    front: filled(
-      'M100 70 L96 36 L108 44 L112 12 L122 34 L132 10 L136 42 L148 34 L142 70 Q120 60 100 70 Z',
-      '{tint}',
-    ),
+    front: filled(MOHAWK, '{tint}'),
+    rear:
+      filled(MOHAWK, '{tint}') +
+      filled('M104 64 Q120 56 136 64 L130 138 Q120 144 110 138 Z', '{tint}'),
   },
 };

@@ -20,6 +20,7 @@ test('jamma has the calls the contract gives a game so far', () => {
     'figure',
     'load',
     'math',
+    'moods',
     'moves',
     'onIdle',
     'pick',
@@ -27,10 +28,15 @@ test('jamma has the calls the contract gives a game so far', () => {
     'players',
     'save',
     'settings',
+    'stances',
     'start',
     'stop',
+    'windups',
   ]);
-  const { moves, ...calls } = jamma;
+  const { moves, stances, windups, moods, ...calls } = jamma;
+  expect(stances).toContain('squat');
+  expect(windups).toContain('high-kick');
+  expect(moods).toContain('glad');
   for (const call of Object.values(calls)) expect(call).toBeTypeOf('function');
   // The moves are a list of names, and a game can't change it.
   expect(moves).toContain('walk');

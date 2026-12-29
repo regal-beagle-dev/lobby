@@ -1,17 +1,42 @@
 import { expect, test } from 'vitest';
-import { type ArmSlot, MOVES, moveCalled } from './moves';
+import {
+  type ArmSlot,
+  lastsOf,
+  MOODS,
+  MOVES,
+  moveCalled,
+  SLOTS,
+  STANCES,
+  type StanceName,
+  type Style,
+  USUAL,
+  WINDUPS,
+  type WindUp,
+} from './moves';
 import { CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
 
-const SLOTS: ArmSlot[] = ['over', 'three-quarter', 'sidearm'];
+const stance_ = (pose: Pose) => stance(pose, 'right', true);
+
+// Every way there is to bat and to throw.
+const STYLES: Style[] = [
+  ...SLOTS.map((slot) => ({ ...USUAL, slot })),
+  ...STANCES.map((stance) => ({ ...USUAL, stance })),
+  ...WINDUPS.flatMap((windup) => SLOTS.map((slot) => ({ ...USUAL, windup, slot }))),
+];
 const moments = (steps: number) => Array.from({ length: steps + 1 }, (_, step) => step / steps);
 // The same pose, give or take the rounding of a sum.
 const same = (pose: Pose, other: Pose) => {
   for (const channel of CHANNELS) expect(pose[channel]).toBeCloseTo(other[channel], 9);
 };
-const at = (name: string, share: number, slot: ArmSlot = 'three-quarter') => {
+const at = (
+  name: string,
+  share: number,
+  slot: ArmSlot = 'three-quarter',
+  more: Partial<Style> = {},
+) => {
   const move = moveCalled(name);
   if (!move) throw new Error(`no move called ${name}`);
-  return move.at(share, slot);
+  return move.at(share, { ...USUAL, slot, ...more });
 };
 
 // docs/api.md, "A player that moves".
@@ -43,9 +68,9 @@ test('every move the contract names is there, and nothing else answers to a name
 
 test('a move is a whole pose of real numbers at every moment, for every way of throwing', () => {
   for (const move of Object.values(MOVES)) {
-    for (const slot of SLOTS) {
+    for (const style of STYLES) {
       for (const share of moments(40)) {
-        const pose = move.at(share, slot);
+        const pose = move.at(share, style);
         expect(Object.keys(pose).sort()).toEqual([...CHANNELS].sort());
         for (const channel of CHANNELS) expect(Number.isFinite(pose[channel])).toBe(true);
       }
@@ -55,16 +80,17 @@ test('a move is a whole pose of real numbers at every moment, for every way of t
 
 test('nothing jumps: from one moment to the next every part of a pose has moved only a little', () => {
   for (const [name, move] of Object.entries(MOVES)) {
-    for (const slot of SLOTS) {
-      const steps = moments(400).map((share) => move.at(share, slot));
-      for (const [index, pose] of steps.entries()) {
-        const before = steps[index - 1];
-        if (!before) continue;
+    for (const style of STYLES) {
+      let worst = 0;
+      let before = move.at(0, style);
+      for (const share of moments(400)) {
+        const pose = move.at(share, style);
         for (const channel of CHANNELS) {
-          const change = Math.abs(pose[channel] - before[channel]);
-          expect(change, `${name} ${channel} at ${index / 400}`).toBeLessThan(9);
+          worst = Math.max(worst, Math.abs(pose[channel] - before[channel]));
         }
+        before = pose;
       }
+      expect(worst, `${name} as ${JSON.stringify(style)}`).toBeLessThan(9);
     }
   }
 });
@@ -74,9 +100,11 @@ test('a move that keeps going ends each time round exactly where it began', () =
 
   expect(looping.map(([name]) => name).sort()).toEqual(['bat', 'idle', 'ready', 'run', 'walk']);
   for (const [, move] of looping) {
-    const first = move.at(0, 'over');
-    const last = move.at(1, 'over');
-    for (const channel of CHANNELS) expect(last[channel]).toBeCloseTo(first[channel], 6);
+    for (const style of STYLES) {
+      const first = move.at(0, style);
+      const last = move.at(1, style);
+      for (const channel of CHANNELS) expect(last[channel]).toBeCloseTo(first[channel], 6);
+    }
   }
 });
 
@@ -96,7 +124,11 @@ test.each(['slump', 'sit', 'bunt', 'wind-up', 'catch', 'swing'])(
 );
 
 test('a pitch starts where the wind-up ends, so a game can wait at the top', () => {
-  for (const slot of SLOTS) expect(at('pitch', 0, slot)).toEqual(at('wind-up', 1));
+  for (const windup of WINDUPS) {
+    for (const slot of SLOTS) {
+      expect(at('pitch', 0, slot, { windup })).toEqual(at('wind-up', 1, slot, { windup }));
+    }
+  }
 });
 
 test('a swing and a bunt both start from the batting stance', () => {
@@ -187,7 +219,69 @@ test('each move says which pose tells what it is, for a device that reduces moti
   for (const move of Object.values(MOVES)) {
     expect(move.shows).toBeGreaterThanOrEqual(0);
     expect(move.shows).toBeLessThanOrEqual(1);
-    expect(move.lasts).toBeGreaterThan(0);
+    for (const style of STYLES) expect(lastsOf(move, style)).toBeGreaterThan(0);
   }
-  expect(MOVES.jump?.at(MOVES.jump.shows, 'over').y).toBeGreaterThan(30);
+  expect(MOVES.jump?.at(MOVES.jump.shows, USUAL).y).toBeGreaterThan(30);
+});
+
+test('there are eight stances, and each stands differently and keeps both hands on the bat', () => {
+  expect(STANCES).toHaveLength(8);
+  const seen = new Set<string>();
+  for (const stance of STANCES) {
+    const pose = at('bat', 0, 'over', { stance });
+    seen.add(JSON.stringify(pose));
+    for (const share of moments(20)) {
+      const waiting = at('bat', share, 'over', { stance });
+      const placed = stance_(waiting);
+      const lower = moved(placed.thing, { x: 0, y: 13 });
+      const hand = pointOf(placed, 'hand-left');
+      expect(Math.hypot(hand.x - lower.x, hand.y - lower.y), stance).toBeLessThan(1.5);
+    }
+    // A swing and a bunt start from the stance, wherever it stands.
+    expect(at('swing', 0, 'over', { stance })).toEqual(at('bunt', 0, 'over', { stance }));
+    expect(at('swing', 0, 'over', { stance }).grip).toBe(1);
+  }
+  expect(seen.size).toBe(STANCES.length);
+  const low = (stance: StanceName) => at('bat', 0, 'over', { stance }).crouch;
+  expect(low('squat')).toBeGreaterThan(low('classic') + 0.3);
+  expect(low('upright')).toBeLessThan(low('classic'));
+});
+
+test('whatever the stance, a swing ends in the same place', () => {
+  for (const stance of STANCES) {
+    expect(at('swing', 1, 'over', { stance })).toEqual(at('swing', 1));
+  }
+});
+
+test('there are five wind-ups, each its own length, and each ends balanced somewhere of its own', () => {
+  expect(WINDUPS).toHaveLength(5);
+  const wind = MOVES['wind-up'];
+  if (!wind) throw new Error('no wind-up');
+  const lengths = WINDUPS.map((windup: WindUp) => lastsOf(wind, { ...USUAL, windup }));
+  expect(new Set(lengths).size).toBe(WINDUPS.length);
+  expect(lastsOf(wind, { ...USUAL, windup: 'quick' })).toBeLessThan(600);
+  const ends = WINDUPS.map((windup) => JSON.stringify(at('wind-up', 1, 'over', { windup })));
+  expect(new Set(ends).size).toBe(WINDUPS.length);
+  // A full wind-up brings the hands up in front of the face on the way.
+  expect(at('wind-up', 0.5, 'over', { windup: 'classic' })).toMatchObject({
+    armLOver: 2,
+    armROver: 2,
+  });
+  for (const windup of WINDUPS)
+    expect(at('wind-up', 1, 'over', { windup }).stepL).toBeGreaterThan(0.2);
+});
+
+test('a move that has a feeling says which, and when', () => {
+  const felt = (name: string) => MOVES[name]?.moods?.map(([, , mood]) => mood);
+  expect(felt('cheer')).toEqual(['glad']);
+  expect(felt('flinch')).toEqual(['ouch']);
+  expect(felt('slump')).toEqual(['sad']);
+  expect(felt('swing')).toEqual(['set']);
+  expect(felt('idle')).toBeUndefined();
+  for (const move of Object.values(MOVES)) {
+    for (const [from, to, mood] of move.moods ?? []) {
+      expect(from).toBeLessThan(to);
+      expect(MOODS).toContain(mood);
+    }
+  }
 });

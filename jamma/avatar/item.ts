@@ -16,6 +16,13 @@ export type Art = {
   front: string;
   /** What it puts on other parts: a sleeve on each length of an arm, a shoe on each foot. */
   parts?: Partial<Record<Part, Piece>>;
+  /**
+   * Drawn in place of `front` when the character is seen from behind: a shirt without its
+   * buttons, a cap without its peak. Without it the front does for the back as well.
+   */
+  rear?: string;
+  /** A body smaller than the tallest, as a share of it. The head stays the size it is. */
+  build?: number;
   /** A boot whose leg goes on over the trousers. */
   overTrousers?: boolean;
   /** A hat that hides the hair above its brim. */

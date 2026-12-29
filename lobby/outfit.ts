@@ -17,7 +17,7 @@ export type Avatar = Record<string, { item: string; color?: string }>;
  * things that are won. `view` is the part of the picture a rack's choices are shown in.
  */
 export const RACKS = [
-  { slot: 'body', name: 'Skin', view: VIEWS.body },
+  { slot: 'body', name: 'Body', view: VIEWS.body },
   { slot: 'hair', name: 'Hair', view: VIEWS.hair },
   { slot: 'face', name: 'Face', view: VIEWS.face },
   { slot: 'beard', name: 'Beard', view: VIEWS.beard },
@@ -91,7 +91,10 @@ export function starter(pick: Pick = atRandom): Avatar {
     ...DRESSED_FIRST.map((slot) =>
       dressed(
         slot,
-        itemsIn(slot).filter((item) => item.cost === 0),
+        // Every new player starts the same size. Which body is theirs is for them to say.
+        itemsIn(slot).filter(
+          (item) => item.cost === 0 && (slot !== 'body' || item.id === PLAIN.body),
+        ),
         pick,
       ),
     ),

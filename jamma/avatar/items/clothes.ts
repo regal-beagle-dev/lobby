@@ -38,6 +38,10 @@ const longSleeves = (color: string, width = 26, cuff?: string): Pieces => ({
 });
 // The body of a T-shirt. Its sleeves are separate, since they move with the arms.
 const tee = filled(torso(224), '{tint}');
+// The back of a collar, and the seam across the shoulders of a shirt.
+const collarBack = (color: string) =>
+  filled('M103 151 Q120 160 137 151 L134 158 Q120 166 106 158 Z', color, 3);
+const yoke = stroke('M86 172 Q120 182 154 172', '{shade}', 3);
 const band = (y: number) => `<rect x="84" y="${y}" width="72" height="8" fill="{light}"/>`;
 const neckline = (color: string) => stroke('M106 153 Q120 165 134 153', color, 4);
 // A collar's two points, either side of the neck.
@@ -55,6 +59,9 @@ export const top: Record<string, Art> = {
     parts: shortSleeves('{tint}'),
   },
   'top.hoodie': {
+    rear:
+      filled(torso(226), '{tint}') +
+      filled('M98 152 Q120 150 142 152 Q146 176 120 184 Q94 176 98 152 Z', '{shade}', 3),
     color: '#2a9d8f',
     front:
       filled(torso(226), '{tint}') +
@@ -64,6 +71,7 @@ export const top: Record<string, Art> = {
     parts: longSleeves('{tint}'),
   },
   'top.star-tee': {
+    rear: tee,
     color: '#fcbf49',
     front: tee + filled(star(120, 192, 17), '#f2f4fb', 3),
     parts: shortSleeves('{tint}'),
@@ -86,6 +94,10 @@ export const top: Record<string, Art> = {
     parts: shortSleeves('{tint}'),
   },
   'top.wizard-robe': {
+    rear:
+      filled('M82 180 Q82 150 110 150 H130 Q158 150 158 180 L172 264 H68 Z', '{tint}') +
+      stroke('M72 256 H168', '{light}', 5) +
+      filled(star(120, 204, 13), '#fcbf49', 2),
     color: '#6a3fa0',
     front:
       filled('M82 180 Q82 150 110 150 H130 Q158 150 158 180 L172 264 H68 Z', '{tint}') +
@@ -96,17 +108,22 @@ export const top: Record<string, Art> = {
     parts: longSleeves('{tint}', 30),
   },
   'top.long-tee': {
+    rear: filled(torso(224), '{tint}'),
     color: '#37b877',
     front: filled(torso(224), '{tint}') + neckline('{shade}'),
     parts: longSleeves('{tint}', 26, '{shade}'),
   },
   'top.tank': {
+    rear:
+      filled('M94 184 Q94 158 108 152 Q120 160 132 152 Q146 158 146 184 V224 H94 Z', '{tint}') +
+      line('M98 214 H142', '{shade}', 3),
     color: '#fcbf49',
     front:
       filled('M94 184 Q94 158 108 152 Q120 168 132 152 Q146 158 146 184 V224 H94 Z', '{tint}') +
       line('M98 214 H142', '{shade}', 3),
   },
   'top.polo': {
+    rear: tee + collarBack('{light}'),
     color: '#3a86ff',
     front:
       tee +
@@ -117,6 +134,10 @@ export const top: Record<string, Art> = {
     parts: shortSleeves('{tint}'),
   },
   'top.raglan': {
+    rear:
+      filled(torso(224), '#f2f4fb') +
+      filled('M84 178 Q84 152 110 150 L98 184 Z', '{tint}', 3) +
+      filled('M156 178 Q156 152 130 150 L142 184 Z', '{tint}', 3),
     color: '#3a86ff',
     front:
       filled(torso(224), '#f2f4fb') +
@@ -126,6 +147,7 @@ export const top: Record<string, Art> = {
     parts: longSleeves('{tint}'),
   },
   'top.button-shirt': {
+    rear: filled(torso(226), '{tint}') + yoke + collarBack('{tint}'),
     color: '#f2f4fb',
     front:
       filled(torso(226), '{tint}') +
@@ -136,6 +158,12 @@ export const top: Record<string, Art> = {
     parts: longSleeves('{tint}', 26, '{shade}'),
   },
   'top.flannel': {
+    rear:
+      filled(torso(226), '{tint}') +
+      line('M84 178 H156 M84 202 H156', '{shade}', 7) +
+      line('M100 158 V224 M140 158 V224', '{shade}', 7) +
+      line('M84 190 H156 M84 214 H156 M120 168 V224', '{light}', 2) +
+      collarBack('{tint}'),
     color: '#d62828',
     front:
       filled(torso(226), '{tint}') +
@@ -155,6 +183,11 @@ export const top: Record<string, Art> = {
     parts: shortSleeves('{tint}'),
   },
   'top.zip-jacket': {
+    rear:
+      filled(torso(228), '{tint}') +
+      '<rect x="84" y="218" width="72" height="8" fill="{shade}"/>' +
+      yoke +
+      collarBack('{shade}'),
     color: '#3c4c7a',
     front:
       filled(torso(228), '{tint}') +
@@ -166,6 +199,10 @@ export const top: Record<string, Art> = {
     parts: longSleeves('{tint}', 28, '{shade}'),
   },
   'top.vest': {
+    rear:
+      filled(torso(226), '{tint}') +
+      line('M84 176 H156 M84 192 H156 M84 208 H156', '{shade}', 3) +
+      line('M88 160 Q84 176 84 190 M152 160 Q156 176 156 190', '{shade}', 4),
     color: '#f77f00',
     front:
       filled(torso(226), '{tint}') +
@@ -246,8 +283,16 @@ const pocket: OnALeg = (x, from, to) =>
 export const bottom: Record<string, Art> = {
   'bottom.trousers': { color: '#3c4c7a', front: seat(), parts: trouserLegs(284) },
   'bottom.slacks': { color: '#495057', front: seat(), parts: trouserLegs(286, 30, crease) },
-  'bottom.jeans': { color: '#3b6fb6', front: seat(), parts: trouserLegs(284, 30, denim) },
+  'bottom.jeans': {
+    rear:
+      seat() +
+      '<path d="M92 224 H110 V238 L101 243 L92 238 Z M130 224 H148 V238 L139 243 L130 238 Z" fill="{shade}" stroke="#fcbf49" stroke-width="1.5" stroke-dasharray="3 3"/>',
+    color: '#3b6fb6',
+    front: seat(),
+    parts: trouserLegs(284, 30, denim),
+  },
   'bottom.joggers': {
+    rear: seat(),
     color: '#6c757d',
     front: seat() + line('M114 226 V240 M126 226 V240', '#f2f4fb', 2.5),
     parts: trouserLegs(282, 30, jogger),
@@ -347,6 +392,7 @@ export const feet: Record<string, Art> = {
 
 export const waist: Record<string, Art> = {
   'waist.belt': {
+    rear: '<rect x="80" y="212" width="80" height="13" rx="4" fill="{tint}" stroke="{line}" stroke-width="4"/>',
     color: '#7b4a24',
     front:
       '<rect x="80" y="212" width="80" height="13" rx="4" fill="{tint}" stroke="{line}" stroke-width="4"/>' +
@@ -354,6 +400,7 @@ export const waist: Record<string, Art> = {
       '<rect x="116" y="214" width="8" height="9" fill="{tint}"/>',
   },
   'waist.rope-belt': {
+    rear: limb('M83 217 Q120 226 157 217', 6, '{tint}'),
     color: '#d9b26f',
     front:
       limb('M100 222 L94 246', 5, '{tint}') +
@@ -362,6 +409,7 @@ export const waist: Record<string, Art> = {
       '<circle cx="102" cy="221" r="7" fill="{tint}" stroke="{line}" stroke-width="3"/>',
   },
   'waist.hero-belt': {
+    rear: '<rect x="80" y="210" width="80" height="16" rx="4" fill="{tint}" stroke="{line}" stroke-width="4"/>',
     color: '#fcbf49',
     front:
       '<rect x="80" y="210" width="80" height="16" rx="4" fill="{tint}" stroke="{line}" stroke-width="4"/>' +

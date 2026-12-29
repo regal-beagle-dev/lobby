@@ -213,3 +213,17 @@ test('a game can ask where a hand, a foot, the head or the chest is', () => {
   expect(pointOf(stood, 'head')).toEqual({ x: 120, y: 98, turn: 0 });
   expect(pointOf(stood, 'chest')).toEqual({ x: 120, y: 190, turn: 0 });
 });
+
+test('a smaller body stands on the same spot, with shorter arms and the same head', () => {
+  const small = stance(REST, 'right', false, 0.8);
+
+  expect(pointOf(small, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  expect(pointOf(small, 'chest').y).toBeGreaterThan(190 + 15);
+  const [across, , , down] = small.parts.head;
+  expect(across).toBeCloseTo(1, 6);
+  expect(down).toBeCloseTo(1, 6);
+  // What it holds is the size it always was, in a hand that is lower down.
+  expect(small.held[0]).toBeCloseTo(1, 6);
+  expect(moved(small.held, JOINTS.handR).y).toBeCloseTo(pointOf(small, 'hand-right').y, 6);
+  expect(pointOf(small, 'hand-right').y).toBeGreaterThan(JOINTS.handR.y);
+});

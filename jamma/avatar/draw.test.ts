@@ -255,3 +255,66 @@ test('what the hand holds is a layer of its own, on the arm that holds it', () =
 test('the skin is the body’s color, for a hand drawn over something it holds', () => {
   expect(dressed({ body: { item: 'body.round', color: '#4a2c1a' } }).skin).toBe('#4a2c1a');
 });
+
+const SMILE = 'M106 127 Q120 140 134 127';
+
+test('seen from behind there is no face, and a head of hair covers the back of the head', () => {
+  const avatar = {
+    hair: { item: 'hair.short', color: '#ab0001' },
+    beard: { item: 'beard.full' },
+    eyes: { item: 'eyes.shades' },
+  };
+  const front = picture(avatar);
+  const behind = picture(avatar, { facing: 'away' });
+
+  expect(front).toContain(SMILE);
+  expect(behind).not.toContain(SMILE);
+  expect(dressed(avatar, 'away').layers.map((layer) => layer.slot)).not.toContain('beard');
+  expect(dressed(avatar, 'away').layers.map((layer) => layer.slot)).not.toContain('eyes');
+  const hairs = (drawn: string) => drawn.split('#ab0001').length;
+  const justHair = { hair: avatar.hair };
+  expect(hairs(picture(justHair, { facing: 'away' }))).toBeGreaterThan(hairs(picture(justHair)));
+  // Somebody with no hair shows the back of a bare head.
+  expect(picture({}, { facing: 'away' })).not.toContain(SMILE);
+});
+
+test('seen from behind a cap shows its strap, and one worn backwards shows its peak', () => {
+  const peak = 'M62 72 Q120 52 178 72';
+  const cap = (item: string, facing: 'front' | 'away') => picture({ head: { item } }, { facing });
+
+  expect(cap('head.cap', 'front')).toContain(peak);
+  expect(cap('head.cap', 'away')).not.toContain(peak);
+  expect(cap('head.backwards-cap', 'front')).not.toContain(peak);
+  expect(cap('head.backwards-cap', 'away')).toContain(peak);
+});
+
+test('seen from behind, hair that hung behind the body hangs over the back', () => {
+  const avatar = {
+    hair: { item: 'hair.ponytail', color: '#ab0002' },
+    top: { item: 'top.tee', color: '#ab0003' },
+  };
+  const { layers } = dressed(avatar, 'away');
+
+  expect(layers.some((layer) => layer.group === 'back')).toBe(false);
+  const drawn = picture(avatar, { facing: 'away' });
+  expect(drawn.indexOf('#ab0003')).toBeLessThan(drawn.indexOf('#ab0002'));
+});
+
+test('a shirt with something on its front has a plain back', () => {
+  const star = (facing: 'front' | 'away') =>
+    picture({ top: { item: 'top.star-tee' } }, { facing }).split('#f2f4fb').length;
+
+  expect(star('front')).toBeGreaterThan(star('away'));
+});
+
+test('a smaller body is the same drawing under a head the size it always is', () => {
+  expect(dressed({}).build).toBe(1);
+  expect(dressed({ body: { item: 'body.medium' } }).build).toBe(0.9);
+  expect(dressed({ body: { item: 'body.small' } }).build).toBe(0.8);
+
+  const small = picture({ body: { item: 'body.small' } });
+  // The body is drawn at four fifths, about the spot it stands on. The head is only moved.
+  expect(small).toContain('<g transform="matrix(0.8 0 0 0.8 24 60)">');
+  expect(small).toContain('<g transform="matrix(1 0 0 1 0 29.6)">');
+  expect(plain).not.toContain('<g transform');
+});

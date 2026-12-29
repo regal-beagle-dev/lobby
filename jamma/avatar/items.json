@@ -1,6 +1,8 @@
 {
   "items": [
-    { "id": "body.round", "name": "Me", "cost": 0 },
+    { "id": "body.round", "name": "Tall", "cost": 0 },
+    { "id": "body.medium", "name": "Middle", "cost": 0 },
+    { "id": "body.small", "name": "Small", "cost": 0 },
     { "id": "hair.short", "name": "Short", "cost": 0 },
     { "id": "hair.spiky", "name": "Spiky", "cost": 0 },
     { "id": "hair.thick", "name": "Thick", "cost": 0 },
