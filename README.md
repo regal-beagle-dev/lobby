@@ -141,6 +141,35 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A player with nothing on is the plain character. An item the list doesn't have, or a
     color that isn't `#` and six hex digits, is left off the picture.
 
+- A player that moves. `jamma.figure(player)` is the same character with a body that moves.
+  The game puts `figure.element` on its page, sizes it, and asks for a move by name:
+  `figure.play('walk')`, `await figure.play('jump')`. `jamma.moves` lists them.
+  - `jamma/avatar/pose.ts` is what a pose is: a few numbers, such as how far a shoulder is
+    turned or a knee is lifted, and where that puts each part of the body. For a limb, more
+    is further out from the middle on either side, so the same numbers left and right make a
+    symmetrical pose.
+  - `jamma/avatar/moves.ts` is the moves: each is a pose for every moment of it. They are
+    written for the right hand, the one on the right of the picture, and turned round for
+    `hand: 'left'`, which then stays the figure's hand until a game says otherwise.
+  - `jamma/avatar/motion.ts` plays them. It eases into a move from whatever the figure was
+    doing, and keeps `play`'s promise when the move ends or another takes its place. It is
+    told the time, so its tests need no clock. `jamma/figure.ts` is the part on the page.
+  - A hand can be sent to a spot of its own, and the arm works out its shoulder and elbow.
+    That is how both hands stay on a bat the whole way round a swing.
+  - What a game puts in a hand with `figure.hold(thing)` is an SVG element, or the text of
+    one, drawn upright with the grip at `0,0`. In a move that uses both hands, the other
+    hand takes hold of it too, 13 below the first. The player's own sword or wand stays
+    upright whatever the arm does.
+  - `figure.wear(outfit)` takes what an avatar does, a slot to an item and a color, and puts
+    it on over the player's own, for this figure only. `null` takes it off again.
+  - The head follows the body a moment late and long hair swings, on top of whatever the
+    move says, and the eyes blink. None of that happens on a device set to reduce motion,
+    where a move is the one pose that tells what it is, held for as long as the move lasts.
+  - A figure draws itself only while something is changing. A game that is finished with
+    one calls `figure.stop()`.
+  - A new move is an entry in `MOVES`. A test checks that every move is a whole pose at
+    every moment, that nothing in it jumps, and that one that loops ends where it began.
+
 - Awards. `run.award(item)` gives the player an item for their avatar. It is recorded as
   an `award` event in the run, so it has to come before `finish`. `jamma` shows one "You
   unlocked" card over the game, with the player wearing what they won, so a game draws
@@ -205,7 +234,7 @@ Stop button. The browser tests play it, and it is never in the image.
 | ---------------------- | -------------------------------------------------------------------------------- |
 | `lobby/`               | The lobby: React, with TanStack Router for its pages. `index.html` loads it      |
 | `jamma/`               | `jamma`: plain TypeScript with no framework, built as one ES module              |
-| `jamma/avatar/`        | The character: its rig, the list of items, how each is drawn, and the picture    |
+| `jamma/avatar/`        | The character: its rig, the list of items, how each is drawn, and how it moves   |
 | `tests/`               | Browser tests, run by Playwright in Chromium and WebKit against the real conduit |
 | `nginx/`, `Dockerfile` | The image: nginx serving the built files                                         |
 | `bin/`                 | Scripts that check the image and the pinned versions                             |

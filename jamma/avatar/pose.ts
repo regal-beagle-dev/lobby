@@ -1,0 +1,338 @@
+// A pose: how the character is standing, as a handful of numbers.
+//
+// The contract: a game asks for a move by name and never touches a limb. So everything about
+// a body that bends is here, and a game only ever sees a pose as numbers to hand back.
+//
+// An angle is in degrees. For a joint of an arm or a leg, more is further out from the middle
+// of the body, on either side, so a pose with the same numbers left and right is symmetrical.
+// For the trunk and the head, more is leaning to the right of the picture.
+
+import { JOINTS, type Part, type Point } from './rig';
+
+const STANDING = {
+  /** Where the whole character is, off the spot it stands on: to the right, and up. */
+  x: 0,
+  y: 0,
+  /** The whole character leaning, about the spot it stands on. */
+  turn: 0,
+  /** Squash and stretch: how wide and how tall, as a share of its usual size. */
+  wide: 1,
+  tall: 1,
+  /** How far the knees are bent with both feet on the ground, from 0 to 1. */
+  crouch: 0,
+  pelvis: 0,
+  torso: 0,
+  head: 0,
+  shoulderL: 0,
+  elbowL: 0,
+  shoulderR: 0,
+  elbowR: 0,
+  hipL: 0,
+  kneeL: 0,
+  hipR: 0,
+  kneeR: 0,
+  /** How far a knee is lifted toward whoever is looking, from 0 to 1. */
+  stepL: 0,
+  stepR: 0,
+  /**
+   * How much a hand goes to a spot of its own, from 0 to 1, whatever its shoulder and elbow
+   * say, and the spot: on the canvas of the character at rest, moving with the hips.
+   */
+  reachL: 0,
+  handLX: JOINTS.handL.x,
+  handLY: JOINTS.handL.y,
+  reachR: 0,
+  handRX: JOINTS.handR.x,
+  handRY: JOINTS.handR.y,
+  /** What the hand holds: its angle, upright at 0, and its length as a share of the whole. */
+  held: 0,
+  heldLong: 1,
+  /** How much that angle is its own, whatever the arm does: 1, or 0 to turn with the forearm. */
+  heldFree: 1,
+  /** How much the other hand holds it too, from 0 to 1, and how far apart the hands slide. */
+  grip: 0,
+  gripSlide: 0,
+  /** Above a half, an arm is in front of the trunk, or the held thing is behind the head. */
+  armLOver: 0,
+  armROver: 0,
+  heldBack: 0,
+};
+
+export type Channel = keyof typeof STANDING;
+export type Pose = Record<Channel, number>;
+/** Standing at rest: the pose every item is drawn for. */
+export const REST: Pose = STANDING;
+export const CHANNELS = Object.keys(REST) as Channel[];
+
+export type Hand = 'left' | 'right';
+
+/** A pose from the few numbers that differ from standing at rest. */
+export const posed = (some: Partial<Pose>): Pose => ({ ...REST, ...some });
+
+/** The pose a share of the way from one to another. */
+export function mix(from: Pose, to: Pose, share: number): Pose {
+  const mixed = { ...to };
+  for (const channel of CHANNELS) {
+    mixed[channel] = from[channel] + (to[channel] - from[channel]) * share;
+  }
+  return mixed;
+}
+
+const SWAPS: [Channel, Channel][] = [
+  ['shoulderL', 'shoulderR'],
+  ['elbowL', 'elbowR'],
+  ['hipL', 'hipR'],
+  ['kneeL', 'kneeR'],
+  ['stepL', 'stepR'],
+  ['reachL', 'reachR'],
+  ['handLY', 'handRY'],
+  ['armLOver', 'armROver'],
+];
+const LEANS: Channel[] = ['x', 'turn', 'pelvis', 'torso', 'head'];
+
+/** The same pose the other way round, for whoever bats or throws with the other hand. */
+export function flipped(pose: Pose): Pose {
+  const other = { ...pose };
+  for (const [left, right] of SWAPS) {
+    other[left] = pose[right];
+    other[right] = pose[left];
+  }
+  for (const lean of LEANS) other[lean] = -pose[lean];
+  other.handLX = 2 * JOINTS.ground.x - pose.handRX;
+  other.handRX = 2 * JOINTS.ground.x - pose.handLX;
+  return other;
+}
+
+/** A turn and a slide of the canvas, as SVG's `matrix(a b c d e f)`. */
+export type Matrix = readonly [number, number, number, number, number, number];
+
+export const STILL: Matrix = [1, 0, 0, 1, 0, 0];
+
+/** The second, then the first. */
+export const after = (m: Matrix, n: Matrix): Matrix => [
+  m[0] * n[0] + m[2] * n[1],
+  m[1] * n[0] + m[3] * n[1],
+  m[0] * n[2] + m[2] * n[3],
+  m[1] * n[2] + m[3] * n[3],
+  m[0] * n[4] + m[2] * n[5] + m[4],
+  m[1] * n[4] + m[3] * n[5] + m[5],
+];
+
+const chain = (...matrices: Matrix[]): Matrix => matrices.reduce(after);
+
+const RADIANS = Math.PI / 180;
+
+/** A turn about a spot, clockwise as the picture is seen. */
+export function about(spot: Point, degrees: number): Matrix {
+  const cos = Math.cos(degrees * RADIANS);
+  const sin = Math.sin(degrees * RADIANS);
+  return [
+    cos,
+    sin,
+    -sin,
+    cos,
+    spot.x - cos * spot.x + sin * spot.y,
+    spot.y - sin * spot.x - cos * spot.y,
+  ];
+}
+
+const slide = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y];
+
+const scaled = (spot: Point, wide: number, tall: number): Matrix => [
+  wide,
+  0,
+  0,
+  tall,
+  spot.x * (1 - wide),
+  spot.y * (1 - tall),
+];
+
+/** The canvas flipped left to right, which puts the right hand's things in the left. */
+const MIRROR: Matrix = [-1, 0, 0, 1, 240, 0];
+
+export const moved = (m: Matrix, spot: Point): Point => ({
+  x: m[0] * spot.x + m[2] * spot.y + m[4],
+  y: m[1] * spot.x + m[3] * spot.y + m[5],
+});
+
+/** How far a matrix turns what it moves, in degrees. */
+export const turnOf = (m: Matrix): number => Math.atan2(m[1], m[0]) / RADIANS;
+
+const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+
+// A thigh is this long, and a knee lifted all the way hides this share of it.
+const THIGH = JOINTS.kneeL.y - JOINTS.hipL.y;
+const LIFT = 0.86;
+
+const ARM = Math.hypot(JOINTS.elbowL.x - JOINTS.shoulderL.x, JOINTS.elbowL.y - JOINTS.shoulderL.y);
+
+const SIDES = {
+  L: { sign: 1, shoulder: JOINTS.shoulderL, elbow: JOINTS.elbowL, hand: JOINTS.handL },
+  R: { sign: -1, shoulder: JOINTS.shoulderR, elbow: JOINTS.elbowR, hand: JOINTS.handR },
+} as const;
+type Side = keyof typeof SIDES;
+
+const wrapped = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
+/**
+ * The shoulder and elbow that put a hand on a spot, with the trunk where `trunk` puts it and
+ * leaning `lean` degrees. Of the two ways an arm can bend to get there, it takes the one
+ * whose elbow points more down and out. A spot out of reach is reached for with a straight arm.
+ */
+export function reach(
+  side: Side,
+  spot: Point,
+  lean = 0,
+  trunk: Matrix = about(JOINTS.waist, lean),
+) {
+  const { sign, shoulder, elbow } = SIDES[side];
+  const from = moved(trunk, shoulder);
+  const far = clamp(Math.hypot(spot.x - from.x, spot.y - from.y), 0.5, ARM * 2 - 0.01);
+  const toward = Math.atan2(spot.y - from.y, spot.x - from.x);
+  const open = Math.acos(far / (ARM * 2));
+  const downAndOut = (side === 'R' ? 45 : 135) * RADIANS;
+  const upper = [toward + open, toward - open].reduce((a, b) =>
+    Math.cos(a - downAndOut) >= Math.cos(b - downAndOut) ? a : b,
+  );
+  const bend = { x: from.x + ARM * Math.cos(upper), y: from.y + ARM * Math.sin(upper) };
+  const lower = Math.atan2(spot.y - bend.y, spot.x - bend.x);
+  const hanging = Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x);
+  const atShoulder = wrapped((upper - hanging) / RADIANS - lean);
+  const atElbow = wrapped((lower - hanging) / RADIANS - lean - atShoulder);
+  return { shoulder: sign * atShoulder, elbow: sign * atElbow };
+}
+
+/** Where the other hand takes hold of what is held, down from the hand that holds it. */
+export const SECOND_GRIP = 13;
+/** How much further apart the two hands can slide, for a bunt. */
+export const GRIP_SLIDE = 26;
+
+type Bent = { shoulder: number; elbow: number };
+
+// From one way of bending an arm a share of the way to another, the short way round.
+const toward = (from: Bent, to: Bent, share: number): Bent => ({
+  shoulder: from.shoulder + wrapped(to.shoulder - from.shoulder) * share,
+  elbow: from.elbow + wrapped(to.elbow - from.elbow) * share,
+});
+
+/** Where each part of the body is, for a pose: a matrix for the art drawn on it. */
+export type Stance = {
+  parts: Record<Part, Matrix>;
+  /** What the hand holds, when it was drawn at the right hand of the character at rest. */
+  held: Matrix;
+  /** The same, for a thing drawn upright with its grip at the origin. */
+  thing: Matrix;
+};
+
+/**
+ * Works a pose out into where everything is. `hand` is the one that holds things, and
+ * `both` says whether what it holds is long enough for the other hand to take hold of too.
+ */
+export function stance(pose: Pose, hand: Hand = 'right', both = false): Stance {
+  const crouch = clamp(pose.crouch);
+  const ground = JOINTS.ground;
+  const root = chain(
+    slide(pose.x, -pose.y),
+    about(ground, pose.turn),
+    scaled(ground, pose.wide, pose.tall),
+  );
+  const pelvis = chain(slide(0, crouch * LIFT * THIGH), about(JOINTS.waist, pose.pelvis));
+  const torso = after(pelvis, about(JOINTS.waist, pose.torso));
+  const lean = pose.pelvis + pose.torso;
+
+  const arm = (side: Side, shoulder: number, elbow: number) => {
+    const { sign, shoulder: top, elbow: bend } = SIDES[side];
+    const upper = after(torso, about(top, sign * shoulder));
+    return { upper, lower: after(upper, about(bend, sign * elbow)) };
+  };
+  const leg = (side: Side, hipTurn: number, kneeTurn: number, step: number) => {
+    const sign = SIDES[side].sign;
+    const hip = side === 'L' ? JOINTS.hipL : JOINTS.hipR;
+    const knee = side === 'L' ? JOINTS.kneeL : JOINTS.kneeR;
+    const short = 1 - LIFT * clamp(Math.max(step, crouch));
+    const swung = after(pelvis, about(hip, sign * hipTurn));
+    return {
+      upper: after(swung, scaled(hip, 1, short)),
+      lower: chain(swung, slide(0, (short - 1) * THIGH), about(knee, sign * kneeTurn)),
+    };
+  };
+
+  const drop = slide(0, crouch * LIFT * THIGH);
+  const holding: Side = hand === 'left' ? 'L' : 'R';
+  const other: Side = holding === 'L' ? 'R' : 'L';
+  // A hand with a spot of its own to go to takes its arm there, as far as the pose says.
+  const angled = (side: Side) => {
+    const [shoulder, elbow, share, x, y] =
+      side === 'L'
+        ? [pose.shoulderL, pose.elbowL, pose.reachL, pose.handLX, pose.handLY]
+        : [pose.shoulderR, pose.elbowR, pose.reachR, pose.handRX, pose.handRY];
+    return toward(
+      { shoulder, elbow },
+      reach(side, moved(drop, { x, y }), lean, torso),
+      clamp(share),
+    );
+  };
+  const angles = { L: angled('L'), R: angled('R') };
+  const first = arm(holding, angles[holding].shoulder, angles[holding].elbow);
+  const sign = holding === 'R' ? 1 : -1;
+  const free = clamp(pose.heldFree) * turnOf(first.lower);
+  const inHand = after(first.lower, about(SIDES[holding].hand, sign * pose.held - free));
+  const thing = chain(inHand, slide(SIDES[holding].hand.x, SIDES[holding].hand.y), [
+    sign,
+    0,
+    0,
+    clamp(pose.heldLong, 0.05, 2),
+    0,
+    0,
+  ]);
+
+  // The other hand takes hold too, as far as the pose says, wherever the first arm puts it.
+  const grip = both ? clamp(pose.grip) : 0;
+  if (grip > 0) {
+    const up = (SECOND_GRIP + GRIP_SLIDE * clamp(pose.gripSlide)) / clamp(pose.heldLong, 0.05, 2);
+    const onto = reach(other, moved(thing, { x: 0, y: up }), lean, torso);
+    angles[other] = toward(angles[other], onto, grip);
+  }
+  const second = arm(other, angles[other].shoulder, angles[other].elbow);
+  const arms = holding === 'L' ? { L: first, R: second } : { L: second, R: first };
+  const legL = leg('L', pose.hipL, pose.kneeL, pose.stepL);
+  const legR = leg('R', pose.hipR, pose.kneeR, pose.stepR);
+
+  const placed = (m: Matrix) => after(root, m);
+  return {
+    parts: {
+      head: placed(after(torso, about(JOINTS.neck, pose.head))),
+      torso: placed(torso),
+      pelvis: placed(pelvis),
+      'armL.upper': placed(arms.L.upper),
+      'armL.lower': placed(arms.L.lower),
+      'armR.upper': placed(arms.R.upper),
+      'armR.lower': placed(arms.R.lower),
+      'legL.upper': placed(legL.upper),
+      'legL.lower': placed(legL.lower),
+      'legR.upper': placed(legR.upper),
+      'legR.lower': placed(legR.lower),
+    },
+    held: placed(holding === 'R' ? inHand : after(inHand, MIRROR)),
+    thing: placed(thing),
+  };
+}
+
+/** The points of the body a game can ask after. */
+export const POINTS = {
+  'hand-left': { part: 'armL.lower', spot: JOINTS.handL },
+  'hand-right': { part: 'armR.lower', spot: JOINTS.handR },
+  'foot-left': { part: 'legL.lower', spot: { x: JOINTS.footL.x, y: JOINTS.ground.y } },
+  'foot-right': { part: 'legR.lower', spot: { x: JOINTS.footR.x, y: JOINTS.ground.y } },
+  head: { part: 'head', spot: { x: 120, y: 98 } },
+  chest: { part: 'torso', spot: { x: 120, y: 190 } },
+} as const satisfies Record<string, { part: Part; spot: Point }>;
+
+export type BodyPoint = keyof typeof POINTS;
+
+/** Where a point of the body is in a stance, and how far it has turned. */
+export function pointOf(stood: Stance, point: BodyPoint): { x: number; y: number; turn: number } {
+  const { part, spot } = POINTS[point];
+  const at = moved(stood.parts[part], spot);
+  return { x: at.x, y: at.y, turn: turnOf(stood.parts[part]) };
+}

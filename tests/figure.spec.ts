@@ -1,0 +1,225 @@
+import { expect, type Page, test } from '@playwright/test';
+import { openGame } from './helpers';
+
+// A player that moves, in real browsers: the figure a game puts on its page.
+
+type Jamma = Window['jamma'];
+type Figure = NonNullable<ReturnType<Jamma['figure']>>;
+
+declare global {
+  interface Window {
+    /** The figure the test put on the page. */
+    figure: Figure;
+  }
+}
+
+/** Puts a figure of the first player on the game's page, as a game would. */
+async function stand(page: Page): Promise<void> {
+  await openGame(page);
+  await page.evaluate(async () => {
+    const [player] = await window.jamma.players();
+    const figure = window.jamma.figure(player);
+    if (!figure) throw new Error('no figure');
+    (figure.element as SVGElement).style.cssText = 'display:block;width:120px';
+    document.body.append(figure.element);
+    window.figure = figure;
+  });
+}
+
+const nextFrame = (page: Page) =>
+  page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => drawn(null))));
+
+test('a game puts a moving player on its page, and sizes it', async ({ page }) => {
+  await stand(page);
+
+  const drawn = page.locator('svg.jamma-figure');
+  await expect(drawn).toBeVisible();
+  await expect(drawn).toHaveAttribute('viewBox', '0 0 240 320');
+  await expect(drawn).toHaveAttribute('aria-hidden', 'true');
+  const box = await drawn.boundingBox();
+  expect(Math.round(box?.width ?? 0)).toBe(120);
+  expect(Math.round(box?.height ?? 0)).toBe(160);
+  // Each part of the body is a group of its own, so it can move.
+  expect(await drawn.locator('> g').count()).toBeGreaterThan(10);
+});
+
+test('the moves a figure knows are listed, with the ones the contract names', async ({ page }) => {
+  await stand(page);
+
+  const moves = await page.evaluate(() => [...window.jamma.moves]);
+  for (const move of ['idle', 'walk', 'run', 'jump', 'cheer', 'swing', 'pitch', 'catch']) {
+    expect(moves).toContain(move);
+  }
+});
+
+test('a jump takes the player off the ground and back, and the game is told when it ends', async ({
+  page,
+}) => {
+  await stand(page);
+
+  const jump = await page.evaluate(async () => {
+    const heights: number[] = [];
+    let over = false;
+    const jumped = window.figure.play('jump').then(() => {
+      over = true;
+    });
+    while (!over) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      heights.push(window.figure.at('head').y);
+    }
+    await jumped;
+    return { highest: Math.min(...heights), last: heights.at(-1), frames: heights.length };
+  });
+
+  // The head is at 98 on the figure's own canvas when it stands.
+  expect(jump.highest).toBeLessThan(98 - 30);
+  expect(jump.last).toBeCloseTo(98, 0);
+  expect(jump.frames).toBeGreaterThan(10);
+  // The page was redrawn, not just the numbers.
+  await expect(page.locator('svg.jamma-figure > g').first()).toHaveAttribute(
+    'transform',
+    'matrix(1 0 0 1 0 0)',
+  );
+});
+
+test('a walk keeps going until the game asks for something else', async ({ page }) => {
+  await stand(page);
+
+  const walk = await page.evaluate(async () => {
+    let over = false;
+    void window.figure.play('walk').then(() => {
+      over = true;
+    });
+    await new Promise((later) => setTimeout(later, 1200));
+    const stillWalking = !over;
+    const feet = new Set<number>();
+    for (let frame = 0; frame < 30; frame += 1) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      feet.add(Math.round(window.figure.at('foot-left').y));
+    }
+    await window.figure.play('idle', { loop: false, speed: 20 });
+    return { stillWalking, over, footHeights: feet.size };
+  });
+
+  expect(walk.stillWalking).toBe(true);
+  expect(walk.over).toBe(true);
+  expect(walk.footHeights).toBeGreaterThan(3);
+});
+
+test('a move this script doesn’t know leaves the figure as it is, and is not an error', async ({
+  page,
+}) => {
+  await stand(page);
+
+  const unknown = await page.evaluate(async () => {
+    const before = window.figure.pose();
+    await window.figure.play('moonwalk');
+    await window.figure.play('');
+    return { before, after: window.figure.pose(), where: window.figure.at('elbow') };
+  });
+
+  expect(unknown.after).toEqual(unknown.before);
+  // A point it doesn't know is answered with the chest, so a game still has somewhere to aim.
+  expect(unknown.where).toEqual({ x: 120, y: 190, turn: 0 });
+});
+
+test('a game puts a bat in the player’s hands, and gives the player’s own things back', async ({
+  page,
+}) => {
+  await stand(page);
+
+  const held = await page.evaluate(async () => {
+    const bat = '<rect id="the-bat" x="-4" y="-90" width="8" height="114" fill="#d9a05b"/>';
+    window.figure.hold(bat);
+    window.figure.pose('bat', { over: 0 });
+    await new Promise((drawn) => requestAnimationFrame(drawn));
+    await new Promise((drawn) => requestAnimationFrame(drawn));
+    const left = window.figure.at('hand-left');
+    const right = window.figure.at('hand-right');
+    const shown = document.querySelectorAll('svg.jamma-figure #the-bat').length;
+    window.figure.hold(null);
+    return {
+      shown,
+      apart: Math.hypot(left.x - right.x, left.y - right.y),
+      gone: document.querySelectorAll('svg.jamma-figure #the-bat').length,
+    };
+  });
+
+  expect(held.shown).toBe(1);
+  // Both hands are on it, one just below the other.
+  expect(held.apart).toBeGreaterThan(5);
+  expect(held.apart).toBeLessThan(20);
+  expect(held.gone).toBe(0);
+});
+
+test('a game dresses a figure for itself, and the player’s own clothes come back', async ({
+  page,
+}) => {
+  await stand(page);
+  const drawn = page.locator('svg.jamma-figure');
+  const plain = await drawn.innerHTML();
+  expect(plain).not.toContain('#12ab34');
+
+  await page.evaluate(() => {
+    window.figure.wear({
+      top: { item: 'top.jersey', color: '#12ab34' },
+      head: { item: 'head.cap' },
+    });
+  });
+  expect(await drawn.innerHTML()).toContain('#12ab34');
+  // It is still the same element the game put on its page.
+  expect(await page.evaluate(() => window.figure.element.isConnected)).toBe(true);
+
+  await page.evaluate(() => window.figure.wear(null));
+  expect(await drawn.innerHTML()).not.toContain('#12ab34');
+});
+
+test('on a device set to reduce motion, a move is one pose for as long as the move lasts', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await stand(page);
+
+  const still = await page.evaluate(async () => {
+    const began = performance.now();
+    const heights = new Set<number>();
+    let over = false;
+    const jumped = window.figure.play('jump').then(() => {
+      over = true;
+    });
+    while (!over && performance.now() - began < 600) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+      if (!over) heights.add(Math.round(window.figure.at('head').y));
+    }
+    await jumped;
+    await new Promise((drawn) => requestAnimationFrame(drawn));
+    return {
+      heights: [...heights],
+      took: performance.now() - began,
+      after: window.figure.at('head').y,
+    };
+  });
+
+  // One pose, up in the air, and no glide to it or from it.
+  expect(still.heights).toHaveLength(1);
+  expect(still.heights[0]).toBeLessThan(98 - 30);
+  expect(still.took).toBeGreaterThan(700);
+  expect(still.after).toBeCloseTo(98, 0);
+});
+
+test('a figure that is stopped stays where it is', async ({ page }) => {
+  await stand(page);
+
+  const stopped = await page.evaluate(async () => {
+    void window.figure.play('walk');
+    await new Promise((later) => setTimeout(later, 300));
+    window.figure.stop();
+    const at = window.figure.at('foot-left');
+    await new Promise((later) => setTimeout(later, 300));
+    await window.figure.play('jump');
+    return { at, later: window.figure.at('foot-left') };
+  });
+
+  expect(stopped.later).toEqual(stopped.at);
+  await nextFrame(page);
+});

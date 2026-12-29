@@ -1,8 +1,9 @@
 import type { Art } from '../item';
 import { dot, filled, star, stroke } from '../shapes';
 
+// An open eye. A figure that moves blinks the ones marked this way.
 const eye = (cx: number) =>
-  `<ellipse cx="${cx}" cy="104" rx="7" ry="9" fill="{line}"/>${dot(cx + 2.5, 100.5, 2.6, '#ffffff')}`;
+  `<g class="jamma-eye"><ellipse cx="${cx}" cy="104" rx="7" ry="9" fill="{line}"/>${dot(cx + 2.5, 100.5, 2.6, '#ffffff')}</g>`;
 const eyes = eye(98) + eye(142);
 const cheeks = dot(82, 123, 9, '#ff6b6b', 0.35) + dot(158, 123, 9, '#ff6b6b', 0.35);
 const smile = stroke('M106 127 Q120 140 134 127', '{line}', 4);
