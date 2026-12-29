@@ -44,15 +44,25 @@ export const USUAL: Style = { slot: 'three-quarter', stance: 'classic', windup: 
  * What a move is told when it is asked for a pose: the figure's style, the hand it throws
  * with, and the side of the picture the ball is to, for a move that goes after one.
  */
-export type Doing = Style & { hand?: 'left' | 'right'; to?: 'left' | 'right' };
+export type Doing = Style & {
+  hand?: 'left' | 'right';
+  /** Whether the pose will be turned round before it is shown, as it is for half of all figures. */
+  mirrored?: boolean;
+  to?: 'left' | 'right';
+};
 
 export type Move = {
   /** How long it takes, once through, in milliseconds. */
   lasts: number | ((style: Style) => number);
   /** Whether it keeps going, like a walk, or plays once, like a jump. */
   loops: boolean;
-  /** One-sided, so it is turned round for a left hand. */
+  /**
+   * One-sided: drawn with the throwing hand on the right of the picture, and turned round for
+   * a figure whose throwing hand is on the left of it.
+   */
   handed?: boolean;
+  /** Done with the hand that isn't holding anything: drawn with the one on the left of the picture. */
+  free?: boolean;
   /** How far through it the pose is that says what the move is, for a device that reduces motion. */
   shows: number;
   /** How long the ease into it takes, in milliseconds, unless the game says. */
@@ -359,7 +369,7 @@ const cheer: Move = {
 const hello: Move = {
   lasts: 1700,
   loops: false,
-  handed: true,
+  free: true,
   shows: 0.5,
   at: (t) => {
     const up = t < 0.2 ? springy(t / 0.2) : t > 0.82 ? 1 - smooth((t - 0.82) / 0.18) : 1;
@@ -686,15 +696,17 @@ const bat: Move = {
   },
 };
 
-// The bat goes back, then all the way round in front of the body and out past the other
-// shoulder. As it comes through it points at whoever is looking, so it is drawn short.
+// A long swing. The bat goes back, then the hands go out over the plate until the arms are
+// nearly straight, with the bat on past them, and it comes all the way round in front of the
+// body at arm's length and out past the other shoulder. As it comes through the middle it
+// points at whoever is looking, so it is drawn short.
 const swung = (stance: StanceName) =>
   keyed([
     [0, stood(stance)],
     [
       0.24,
       batting([150, 180], 66, {
-        yaw: 0.7,
+        yaw: 0.72,
         bow: 0.1,
         crouch: 0.28,
         torso: 7,
@@ -709,30 +721,30 @@ const swung = (stance: StanceName) =>
       settling,
     ],
     [
-      0.36,
-      batting([146, 186], 98, {
-        yaw: 0.45,
-        bow: 0.14,
+      0.37,
+      batting([172, 194], 104, {
+        yaw: 0.66,
+        bow: 0.16,
         crouch: 0.32,
-        torso: 3,
-        pelvis: -5,
-        x: 0,
-        head: -2,
+        torso: 4,
+        pelvis: -3,
+        x: 3,
+        head: -3,
         hipL: 14,
         hipR: 6,
       }),
       gathering,
     ],
     [
-      0.43,
-      batting([124, 198], 178, {
-        yaw: 0.1,
-        bow: 0.2,
+      0.44,
+      batting([130, 205], 178, {
+        yaw: 0.2,
+        bow: 0.22,
         crouch: 0.32,
-        torso: -5,
-        pelvis: -8,
-        x: -5,
-        head: 3,
+        torso: -3,
+        pelvis: -7,
+        x: -3,
+        head: 2,
         hipL: 14,
         heldLong: 0.5,
         wide: 1.03,
@@ -740,12 +752,12 @@ const swung = (stance: StanceName) =>
       steady,
     ],
     [
-      0.5,
-      batting([106, 196], 262, {
-        yaw: -0.25,
+      0.51,
+      batting([88, 196], 262, {
+        yaw: -0.3,
         bow: 0.2,
         crouch: 0.28,
-        torso: -11,
+        torso: -10,
         pelvis: -8,
         x: -8,
         head: 6,
@@ -757,9 +769,9 @@ const swung = (stance: StanceName) =>
       steady,
     ],
     [
-      0.63,
-      batting([100, 186], 304, {
-        yaw: -0.5,
+      0.64,
+      batting([86, 184], 304, {
+        yaw: -0.55,
         bow: 0.12,
         crouch: 0.22,
         torso: -12,
@@ -774,8 +786,8 @@ const swung = (stance: StanceName) =>
     ],
     [
       1,
-      batting([102, 188], 292, {
-        yaw: -0.45,
+      batting([90, 186], 292, {
+        yaw: -0.5,
         bow: 0.06,
         crouch: 0.18,
         torso: -9,
@@ -1289,12 +1301,12 @@ const caughtHigh: Move = {
 
 // Which side of the body a ball is to, for the figure that goes after it: -1 for the glove's
 // own side, 1 for the other, where the glove has to come across, and 0 for straight ahead.
-// A move is drawn for a right-hander, whose glove is on the left of the picture, and turned
-// round for a left-hander, so the side is worked out before it is turned.
-const across = ({ to, hand }: Doing): -1 | 0 | 1 => {
+// A move is drawn with the glove on the left of the picture, and turned round for a figure
+// whose glove is on the right of it, so the side is worked out before it is turned.
+const across = ({ to, mirrored }: Doing): -1 | 0 | 1 => {
   if (!to) return 0;
   const left = to === 'left';
-  return left === (hand !== 'left') ? -1 : 1;
+  return left === !mirrored ? -1 : 1;
 };
 
 // A ball along the ground: right down over it, the glove to the grass, and up.

@@ -80,8 +80,12 @@ export function poseFrom(sent: unknown): Pose {
 }
 
 export class Motion {
-  /** The hand that bats, throws and holds things. It stays as it was last said. */
+  /** The hand that bats and throws: the player's own left or right. It stays as last said. */
   hand: Hand = 'right';
+  /** Whether the figure has its back to whoever is looking, which swaps its sides over. */
+  away = false;
+  /** Whether a game has put something in its hand. */
+  carrying = false;
   /** How this figure stands at the plate, winds up and throws. It stays as last said, too. */
   style: Style = USUAL;
   /** The side of the picture the figure is turned to face, if it isn't facing out of it. */
@@ -142,7 +146,6 @@ export class Motion {
         move,
         style: {
           ...this.style,
-          hand: this.hand,
           ...(how?.to === 'left' || how?.to === 'right' ? { to: how.to } : {}),
         },
         lasts: lastsOf(move, this.style),
@@ -198,10 +201,24 @@ export class Motion {
     return pose;
   }
 
-  // A move as the figure does it with its own hand.
+  /**
+   * The side of the picture the throwing hand is on. A figure that faces you has its right
+   * hand on the left of the picture, as a person does. Seen from behind it is on the right.
+   */
+  get lead(): Hand {
+    return (this.hand === 'right') === this.away ? 'right' : 'left';
+  }
+
+  // A move as this figure does it. One drawn one-sided is drawn with the throwing hand on the
+  // right of the picture, and turned round for a figure whose throwing hand is on the left.
+  // One done with the free hand is drawn with the hand on the left of the picture, which is
+  // free unless a game has put something in it.
   private based(move: Move, share: number, style: Doing): Pose {
-    const pose = move.at(share, style);
-    return move.handed && this.hand === 'left' ? flipped(pose) : pose;
+    const mirrored = this.lead === 'left';
+    const pose = move.at(share, { ...style, hand: this.hand, mirrored });
+    if (move.handed) return mirrored ? flipped(pose) : pose;
+    if (move.free) return this.carrying && mirrored ? flipped(pose) : pose;
+    return pose;
   }
 
   // The same, turned as far to the side as the figure has got. A walk has a way of its own

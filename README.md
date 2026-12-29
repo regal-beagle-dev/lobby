@@ -152,9 +152,12 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     turned or a knee is lifted, and where that puts each part of the body. For a limb, more
     is further out from the middle on either side, so the same numbers left and right make a
     symmetrical pose.
-  - `jamma/avatar/moves.ts` is the moves: each is a pose for every moment of it. They are
-    written for the right hand, the one on the right of the picture, and turned round for
-    `hand: 'left'`, which then stays the figure's hand until a game says otherwise.
+  - `jamma/avatar/moves.ts` is the moves: each is a pose for every moment of it. A
+    one-sided move is drawn with the throwing hand on the right of the picture, and turned
+    round for a figure whose throwing hand is on the left of it. `hand` is the player's own
+    left or right, so a right-hander who faces you has the ball on the left of the picture
+    and the glove on the right, and seen from behind it is the other way round. What a
+    player holds of their own stays where their picture has it.
   - `jamma/avatar/motion.ts` plays them. It eases into a move from whatever the figure was
     doing, and keeps `play`'s promise when the move ends or another takes its place. It is
     told the time, so its tests need no clock. `jamma/figure.ts` is the part on the page.

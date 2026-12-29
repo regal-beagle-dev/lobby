@@ -253,7 +253,7 @@ test('a wave is with the hand that isn’t holding anything', () => {
 
   expect(pointOf(waving, 'hand-left').y).toBeLessThan(170);
   expect(pointOf(waving, 'hand-right').y).toBeGreaterThan(210);
-  expect(moveCalled('wave')?.handed).toBe(true);
+  expect(moveCalled('wave')?.free).toBe(true);
 });
 
 test('each move says which pose tells what it is, for a device that reduces motion', () => {

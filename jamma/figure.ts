@@ -214,7 +214,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let long = false;
   let gloved: { color: unknown; web: Web } | undefined;
   // Which hand the glove was last put on the other one of.
-  let dressedFor = motion.hand;
+  let dressedFor = motion.lead;
   let nodes: Node[] = [];
   let trunk: Element | undefined;
   // What a turning head carries round: the things on its face, its hair and hat, its ears,
@@ -276,10 +276,10 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       held.mover.append(thing);
       nodes.push(held, group('fist', 'other-hand', fist), group('fist', 'hand', fist));
     }
-    dressedFor = motion.hand;
+    dressedFor = motion.lead;
     if (gloved) {
       // The glove goes on the hand that doesn't throw, drawn the other way round for it.
-      const left = motion.hand !== 'left';
+      const left = motion.lead === 'right';
       const art = inColor(glove(gloved.web), gloved.color, LEATHER);
       nodes.push(
         group(
@@ -397,13 +397,16 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     if (stopped) return false;
     const pose = motion.at(now);
     // A figure that changes hands puts its glove on the other one.
-    if (gloved && motion.hand !== dressedFor) dress();
+    if (gloved && motion.lead !== dressedFor) dress();
     const still = reducesMotion();
     const leant = still ? 0 : lean.behind(pose.turn + pose.pelvis + pose.torso, now);
     const slid = still ? 0 : slide.behind(pose.x, now);
     const nod = within(leant * 0.4 + slid * 0.5, 6);
     const drawn = nod === 0 ? pose : { ...pose, head: pose.head + nod };
-    stood = stance(drawn, motion.hand, long, build, bent);
+    // Something of the game's is in the throwing hand. The player's own is where their
+    // picture has it, in the hand on the right.
+    const holds = thing ? motion.lead : 'right';
+    stood = stance(drawn, holds, long, build, bent);
     // An elbow that has to go over to the other side swings there, and doesn't jump.
     const passed = Math.max(0, Math.min(50, now - bentAt));
     bentAt = now;
@@ -427,7 +430,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       for (const { node } of sorted) element.append(node.element);
     }
 
-    const left = motion.hand === 'left';
+    const left = holds === 'left';
     const hand = left ? JOINTS.handL : JOINTS.handR;
     const other = left ? JOINTS.handR : JOINTS.handL;
     const holding: Part = left ? 'armL.lower' : 'armR.lower';
@@ -442,7 +445,17 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       else if (node.on === 'hand')
         place = after(stood.parts[holding], [1, 0, 0, 1, hand.x, hand.y]);
       else if (node.on === 'glove') {
-        place = after(stood.parts[helping], [1, 0, 0, 1, other.x, other.y]);
+        // The glove is on the hand that doesn't throw, whatever else is being held.
+        const onLeft = motion.lead === 'right';
+        const wrist = onLeft ? JOINTS.handL : JOINTS.handR;
+        place = after(stood.parts[onLeft ? 'armL.lower' : 'armR.lower'], [
+          1,
+          0,
+          0,
+          1,
+          wrist.x,
+          wrist.y,
+        ]);
       } else if (node.on === 'other-hand') {
         place = after(stood.parts[helping], [1, 0, 0, 1, other.x, other.y]);
         const shown = drawn.grip > 0.5 ? '' : 'none';
@@ -512,7 +525,15 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       return motion.pose;
     },
     at(point) {
-      return pointOf(stood, (Object.hasOwn(POINTS, point) ? point : 'chest') as BodyPoint);
+      // The throwing hand and the glove hand are whichever side of the picture they are on.
+      const other = motion.lead === 'left' ? 'right' : 'left';
+      const named =
+        point === 'hand-throwing'
+          ? `hand-${motion.lead}`
+          : point === 'hand-glove'
+            ? `hand-${other}`
+            : point;
+      return pointOf(stood, (Object.hasOwn(POINTS, named) ? named : 'chest') as BodyPoint);
     },
     hold(held) {
       // One of this script's own things by name, or something of the game's own.
@@ -522,6 +543,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
         thing.innerHTML = own ? own.art : String(held);
       } else thing = held instanceof Element ? held : undefined;
       long = thing !== undefined && (own ? own.long : true);
+      motion.carrying = thing !== undefined;
       dress();
       redraw();
     },
@@ -543,6 +565,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       // Left and right are the front of the figure, turned to the side.
       motion.toward = way === 'left' || way === 'right' ? way : undefined;
       const next: Facing = way === 'away' ? 'away' : 'front';
+      motion.away = next === 'away';
       if (next !== facing) {
         facing = next;
         dress();
