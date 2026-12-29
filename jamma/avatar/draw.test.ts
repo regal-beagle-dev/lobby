@@ -316,5 +316,51 @@ test('a smaller body is the same drawing under a head the size it always is', ()
   // The body is drawn at four fifths, about the spot it stands on. The head is only moved.
   expect(small).toContain('<g transform="matrix(0.8 0 0 0.8 24 60)">');
   expect(small).toContain('<g transform="matrix(1 0 0 1 0 29.6)">');
-  expect(plain).not.toContain('<g transform');
+  expect(plain).not.toContain('<g transform="matrix(1 0 0 1');
+});
+
+test('everybody has a nose and eyes, and a mouth that sits under the nose', () => {
+  expect(plain).toContain('data-out="1"');
+  expect(plain.match(/class="jamma-eye"/g)).toHaveLength(2);
+  expect(plain).toContain(`<g transform="translate(0 4)"><path d="${SMILE}"`);
+  expect(plain).toBe(picture({ iris: { item: 'iris.round' }, nose: { item: 'nose.button' } }));
+});
+
+test('eyes are a shape and a color, and the usual ones are all dark as they always were', () => {
+  const eyes = (avatar: unknown) => dressed(avatar).eyes.left;
+
+  expect(eyes({})).toContain('fill="#1d2136" stroke="#1d2136"');
+  expect(eyes({ iris: { item: 'iris.round', color: '#2f6fb5' } })).toContain('fill="#2f6fb5"');
+  expect(eyes({ iris: { item: 'iris.almond' } })).not.toBe(eyes({}));
+  // The eyes are in the face, not a layer of their own, and a face with shut eyes hides them.
+  expect(dressed({}).layers.map((layer) => layer.slot)).not.toContain('iris');
+  expect(picture({ face: { item: 'face.laugh' } })).not.toContain('jamma-eye');
+  expect(picture({ face: { item: 'face.wink' } }).match(/class="jamma-eye"/g)).toHaveLength(1);
+});
+
+test('the other eye is the mirror image of the first, so lashes point outward on both', () => {
+  const { left, right } = dressed({ iris: { item: 'iris.lashes' } }).eyes;
+
+  expect(left).toContain('data-at="98"');
+  expect(right).toContain('data-at="142"');
+  expect(right).toContain('matrix(-1 0 0 1 240 0)');
+});
+
+test('a nose is the player’s own skin, whatever color that is', () => {
+  const drawn = picture({
+    body: { item: 'body.round', color: '#4a2c1a' },
+    nose: { item: 'nose.round' },
+  });
+
+  expect(drawn).toContain('<ellipse cx="120" cy="116" rx="6.5" ry="5.2" fill="#4a2c1a"/>');
+});
+
+test('everything on the face says where it is, so a head that turns can carry it round', () => {
+  const drawn = picture({ beard: { item: 'beard.full' }, eyes: { item: 'eyes.shades' } });
+  const places = [...drawn.matchAll(/class="jamma-on-face" data-at="(\d+)"/g)].map(
+    (found) => found[1],
+  );
+
+  expect(places).toEqual(expect.arrayContaining(['98', '142', '82', '158', '120']));
+  expect(places.filter((place) => place === '120').length).toBeGreaterThanOrEqual(4);
 });

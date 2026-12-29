@@ -10,16 +10,19 @@
 import { isColor, turned } from './colors';
 import type { Item } from './item';
 import { itemCalled, slotOf } from './items';
+import { onFace, underNose } from './items/face';
 import { FACES } from './moods';
 import type { Mood } from './moves';
 import { REST, stance, written } from './pose';
 import { BRIM, HEIGHT, HOME, LIMBS, LINE, type Part, SLOTS, type Slot, WIDTH } from './rig';
-import { filled } from './shapes';
+import { filled, mirrored } from './shapes';
 
 /** Nobody is drawn with no body, no face or no clothes: these stand in for a slot left empty. */
 export const PLAIN: Partial<Record<Slot, string>> = {
   body: 'body.round',
   face: 'face.smile',
+  iris: 'iris.round',
+  nose: 'nose.button',
   top: 'top.tee',
   bottom: 'bottom.shorts',
 };
@@ -57,7 +60,25 @@ export type Dressed = {
   skin: string;
   /** How big the body is under the head, as a share of the tallest. */
   build: number;
+  /** The player's own eyes, for a face that is put on over theirs. */
+  eyes: Eyes;
 };
+
+/** The player's two eyes, drawn and ready to go in a face. */
+export type Eyes = { left: string; right: string };
+const withEyes = (art: string, eyes: Eyes) =>
+  art.replaceAll('{eyeL}', eyes.left).replaceAll('{eyeR}', eyes.right);
+
+// A nose, a beard and glasses each say where on the face they are, as a face's own parts do,
+// so a head that turns carries them round. A beard sits under the nose, with the mouth.
+const onTheFace = (slot: Slot, art: string) =>
+  slot === 'nose'
+    ? onFace(120, art, true)
+    : slot === 'beard'
+      ? onFace(120, underNose(art))
+      : slot === 'eyes'
+        ? onFace(120, art)
+        : art;
 
 // From behind, a head of hair covers everything its fringe leaves open at the front.
 const BACK_OF_HAIR = filled(
@@ -65,7 +86,7 @@ const BACK_OF_HAIR = filled(
   '{tint}',
 );
 // What there is to see of a face from behind.
-const FACE_SLOTS: readonly Slot[] = ['face', 'beard', 'eyes'];
+const FACE_SLOTS: readonly Slot[] = ['face', 'iris', 'nose', 'beard', 'eyes'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -86,6 +107,7 @@ const painted = (art: string, tint: string, skin: string) =>
     .replaceAll('{tint}', tint)
     .replaceAll('{shade}', turned(tint, -0.25))
     .replaceAll('{light}', turned(tint, 0.35))
+    .replaceAll('{skindark}', turned(skin, -0.24))
     .replaceAll('{skin}', skin)
     .replaceAll('{line}', LINE);
 
@@ -125,11 +147,20 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     order.splice(order.indexOf('bottom') + 1, 0, 'feet');
   }
 
+  // The player's own eyes, which a face with open eyes shows: one, and its mirror image.
+  const iris = worn.get('iris');
+  const eye = iris ? painted(iris.item.front, iris.tint, skin) : '';
+  const eyes: Eyes = {
+    left: onFace(98, `<g class="jamma-eye">${eye}</g>`),
+    right: onFace(142, `<g class="jamma-eye">${mirrored(eye)}</g>`),
+  };
+
   const layers: Layer[] = [];
   const add = (group: Group, part: Part, slot: Slot, art: string | undefined) => {
     const found = worn.get(slot);
-    if (!found || !art) return;
-    const drawn = painted(art, found.tint, skin);
+    // The eyes are drawn by the face that shows them, not as a layer of their own.
+    if (!found || !art || slot === 'iris') return;
+    const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin), eyes));
     layers.push({
       group,
       part,
@@ -174,11 +205,13 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     layers,
     skin,
     build: worn.get('body')?.item.build ?? 1,
+    eyes,
   };
 }
 
-/** A face for a feeling, in place of the player's own for a moment. */
-export const moodFace = (mood: Mood, skin: string): string => painted(FACES[mood], LINE, skin);
+/** A face for a feeling, in place of the player's own for a moment, with the player's eyes. */
+export const moodFace = (mood: Mood, skin: string, eyes: Eyes): string =>
+  withEyes(painted(FACES[mood], LINE, skin), eyes);
 
 /** The whole picture, as the text of one `<svg>` element. */
 export function picture(avatar: unknown, { view, label, size, facing }: Drawing = {}): string {

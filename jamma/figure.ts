@@ -5,7 +5,7 @@
 // `avatar`. This file is the part that is on the page. What a pose is, and what each move
 // is, are in `avatar/pose.ts` and `avatar/moves.ts`.
 
-import { dressed, type Facing, type Group, moodFace } from './avatar/draw';
+import { dressed, type Eyes, type Facing, type Group, moodFace } from './avatar/draw';
 import { type How, Motion } from './avatar/motion';
 import { MOODS, MOVES, type Mood, STANCES, WINDUPS } from './avatar/moves';
 import {
@@ -175,6 +175,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let facing: Facing = 'front';
   let build = 1;
   let skin = LINE;
+  let eyes: Eyes = { left: '', right: '' };
   let asked: Mood | undefined;
   let felt: Mood | undefined;
   let thing: Element | undefined;
@@ -203,6 +204,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     const fresh = dressed({ ...mine, ...outfit }, facing);
     const { defs, layers } = fresh;
     skin = fresh.skin;
+    eyes = fresh.eyes;
     build = fresh.build;
     felt = undefined;
     // Art that is drawn together and moves together shares a group.
@@ -299,7 +301,12 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     const own = element.querySelector('.jamma-own');
     const other = element.querySelector('.jamma-felt');
     if (!own || !other) return;
-    if (mood) other.innerHTML = moodFace(mood, skin);
+    if (mood) {
+      other.innerHTML = moodFace(mood, skin, eyes);
+      for (const eye of other.querySelectorAll<SVGElement>('.jamma-eye')) {
+        eye.style.animationDelay = `${blinks}s`;
+      }
+    }
     own.setAttribute('opacity', mood ? '0' : '1');
     other.setAttribute('opacity', mood ? '1' : '0');
   }

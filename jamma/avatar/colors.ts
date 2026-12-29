@@ -45,6 +45,18 @@ export const HAIR = [
   '#37b877',
 ];
 
+/** Eye colors: the darkest is how every eye used to be drawn. */
+export const EYES = [
+  '#1d2136',
+  '#4a2f1b',
+  '#8a5a2b',
+  '#2f6fb5',
+  '#5aa9e6',
+  '#2f8f5b',
+  '#7a8794',
+  '#7a5cff',
+];
+
 export const BRIGHT = [
   '#d62828',
   '#f77f00',

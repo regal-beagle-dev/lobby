@@ -3,7 +3,7 @@
 // The contract: an avatar is one item in a slot, and a color where the player chose one. A
 // change replaces the whole avatar, so each function here gives back a whole new one.
 
-import { BRIGHT, HAIR, SKIN } from '../jamma/avatar/colors';
+import { BRIGHT, EYES, HAIR, SKIN } from '../jamma/avatar/colors';
 import { PLAIN } from '../jamma/avatar/draw';
 import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn, slotOf } from '../jamma/avatar/items';
@@ -20,6 +20,8 @@ export const RACKS = [
   { slot: 'body', name: 'Body', view: VIEWS.body },
   { slot: 'hair', name: 'Hair', view: VIEWS.hair },
   { slot: 'face', name: 'Face', view: VIEWS.face },
+  { slot: 'iris', name: 'Eyes', view: VIEWS.iris },
+  { slot: 'nose', name: 'Nose', view: VIEWS.nose },
   { slot: 'beard', name: 'Beard', view: VIEWS.beard },
   { slot: 'top', name: 'Top', view: VIEWS.top },
   { slot: 'bottom', name: 'Bottom', view: VIEWS.bottom },
@@ -41,7 +43,13 @@ export const comesOff = (slot: Slot): boolean => PLAIN[slot] === undefined;
 
 /** The colors a rack offers. Any other color can still be chosen. */
 export const colorsFor = (slot: Slot): readonly string[] =>
-  slot === 'body' ? SKIN : slot === 'hair' || slot === 'beard' ? HAIR : BRIGHT;
+  slot === 'body'
+    ? SKIN
+    : slot === 'hair' || slot === 'beard'
+      ? HAIR
+      : slot === 'iris'
+        ? EYES
+        : BRIGHT;
 
 /** Whether a player can wear it: it is free, or it is among what they have. */
 export const canWear = (item: Item, theirs: ReadonlySet<string>): boolean =>
