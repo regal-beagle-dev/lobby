@@ -29,6 +29,8 @@ export type How = {
   slot?: string;
   stance?: string;
   windup?: string;
+  /** What to do at a moment of the move, by the moment's name. */
+  when?: Record<string, unknown>;
 };
 
 type Playing = {
@@ -42,6 +44,9 @@ type Playing = {
   next: string | undefined;
   from: Pose;
   done: () => void;
+  when: Record<string, unknown>;
+  /** How far through it was, the last time anyone asked, counting every time round. */
+  reached: number;
 };
 
 const EASES = 160;
@@ -141,6 +146,8 @@ export class Motion {
         next: typeof how?.next === 'string' ? how.next : undefined,
         from: this.shown,
         done,
+        when: typeof how?.when === 'object' && how.when !== null ? how.when : {},
+        reached: -1,
       };
     });
   }
@@ -158,6 +165,7 @@ export class Motion {
     const since = Math.max(0, now - playing.started);
     const through = playing.lasts > 0 ? (since * playing.speed) / playing.lasts : 1;
     const ended = !playing.loops && through >= 1;
+    told(playing, Math.min(through, playing.loops ? through : 1));
     const still = this.still();
     const share = still
       ? ended
@@ -238,6 +246,30 @@ export class Motion {
   /** The pose it last made. */
   get pose(): Pose {
     return posed(this.shown);
+  }
+}
+
+// Tells the game about each moment of the move that has gone by since it was last asked. A
+// moment is told by the clock, not by what is drawn, so it comes at the same time on a
+// device that reduces motion.
+function told(playing: Playing, through: number): void {
+  const since = playing.reached;
+  playing.reached = through;
+  for (const [name, at] of Object.entries(playing.move.marks ?? {})) {
+    const what = playing.when[name];
+    if (typeof what !== 'function') continue;
+    for (const share of typeof at === 'number' ? [at] : at) {
+      // Every time round a move that keeps going, the moment comes again.
+      // After a long time away, only the last time or two is told.
+      const first = Math.max(0, Math.ceil(since - share + 1e-9), Math.floor(through - share) - 1);
+      for (let round = first; round + share <= through; round += 1) {
+        try {
+          what();
+        } catch {
+          // What a game does at a moment is its own affair. The figure plays on.
+        }
+      }
+    }
   }
 }
 

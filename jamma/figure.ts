@@ -5,7 +5,7 @@
 // `avatar`. This file is the part that is on the page. What a pose is, and what each move
 // is, are in `avatar/pose.ts` and `avatar/moves.ts`.
 
-import { dressed, type Eyes, type Facing, type Group, moodFace } from './avatar/draw';
+import { dressed, type Eyes, type Facing, type Group, inColor, moodFace } from './avatar/draw';
 import { type How, Motion } from './avatar/motion';
 import { MOODS, MOVES, type Mood, STANCES, WINDUPS } from './avatar/moves';
 import {
@@ -15,6 +15,7 @@ import {
   type BodyPoint,
   bentToward,
   type Matrix,
+  moved,
   POINTS,
   type Pose,
   pointOf,
@@ -23,6 +24,7 @@ import {
   written,
 } from './avatar/pose';
 import { HEIGHT, JOINTS, LINE, type Part, WIDTH } from './avatar/rig';
+import { GLOVE, LEATHER, THINGS, thingCalled } from './avatar/things';
 
 export type Figure = {
   /** The element to put on the page. The game places it and sizes it. */
@@ -34,6 +36,7 @@ export type Figure = {
   wear(outfit: unknown): void;
   facing(way: string): void;
   mood(mood: string | null): void;
+  glove(on: unknown): void;
   stop(): void;
 };
 
@@ -42,6 +45,8 @@ export const moves: readonly string[] = Object.freeze(Object.keys(MOVES));
 export const stances: readonly string[] = Object.freeze([...STANCES]);
 export const windups: readonly string[] = Object.freeze([...WINDUPS]);
 export const moods: readonly string[] = Object.freeze([...MOODS]);
+/** The things of its own a figure can be handed, by name. */
+export const things: readonly string[] = Object.freeze(Object.keys(THINGS));
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -61,7 +66,7 @@ const STYLE = `
 // head too, and a held thing behind the head, when the pose says so. A body turned to the
 // side has a near arm and leg, in front, and a far arm and leg, behind. Seen from behind,
 // the arms stay behind the trunk, which hides what the hands do in front of the chest.
-const order = (group: Group | 'fist', pose: Pose, away: boolean): number => {
+const order = (group: Group | 'fist' | 'gloveL' | 'gloveR', pose: Pose, away: boolean): number => {
   // Which side is nearer whoever is looking: the left of the picture, the right, or neither.
   const facing = pose.yaw > 0.2 ? 1 : pose.yaw < -0.2 ? -1 : 0;
   const near = facing === 0 ? '' : facing > 0 !== away ? 'L' : 'R';
@@ -83,12 +88,17 @@ const order = (group: Group | 'fist', pose: Pose, away: boolean): number => {
       return arm('L', pose.armLOver, 3);
     case 'armR':
       return arm('R', pose.armROver, 4);
+    // A glove is on its arm, just in front of it.
+    case 'gloveL':
+      return arm('L', pose.armLOver, 3) + 0.45;
+    case 'gloveR':
+      return arm('R', pose.armROver, 4) + 0.45;
     case 'trunk':
       return 5;
     case 'held':
-      return !away && pose.heldBack > 0.5 ? 8 : 12;
+      return pose.heldBack > 0.5 ? 8 : 12;
     case 'fist':
-      return !away && pose.heldBack > 0.5 ? 9 : 13;
+      return pose.heldBack > 0.5 ? 9 : 13;
     case 'head':
       return 10;
   }
@@ -99,9 +109,9 @@ type Node = {
   element: Element;
   /** What is moved: the same, unless the element is a window that the art moves behind. */
   mover: Element;
-  group: Group | 'fist';
+  group: Group | 'fist' | 'gloveL' | 'gloveR';
   /** Where it gets its place from: a part of the body, or the hand that holds things. */
-  on: Part | 'held' | 'thing' | 'hand' | 'other-hand';
+  on: Part | 'held' | 'thing' | 'hand' | 'other-hand' | 'glove';
   set: string;
 };
 
@@ -134,6 +144,10 @@ class Follow {
   }
 }
 
+// How near to straight up something long is held before it counts as over the head: about
+// where it would start to cross the face. In radians.
+const OVER_THE_HEAD = (38 * Math.PI) / 180;
+
 // How long an elbow takes to swing half way over to the other side, in milliseconds.
 const BENDS_OVER = 70;
 
@@ -156,6 +170,7 @@ function keepDrawing(draw: (now: number) => boolean): void {
 }
 
 const within = (value: number, most: number) => Math.max(-most, Math.min(most, value));
+const chain3 = (a: Matrix, b: Matrix, c: Matrix): Matrix => after(a, after(b, c));
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -193,6 +208,11 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let asked: Mood | undefined;
   let felt: Mood | undefined;
   let thing: Element | undefined;
+  // Whether what is held is long enough for both hands, and the glove's color if one is on.
+  let long = false;
+  let gloved: string | undefined;
+  // Which hand the glove was last put on the other one of.
+  let dressedFor = motion.hand;
   let nodes: Node[] = [];
   let trunk: Element | undefined;
   // What a turning head carries round: the things on its face, its hair and hat, its ears,
@@ -211,7 +231,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let bentAt = 0;
   let stopped = false;
 
-  const group = (name: Group | 'fist', on: Node['on'], art: string): Node => {
+  const group = (name: Node['group'], on: Node['on'], art: string): Node => {
     const g = document.createElementNS(SVG, 'g');
     // The art is this script's own. Nothing a player wrote is in it but a checked color.
     g.innerHTML = art;
@@ -253,6 +273,19 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       const held = group('held', 'thing', '');
       held.mover.append(thing);
       nodes.push(held, group('fist', 'other-hand', fist), group('fist', 'hand', fist));
+    }
+    dressedFor = motion.hand;
+    if (gloved) {
+      // The glove goes on the hand that doesn't throw, drawn the other way round for it.
+      const left = motion.hand !== 'left';
+      const art = inColor(GLOVE, gloved, LEATHER);
+      nodes.push(
+        group(
+          left ? 'gloveL' : 'gloveR',
+          'glove',
+          left ? art : `<g transform="scale(-1 1)">${art}</g>`,
+        ),
+      );
     }
     const holder = document.createElementNS(SVG, 'defs');
     holder.innerHTML =
@@ -361,12 +394,14 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   function draw(now: number): boolean {
     if (stopped) return false;
     const pose = motion.at(now);
+    // A figure that changes hands puts its glove on the other one.
+    if (gloved && motion.hand !== dressedFor) dress();
     const still = reducesMotion();
     const leant = still ? 0 : lean.behind(pose.turn + pose.pelvis + pose.torso, now);
     const slid = still ? 0 : slide.behind(pose.x, now);
     const nod = within(leant * 0.4 + slid * 0.5, 6);
     const drawn = nod === 0 ? pose : { ...pose, head: pose.head + nod };
-    stood = stance(drawn, motion.hand, thing !== undefined, build, bent);
+    stood = stance(drawn, motion.hand, long, build, bent);
     // An elbow that has to go over to the other side swings there, and doesn't jump.
     const passed = Math.max(0, Math.min(50, now - bentAt));
     bentAt = now;
@@ -375,7 +410,13 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     feel(motion.mood ?? asked);
     look(drawn.look);
 
-    const ranks = nodes.map((node) => order(node.group, drawn, facing === 'away'));
+    // Something long that is held up and over, such as a bat on its way back to the shoulder,
+    // goes round behind the head, not across the face.
+    const grip = moved(stood.thing, { x: 0, y: 0 });
+    const tip = moved(stood.thing, { x: 0, y: -60 });
+    const upright = Math.abs(Math.atan2(tip.x - grip.x, grip.y - tip.y)) < OVER_THE_HEAD;
+    const layered = long && upright ? { ...drawn, heldBack: 1 } : drawn;
+    const ranks = nodes.map((node) => order(node.group, layered, facing === 'away'));
     const key = ranks.join();
     if (key !== ordered) {
       ordered = key;
@@ -391,13 +432,16 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     const helping: Part = left ? 'armR.lower' : 'armL.lower';
     // Hair hangs, so it swings the other way from a head that is carried along.
     const sway = within(leant * 0.7 - slid * 0.9, 9);
+    const toes: Part | '' = drawn.yaw > 0.6 ? 'legL.lower' : drawn.yaw < -0.6 ? 'legR.lower' : '';
     for (const node of nodes) {
       let place: Matrix;
       if (node.on === 'held') place = stood.held;
       else if (node.on === 'thing') place = stood.thing;
       else if (node.on === 'hand')
         place = after(stood.parts[holding], [1, 0, 0, 1, hand.x, hand.y]);
-      else if (node.on === 'other-hand') {
+      else if (node.on === 'glove') {
+        place = after(stood.parts[helping], [1, 0, 0, 1, other.x, other.y]);
+      } else if (node.on === 'other-hand') {
         place = after(stood.parts[helping], [1, 0, 0, 1, other.x, other.y]);
         const shown = drawn.grip > 0.5 ? '' : 'none';
         if (node.element.getAttribute('display') !== shown) {
@@ -405,7 +449,13 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
           else node.element.removeAttribute('display');
         }
       } else if (node.group === 'back' && node.on === 'head') {
-        place = after(stood.parts.head, about({ x: 120, y: 64 }, sway));
+        // Hair that hangs behind goes to the back of a head that has turned to the side.
+        const behind = facing === 'front' ? -Math.sin((drawn.look * Math.PI) / 2) * 18 : 0;
+        place = chain3(stood.parts.head, [1, 0, 0, 1, behind, 0], about({ x: 120, y: 64 }, sway));
+      } else if (node.on === toes) {
+        // Side on, both feet point the way the body faces: the near one is turned over.
+        const leg = toes === 'legL.lower' ? JOINTS.footL.x : JOINTS.footR.x;
+        place = after(stood.parts[node.on], [-1, 0, 0, 1, 2 * leg, 0]);
       } else place = stood.parts[node.on];
       const set = written(place);
       if (set !== node.set) {
@@ -463,10 +513,18 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       return pointOf(stood, (Object.hasOwn(POINTS, point) ? point : 'chest') as BodyPoint);
     },
     hold(held) {
-      if (typeof held === 'string') {
+      // One of this script's own things by name, or something of the game's own.
+      const own = thingCalled(held);
+      if (own || typeof held === 'string') {
         thing = document.createElementNS(SVG, 'g');
-        thing.innerHTML = held;
+        thing.innerHTML = own ? own.art : String(held);
       } else thing = held instanceof Element ? held : undefined;
+      long = thing !== undefined && (own ? own.long : true);
+      dress();
+      redraw();
+    },
+    glove(on) {
+      gloved = on === true ? LEATHER : typeof on === 'string' ? on : undefined;
       dress();
       redraw();
     },

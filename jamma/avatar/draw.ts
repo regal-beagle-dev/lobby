@@ -219,6 +219,10 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
   };
 }
 
+/** This script's own art in one color, such as a glove in a team's. */
+export const inColor = (art: string, color: unknown, otherwise: string): string =>
+  painted(art, isColor(color) ? color : otherwise, otherwise);
+
 /** A face for a feeling, in place of the player's own for a moment, with the player's eyes. */
 export const moodFace = (mood: Mood, skin: string, eyes: Eyes): string =>
   withEyes(painted(FACES[mood], LINE, skin), eyes);

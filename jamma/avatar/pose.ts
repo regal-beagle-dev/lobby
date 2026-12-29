@@ -20,6 +20,11 @@ const STANDING = {
   tall: 1,
   /** How far the knees are bent with both feet on the ground, from 0 to 1. */
   crouch: 0,
+  /**
+   * How far the body is bent over at the waist, toward whoever is looking, from 0 to 1. It
+   * brings the shoulders and the head down toward the hips, and so the hands toward the ground.
+   */
+  bow: 0,
   pelvis: 0,
   torso: 0,
   head: 0,
@@ -197,6 +202,8 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 // A thigh is this long, and a knee lifted all the way hides this share of it.
 const THIGH = JOINTS.kneeL.y - JOINTS.hipL.y;
 const LIFT = 0.86;
+// Bent right over, the trunk looks this much shorter.
+const BOWS = 0.55;
 
 // How far out from straight down an arm hangs at rest, in degrees.
 const SPLAY =
@@ -313,8 +320,12 @@ export function stance(
   // where the turn puts its joint.
   const side = clamp(pose.yaw, -1, 1) * 90 * RADIANS;
   const middle = ground.x;
-  const squeezed = scaled({ x: middle, y: 0 }, 0.6 + 0.4 * Math.cos(side), 1);
-  const brought = (joint: Point, share: number) => slide((middle - joint.x) * (1 - share), 0);
+  // Bent over, the trunk is drawn shorter, from the waist, and what hangs from it comes down.
+  const upright = 1 - BOWS * clamp(pose.bow);
+  const waist = JOINTS.waist.y;
+  const squeezed = scaled({ x: middle, y: waist }, 0.6 + 0.4 * Math.cos(side), upright);
+  const brought = (joint: Point, share: number) =>
+    slide((middle - joint.x) * (1 - share), (waist - joint.y) * (1 - upright));
   const shoulders = (side_: Side) => after(torso, brought(SIDES[side_].shoulder, Math.cos(side)));
   const hips = 0.25 + 0.75 * Math.cos(side);
 
@@ -391,7 +402,14 @@ export function stance(
   const placed = (m: Matrix) => after(root, m);
   return {
     parts: {
-      head: placed(chain(torso, about(JOINTS.neck, pose.head), scaled(JOINTS.neck, full, full))),
+      head: placed(
+        chain(
+          torso,
+          brought(JOINTS.neck, 0),
+          about(JOINTS.neck, pose.head),
+          scaled(JOINTS.neck, full, full),
+        ),
+      ),
       torso: placed(after(torso, squeezed)),
       pelvis: placed(after(pelvis, squeezed)),
       'armL.upper': placed(arms.L.upper),

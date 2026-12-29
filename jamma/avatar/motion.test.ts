@@ -291,15 +291,72 @@ test('a figure turned to the side does every move that way round, and a walk goe
 
   // A walk has a way of its own of going sideways: the legs swing past each other.
   void motion.play('walk', { over: 0 }, 1000);
-  const striding = motion.at(1000 + lasting('walk') * 0.25);
-  expect(striding).toEqual(move('walk').side?.(0.25, USUAL));
+  const striding = motion.at(1000 + lasting('walk') * 2);
+  expect(striding).toEqual(move('walk').side?.(0, USUAL));
   expect(striding.hipL).toBeGreaterThan(15);
   expect(striding.stepL).toBe(0);
 
   motion.toward = 'left';
-  expect(motion.at(1000 + lasting('walk') * 1.25)).toEqual(flipped(striding));
-  expect(motion.at(1000 + lasting('walk') * 1.25).yaw).toBeLessThan(-0.9);
+  expect(motion.at(1000 + lasting('walk') * 3)).toEqual(flipped(striding));
+  expect(motion.at(1000 + lasting('walk') * 3).yaw).toBeLessThan(-0.9);
 
   motion.toward = undefined;
-  expect(motion.at(1000 + lasting('walk') * 2.25)).toEqual(move('walk').at(0.25, USUAL));
+  expect(motion.at(1000 + lasting('walk') * 4.25)).toEqual(move('walk').at(0.25, USUAL));
+});
+
+test('a game is told the moments of a move as they pass, by name', () => {
+  const motion = new Motion();
+  const seen: string[] = [];
+  const when = {
+    release: () => seen.push('release'),
+    nonsense: () => seen.push('nonsense'),
+    step: 'not something to call',
+  };
+  void motion.play('pitch', { over: 0, when }, 0);
+
+  motion.at(lasting('pitch') * 0.44);
+  expect(seen).toEqual([]);
+  motion.at(lasting('pitch') * 0.46);
+  expect(seen).toEqual(['release']);
+  motion.at(lasting('pitch'));
+  expect(seen).toEqual(['release']);
+});
+
+test('a move that keeps going tells its moments every time round', () => {
+  const motion = new Motion();
+  let steps = 0;
+  void motion.play('walk', { over: 0, when: { step: () => (steps += 1) } }, 0);
+
+  motion.at(lasting('walk') * 0.4);
+  expect(steps).toBe(0);
+  motion.at(lasting('walk') * 0.6);
+  expect(steps).toBe(1);
+  motion.at(lasting('walk') * 1.1);
+  expect(steps).toBe(2);
+  motion.at(lasting('walk') * 2.6);
+  expect(steps).toBe(5);
+  // After a long time away, it is told about the last couple of steps, not every one it missed.
+  motion.at(lasting('walk') * 500.2);
+  expect(steps).toBeLessThanOrEqual(9);
+});
+
+test('a moment comes by the clock, so it is the same on a device that reduces motion', () => {
+  const motion = new Motion(() => true);
+  let left = 0;
+  void motion.play('throw', { when: { release: () => (left += 1) } }, 0);
+
+  motion.at(lasting('throw') * 0.3);
+  expect(left).toBe(0);
+  motion.at(lasting('throw') * 0.5);
+  expect(left).toBe(1);
+});
+
+test('what a game does at a moment can go wrong without stopping the figure', () => {
+  const motion = new Motion();
+  const boom = () => {
+    throw new Error('the game slipped');
+  };
+  void motion.play('jump', { over: 0, when: { land: boom } }, 0);
+
+  expect(motion.at(lasting('jump'))).toEqual(REST);
 });

@@ -308,3 +308,25 @@ test('a stance hands back how its reaching arms are bent, and only those', () =>
   const held = stance(posed({ reachR: 1, handRX: 140, handRY: 186, grip: 1 }), 'right', true);
   expect(Object.keys(held.bends).sort()).toEqual(['L', 'R']);
 });
+
+test('bending over brings the shoulders, the head and the hands down, and leaves the feet', () => {
+  const bent = stance(posed({ bow: 1 }));
+
+  expect(pointOf(bent, 'head').y).toBeGreaterThan(98 + 35);
+  expect(pointOf(bent, 'hand-left').y).toBeGreaterThan(JOINTS.handL.y + 25);
+  expect(pointOf(bent, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  // The trunk is drawn shorter, from the waist, and the head stays the size it is.
+  expect(bent.parts.torso[3]).toBeCloseTo(0.45, 6);
+  expect(bent.parts.head[3]).toBeCloseTo(1, 6);
+  // So a hand gets to a spot it couldn't reach standing up.
+  const low = { x: 104, y: 250 };
+  expect(
+    apart(pointOf(stance(posed({ reachL: 1, handLX: low.x, handLY: low.y })), 'hand-left'), low),
+  ).toBeGreaterThan(10);
+  expect(
+    apart(
+      pointOf(stance(posed({ bow: 0.9, reachL: 1, handLX: low.x, handLY: low.y })), 'hand-left'),
+      low,
+    ),
+  ).toBeLessThan(0.01);
+});

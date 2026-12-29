@@ -193,6 +193,20 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - How tall a player is, is their body: `body.small` and `body.medium` are the tallest
     body's drawing at four fifths and nine tenths, under a head that stays the size it is,
     so every hat and face still fits. A still picture is drawn the same way.
+  - A body bends over at the waist, by `bow` in the pose: the trunk is drawn shorter and the
+    shoulders, head and hands come down. A fielder waits bent over, a scoop gets the glove
+    to the grass, and a pitch ends bent right over the front leg.
+  - A figure has a bat and a ball of its own, `figure.hold('bat')`, drawn in
+    `jamma/avatar/things.ts`, so every game's bat is the same bat. `figure.glove(true)` puts
+    a glove on the hand that doesn't throw, in leather or a color. Catching is with the
+    glove hand: `catch` for a throw, `catch-high` for a fly ball, `scoop` for a grounder.
+  - A move has moments a game can hang something on, in `marks`: `release` in a pitch,
+    `contact` in a swing, `step` in a walk, `caught`, `land`. A game names what to do with
+    `how.when`. A moment comes by the clock, not by what is drawn, so it is the same on a
+    device that reduces motion.
+  - An arm that reaches for a spot stays bent the way it was until the other way is clearly
+    better, and then the elbow swings across. A test plays every move as a figure does and
+    fails if an elbow jumps.
   - A figure draws itself only while something is changing. A game that is finished with
     one calls `figure.stop()`.
   - A new move is an entry in `MOVES`. A test checks that every move is a whole pose at

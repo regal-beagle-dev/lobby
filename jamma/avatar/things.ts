@@ -1,0 +1,54 @@
+// The things of its own a figure can be handed, for a ball game: a bat, a ball, and a glove.
+//
+// The contract: a game can put something of its own in a figure's hand, drawn upright with
+// the grip at 0,0. These are drawn the same way, so every game's bat is the same bat.
+
+import { LINE } from './rig';
+
+const outlined = (d: string, fill: string, width = 4) =>
+  `<path d="${d}" fill="${fill}" stroke="${LINE}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+export type Thing = {
+  art: string;
+  /** Long enough for the other hand to take hold of too. */
+  long: boolean;
+};
+
+export const THINGS: Record<string, Thing> = {
+  bat: {
+    long: true,
+    art:
+      outlined(
+        'M-3.5 24 L-3.5 -20 Q-8 -60 -8 -88 Q-8 -100 0 -100 Q8 -100 8 -88 Q8 -60 3.5 -20 L3.5 24 Z',
+        '#d9a05b',
+      ) +
+      `<path d="M-4.5 -62 Q0 -58 4.5 -62" fill="none" stroke="#b5722f" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<ellipse cx="0" cy="25" rx="7" ry="3.5" fill="#b5722f" stroke="${LINE}" stroke-width="3"/>`,
+  },
+  // A little above the fist that holds it, so it shows.
+  ball: {
+    long: false,
+    art:
+      `<circle cx="1" cy="-13" r="8.5" fill="#ffffff" stroke="${LINE}" stroke-width="3"/>` +
+      `<path d="M-4 -18 Q0 -13 -4 -8 M6 -18 Q2 -13 6 -8" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linecap="round"/>`,
+  },
+};
+
+export const thingCalled = (name: unknown): Thing | undefined =>
+  typeof name === 'string' && Object.hasOwn(THINGS, name) ? THINGS[name] : undefined;
+
+/** What a glove is made of, unless a game gives it a team's color. */
+export const LEATHER = '#a9652c';
+
+/**
+ * A fielder's glove, drawn for the hand on the left of the picture with the hand at 0,0: a
+ * mitt that hangs past the wrist, a pocket, and the seams between its fingers. `{tint}` and
+ * `{shade}` are its color and a darker turn of it.
+ */
+export const GLOVE =
+  outlined(
+    'M-18 5 Q-21 -9 -10 -13 Q-4 -20 4 -13 Q14 -13 14 0 Q19 11 9 20 Q-2 28 -12 22 Q-19 16 -18 5 Z',
+    '{tint}',
+  ) +
+  `<path d="M-10 8 Q-3 1 5 8 Q6 16 -2 18 Q-10 17 -10 8 Z" fill="{shade}"/>` +
+  `<path d="M-9 -11 L-11 0 M3 -12 L6 1 M13 1 L8 6" fill="none" stroke="{shade}" stroke-width="2.5" stroke-linecap="round"/>`;
