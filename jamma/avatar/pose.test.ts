@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  bentToward,
   flipped,
   type Matrix,
   mix,
@@ -257,4 +258,53 @@ test('a pose turned round faces the other way', () => {
   const other = flipped(posed({ yaw: 0.8, look: 0.5, legLOver: 1 }));
 
   expect(other).toMatchObject({ yaw: -0.8, look: -0.5, legROver: 1, legLOver: 0 });
+});
+
+test('an arm stays bent the way it was, until the other way is clearly better', () => {
+  // Straight out from the shoulder along the line where both ways are as good as each other.
+  const spot = { x: JOINTS.shoulderR.x + 12, y: JOINTS.shoulderR.y + 12 };
+  const nudged = (by: number) => ({ x: spot.x + by, y: spot.y - by });
+  const fresh = (by: number) => reach('R', nudged(by)).wants;
+
+  // Worked out afresh each time, a nudge either way tips it over.
+  expect(fresh(2)).not.toBe(fresh(-2));
+  // Told how it was bent, it stays.
+  for (const was of [1, -1] as const) {
+    expect(reach('R', nudged(2), 0, undefined, 0, was).wants).toBe(was);
+    expect(reach('R', nudged(-2), 0, undefined, 0, was).wants).toBe(was);
+  }
+  // It still wants to go over when the other way is plainly the natural one.
+  expect(reach('R', { x: 118, y: 190 }, 0, undefined, 0, 1).wants).toBe(-1);
+  expect(reach('R', { x: 176, y: 140 }, 0, undefined, 0, -1).wants).toBe(1);
+});
+
+test('an elbow going over to the other side swings there a little at a time', () => {
+  const spot = { x: 176, y: 140 };
+  const elbowAt = (bent: number) => {
+    const { shoulder, elbow } = reach('R', spot, 0, undefined, 0, bent);
+    return moved(
+      stance(posed({ shoulderR: shoulder, elbowR: elbow })).parts['armR.upper'],
+      JOINTS.elbowR,
+    );
+  };
+  const steps = [-1, -0.5, 0, 0.5, 1].map(elbowAt);
+
+  for (const [index, at] of steps.entries()) {
+    const was = steps[index - 1];
+    if (was) expect(apart(at, was)).toBeLessThan(apart(steps[0] ?? at, steps[4] ?? at));
+  }
+  // What a figure hands back moves toward what was wanted, and no further.
+  expect(bentToward({ R: -1 }, { R: 1 }, 0.5)).toEqual({ R: -0.5 });
+  expect(bentToward({ R: 0.9 }, { R: 1 }, 0.5)).toEqual({ R: 1 });
+  // An arm that has only just started reaching is bent as wanted, and one that has stopped is forgotten.
+  expect(bentToward({}, { L: -1 }, 0.1)).toEqual({ L: -1 });
+  expect(bentToward({ L: -1, R: 1 }, { R: 1 }, 0.1)).toEqual({ R: 1 });
+});
+
+test('a stance hands back how its reaching arms are bent, and only those', () => {
+  expect(stance(REST).bends).toEqual({});
+  const reaching = stance(posed({ reachR: 1, handRX: 150, handRY: 190 }));
+  expect(Object.keys(reaching.bends)).toEqual(['R']);
+  const held = stance(posed({ reachR: 1, handRX: 140, handRY: 186, grip: 1 }), 'right', true);
+  expect(Object.keys(held.bends).sort()).toEqual(['L', 'R']);
 });

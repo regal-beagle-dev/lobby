@@ -11,7 +11,9 @@ import { MOODS, MOVES, type Mood, STANCES, WINDUPS } from './avatar/moves';
 import {
   about,
   after,
+  type Bends,
   type BodyPoint,
+  bentToward,
   type Matrix,
   POINTS,
   type Pose,
@@ -132,6 +134,9 @@ class Follow {
   }
 }
 
+// How long an elbow takes to swing half way over to the other side, in milliseconds.
+const BENDS_OVER = 70;
+
 const reducesMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -202,6 +207,8 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let looking = Number.NaN;
   let ordered = '';
   let stood: Stance = stance(motion.pose);
+  let bent: Bends = {};
+  let bentAt = 0;
   let stopped = false;
 
   const group = (name: Group | 'fist', on: Node['on'], art: string): Node => {
@@ -359,7 +366,12 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     const slid = still ? 0 : slide.behind(pose.x, now);
     const nod = within(leant * 0.4 + slid * 0.5, 6);
     const drawn = nod === 0 ? pose : { ...pose, head: pose.head + nod };
-    stood = stance(drawn, motion.hand, thing !== undefined, build);
+    stood = stance(drawn, motion.hand, thing !== undefined, build, bent);
+    // An elbow that has to go over to the other side swings there, and doesn't jump.
+    const passed = Math.max(0, Math.min(50, now - bentAt));
+    bentAt = now;
+    bent = bentToward(bent, stood.bends, still ? 2 : passed / BENDS_OVER);
+    const bending = (['L', 'R'] as const).some((side) => bent[side] !== stood.bends[side]);
     feel(motion.mood ?? asked);
     look(drawn.look);
 
@@ -402,7 +414,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       }
     }
     if (facing === 'away') trunk?.setAttribute('transform', written(stood.parts.torso));
-    return motion.busy || lean.moving || slide.moving;
+    return motion.busy || lean.moving || slide.moving || bending;
   }
 
   // Shows a feeling on the face, or the player's own face again.

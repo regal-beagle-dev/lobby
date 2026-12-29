@@ -173,6 +173,22 @@ export const moved = (m: Matrix, spot: Point): Point => ({
 export const written = (m: Matrix) =>
   `matrix(${m.map((n) => Math.round(n * 1000) / 1000).join(' ')})`;
 
+/**
+ * How a moving figure's arms are bent now: what they were, moved toward what the stance just
+ * worked out wants, by `step`. An arm that has only just started reaching is bent as wanted.
+ */
+export function bentToward(was: Bends, wants: { L?: Bend; R?: Bend }, step: number): Bends {
+  const now: Bends = {};
+  for (const side of ['L', 'R'] as const) {
+    const wanted = wants[side];
+    if (wanted === undefined) continue;
+    const before = was[side];
+    now[side] =
+      before === undefined ? wanted : before + Math.max(-step, Math.min(step, wanted - before));
+  }
+  return now;
+}
+
 /** How far a matrix turns what it moves, in degrees. */
 export const turnOf = (m: Matrix): number => Math.atan2(m[1], m[0]) / RADIANS;
 
@@ -196,6 +212,16 @@ type Side = keyof typeof SIDES;
 
 const wrapped = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 
+/** Which of the two ways an arm bends to reach a spot. */
+export type Bend = 1 | -1;
+/**
+ * How each reaching arm is bent: 1 or -1, or somewhere between while it goes over from one to
+ * the other. A figure hands back what it was given, moved a little toward what was wanted.
+ */
+export type Bends = { L?: number; R?: number };
+// How much better the other way has to be before an arm bends over to it.
+const STAYS_BENT = 0.6;
+
 /**
  * The shoulder and elbow that put a hand on a spot, with the trunk where `trunk` puts it and
  * leaning `lean` degrees, and `hang` is what a turned body takes off the shoulder. Of the two ways an arm can bend to get there, it takes the one
@@ -207,6 +233,7 @@ export function reach(
   lean = 0,
   trunk: Matrix = about(JOINTS.waist, lean),
   hang = 0,
+  before?: number,
 ) {
   const { sign, shoulder, elbow } = SIDES[side];
   const from = moved(trunk, shoulder);
@@ -214,15 +241,20 @@ export function reach(
   const toward = Math.atan2(spot.y - from.y, spot.x - from.x);
   const open = Math.acos(far / (ARM * 2));
   const downAndOut = (side === 'R' ? 45 : 135) * RADIANS;
-  const upper = [toward + open, toward - open].reduce((a, b) =>
-    Math.cos(a - downAndOut) >= Math.cos(b - downAndOut) ? a : b,
-  );
+  const good = (way: Bend) => Math.cos(toward + way * open - downAndOut);
+  // An arm that is already bent one way stays that way until the other is clearly better.
+  // Without that, a hand resting where the two are as good as each other flops between them.
+  const better: Bend = good(1) >= good(-1) ? 1 : -1;
+  const was = before === undefined || before === 0 ? undefined : before > 0 ? 1 : -1;
+  const wants: Bend = was !== undefined && good(better) - good(was) < STAYS_BENT ? was : better;
+  // On its way over from one to the other the elbow swings through, a little at a time.
+  const upper = toward + clamp(before ?? wants, -1, 1) * open;
   const bend = { x: from.x + ARM * Math.cos(upper), y: from.y + ARM * Math.sin(upper) };
   const lower = Math.atan2(spot.y - bend.y, spot.x - bend.x);
   const hanging = Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x);
   const atShoulder = wrapped((upper - hanging) / RADIANS - lean);
   const atElbow = wrapped((lower - hanging) / RADIANS - lean - atShoulder);
-  return { shoulder: sign * atShoulder + hang, elbow: sign * atElbow };
+  return { shoulder: sign * atShoulder + hang, elbow: sign * atElbow, wants };
 }
 
 /** Where the other hand takes hold of what is held, down from the hand that holds it. */
@@ -245,15 +277,25 @@ export type Stance = {
   held: Matrix;
   /** The same, for a thing drawn upright with its grip at the origin. */
   thing: Matrix;
+  /** Which way each reaching arm wants to be bent: what `before` should move toward. */
+  bends: { L?: Bend; R?: Bend };
 };
 
 /**
  * Works a pose out into where everything is. `hand` is the one that holds things, and
  * `both` says whether what it holds is long enough for the other hand to take hold of too.
  * `build` is how big the body is under the head, as a share of the tallest: a smaller
- * player has the same head, and holds the same sword.
+ * player has the same head, and holds the same sword. `before` is how each reaching arm
+ * was bent the last time, for a figure that is moving, so an elbow never flops over: it stays
+ * as it was, or swings across a little at a time.
  */
-export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1): Stance {
+export function stance(
+  pose: Pose,
+  hand: Hand = 'right',
+  both = false,
+  build = 1,
+  before: Bends = {},
+): Stance {
   const crouch = clamp(pose.crouch);
   const ground = JOINTS.ground;
   const root = chain(
@@ -301,16 +343,16 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
   const holding: Side = hand === 'left' ? 'L' : 'R';
   const other: Side = holding === 'L' ? 'R' : 'L';
   // A hand with a spot of its own to go to takes its arm there, as far as the pose says.
+  const bends: { L?: Bend; R?: Bend } = {};
   const angled = (side: Side) => {
     const [shoulder, elbow, share, x, y] =
       side === 'L'
         ? [pose.shoulderL, pose.elbowL, pose.reachL, pose.handLX, pose.handLY]
         : [pose.shoulderR, pose.elbowR, pose.reachR, pose.handRX, pose.handRY];
-    return toward(
-      { shoulder, elbow },
-      reach(side, moved(drop, { x, y }), lean, shoulders(side), hang),
-      clamp(share),
-    );
+    if (clamp(share) === 0) return { shoulder, elbow };
+    const to = reach(side, moved(drop, { x, y }), lean, shoulders(side), hang, before[side]);
+    bends[side] = to.wants;
+    return toward({ shoulder, elbow }, to, clamp(share));
   };
   const angles = { L: angled('L'), R: angled('R') };
   const first = arm(holding, angles[holding].shoulder, angles[holding].elbow);
@@ -330,7 +372,15 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
   const grip = both ? clamp(pose.grip) : 0;
   if (grip > 0) {
     const up = (SECOND_GRIP + GRIP_SLIDE * clamp(pose.gripSlide)) / clamp(pose.heldLong, 0.05, 2);
-    const onto = reach(other, moved(thing, { x: 0, y: up }), lean, shoulders(other), hang);
+    const onto = reach(
+      other,
+      moved(thing, { x: 0, y: up }),
+      lean,
+      shoulders(other),
+      hang,
+      before[other],
+    );
+    bends[other] = onto.wants;
     angles[other] = toward(angles[other], onto, grip);
   }
   const second = arm(other, angles[other].shoulder, angles[other].elbow);
@@ -355,6 +405,7 @@ export function stance(pose: Pose, hand: Hand = 'right', both = false, build = 1
     },
     held: placed(chain(inHand, holding === 'R' ? STILL : MIRROR, scaled(JOINTS.handR, full, full))),
     thing: placed(thing),
+    bends,
   };
 }
 

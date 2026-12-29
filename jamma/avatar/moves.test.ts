@@ -13,7 +13,8 @@ import {
   WINDUPS,
   type WindUp,
 } from './moves';
-import { CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
+import { type Bends, bentToward, CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
+import { JOINTS } from './rig';
 
 const stance_ = (pose: Pose) => stance(pose, 'right', true);
 
@@ -351,4 +352,50 @@ test('walking and running sideways swing the legs past each other and bend the k
     for (const channel of CHANNELS)
       expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
   }
+});
+
+// How far the elbows jump at most, from one moment to the next, played as a figure plays it:
+// each arm told how it was bent the moment before, and swinging over when it has to.
+const worstElbowJump = (poses: Pose[], both: boolean) => {
+  let bends: Bends = {};
+  let before: { x: number; y: number }[] | undefined;
+  let worst = 0;
+  for (const pose of poses) {
+    const placed = stance(pose, 'right', both, 1, bends);
+    bends = bentToward(bends, placed.bends, 0.05);
+    const elbows = [
+      moved(placed.parts['armL.upper'], JOINTS.elbowL),
+      moved(placed.parts['armR.upper'], JOINTS.elbowR),
+    ];
+    for (const [index, elbow] of elbows.entries()) {
+      const was = before?.[index];
+      if (was) worst = Math.max(worst, Math.hypot(elbow.x - was.x, elbow.y - was.y));
+    }
+    before = elbows;
+  }
+  return worst;
+};
+
+test('no arm flops: in every move, every way, an elbow never jumps from one side to the other', () => {
+  for (const [name, move] of Object.entries(MOVES)) {
+    for (const style of STYLES) {
+      // Twice round, so a move that keeps going is checked where it starts again.
+      const poses = [...moments(400), ...moments(400)].map((share) => move.at(share, style));
+      const once = move.loops ? poses : poses.slice(0, 401);
+      for (const both of [false, true]) {
+        expect(worstElbowJump(once, both), `${name} as ${JSON.stringify(style)}`).toBeLessThan(10);
+      }
+    }
+    const side = move.side;
+    if (side) {
+      const poses = [...moments(400), ...moments(400)].map((share) => side(share, USUAL));
+      expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
+    }
+  }
+});
+
+test('a hand resting where an arm could bend either way doesn’t make it flop', () => {
+  // Leaning back, the back hand is just below and outside its own shoulder.
+  const waiting = moments(400).map((share) => at('bat', share, 'over', { stance: 'lean-back' }));
+  expect(worstElbowJump(waiting, true)).toBeLessThan(2);
 });

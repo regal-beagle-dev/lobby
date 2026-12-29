@@ -576,7 +576,7 @@ const STOOD: Record<StanceName, Stood> = {
   },
   // Turned well away, all the weight on the back foot, the front toe just touching.
   'lean-back': {
-    hand: [148, 184],
+    hand: [142, 188],
     angle: 62,
     body: {
       yaw: 0.75,
@@ -922,18 +922,26 @@ const windUp: Move = {
   at: (t, { windup }) => woundUp(windup)(t),
 };
 
-// Where the throwing hand is when the arm is back, as the ball leaves it, and on its way
-// down across the body, and how the body leans to get it there.
-const THROWN: Record<ArmSlot, { back: Spot; lets: Spot; through: Spot; lean: number }> = {
-  over: { back: [174, 140], lets: [150, 114], through: [134, 176], lean: -13 },
-  'three-quarter': { back: [182, 148], lets: [184, 131], through: [146, 186], lean: -7 },
-  sidearm: { back: [186, 170], lets: [211, 180], through: [152, 200], lean: 6 },
+// Where the throwing hand is when the arm is back, as the ball leaves it, just after, and on
+// its way down across the body, and how the body leans to get it there. Just after, the hand
+// goes round the outside of its own shoulder, not straight through it.
+type Thrown = { back: Spot; lets: Spot; past: Spot; through: Spot; lean: number };
+const THROWN: Record<ArmSlot, Thrown> = {
+  over: { back: [174, 140], lets: [150, 114], past: [166, 146], through: [146, 186], lean: -13 },
+  'three-quarter': {
+    back: [182, 148],
+    lets: [184, 131],
+    past: [170, 158],
+    through: [146, 186],
+    lean: -7,
+  },
+  sidearm: { back: [186, 170], lets: [211, 180], past: [186, 190], through: [152, 200], lean: 6 },
 };
 
 // The throw itself, from wherever the body is: the arm goes back, whips through its slot,
 // and comes down across the body, with the back leg coming up behind it.
 const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
-  const { back, lets, through, lean } = THROWN[slot];
+  const { back, lets, past, through, lean } = THROWN[slot];
   const stride = { crouch: 0.36, hipL: 12, hipR: 6 };
   return keyed([
     [0, from],
@@ -985,6 +993,25 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
         tall: 1.03,
       },
       gathering,
+    ],
+    [
+      0.475,
+      {
+        ...stride,
+        ...hands([105, 205], past),
+        ...IN_FRONT,
+        yaw: -0.13,
+        x: -5.5,
+        torso: lean * 0.65 - 4.5,
+        pelvis: -6,
+        head: -lean * 0.25 + 2,
+        crouch: 0.36,
+        tall: 1.01,
+        wide: 1.04,
+        stepR: 0.15,
+        hipR: 8,
+      },
+      steady,
     ],
     [
       0.5,
