@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dressed, GROUPS, picture } from './draw';
+import { dressed, GROUPS, picture, TAIL, tailSide } from './draw';
 import { PARTS } from './rig';
 
 const plain = picture({});
@@ -375,4 +375,39 @@ test('a cap’s peak is on the face, so it comes round with a head that turns an
   expect(picture({ head: { item: 'head.cap' } }, { facing: 'away' })).not.toContain(
     'data-down="86"',
   );
+});
+
+test('a hat hides the hair above its brim, but a ponytail sticks out past it', () => {
+  const clipped = (avatar: Record<string, unknown>, facing: 'front' | 'away' = 'front') =>
+    dressed(avatar, facing)
+      .layers.filter((layer) => layer.slot === 'hair')
+      .map((layer) => layer.art.includes('clip-path'));
+
+  const cap = { head: { item: 'head.cap' } };
+  // Long hair is hidden above the brim, behind the head as well as on top of it.
+  expect(clipped({ ...cap, hair: { item: 'hair.long' } })).toEqual([true, true]);
+  // A ponytail is behind the head and the hat, and whatever of it shows past them is there.
+  for (const item of ['hair.ponytail', 'hair.curly-ponytail']) {
+    expect(clipped({ ...cap, hair: { item } })).toEqual([false, true]);
+    expect(clipped({ ...cap, hair: { item } }, 'away')).toEqual([true, false]);
+    expect(clipped({ hair: { item } })).toEqual([false, false]);
+  }
+});
+
+test('hair tied behind the head stays behind it as the head turns', () => {
+  // Facing out of the picture, and turned to the left, it is on the right, where it is drawn.
+  expect(tailSide(0, false)).toBe(1);
+  expect(tailSide(-0.8, false)).toBe(1);
+  // Turned to the right it has gone round to the left, by way of the back of the head.
+  expect(tailSide(0.8, false)).toBeCloseTo(-1, 6);
+  expect(tailSide(0.35, false)).toBeCloseTo(0, 6);
+  expect(tailSide(0.1, false)).toBeGreaterThan(0.8);
+  // Seen from behind it is on the other side from where the front shows it.
+  expect(tailSide(0, true)).toBe(-1);
+
+  const marked = (item: string) =>
+    dressed({ hair: { item } }).layers.some((layer) => layer.art.includes(TAIL));
+  expect(marked('hair.ponytail')).toBe(true);
+  expect(marked('hair.curly-ponytail')).toBe(true);
+  expect(marked('hair.long')).toBe(false);
 });

@@ -91,6 +91,23 @@ const BACK_OF_HAIR = filled(
   'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 C182 130 158 146 120 146 C82 146 58 130 57 104 Z',
   '{tint}',
 );
+/** The name hair tied behind the head is drawn under. */
+export const TAIL = 'jamma-tail';
+// How far a head has turned, as a share of all the way, by the time a tail is right round.
+const TAIL_IS_ROUND = 0.7;
+
+/**
+ * Which side of the head hair tied behind it shows on: 1 for the right of the picture, where
+ * it is drawn, -1 for the left, and in between while it goes round the back. It is behind
+ * the head, so it is on the side the head has turned away from, and seen from behind it is
+ * on the other side from where the front shows it.
+ */
+export function tailSide(look: number, away: boolean): number {
+  if (away) return -1;
+  if (look <= 0) return 1;
+  return Math.cos(Math.PI * Math.min(1, look / TAIL_IS_ROUND));
+}
+
 // What there is to see of a face from behind.
 const FACE_SLOTS: readonly Slot[] = ['face', 'iris', 'nose', 'beard', 'eyes'];
 
@@ -162,16 +179,20 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
   };
 
   const layers: Layer[] = [];
-  const add = (group: Group, part: Part, slot: Slot, art: string | undefined) => {
+  // A hat hides the hair above its brim, but not hair that is `loose` of it.
+  const add = (group: Group, part: Part, slot: Slot, art: string | undefined, loose = false) => {
     const found = worn.get(slot);
     // The eyes are drawn by the face that shows them, not as a layer of their own.
     if (!found || !art || slot === 'iris') return;
     const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin), eyes));
+    const hidden = slot === 'hair' && underHat && !loose;
+    // Hair tied behind is marked, so a figure can bring it round as the head turns.
+    const tail = loose ? `<g class="${TAIL}">${drawn}</g>` : drawn;
     layers.push({
       group,
       part,
       slot,
-      art: slot === 'hair' && underHat ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn,
+      art: hidden ? `<g clip-path="url(#${clip})">${tail}</g>` : tail,
     });
   };
   // From behind an item shows its back, and what hung behind the character hangs over it.
@@ -179,7 +200,9 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     const item = worn.get(slot)?.item;
     if (!item || !away) return item?.front;
     if (item.rear !== undefined) return item.rear;
-    return (slot === 'hair' ? item.front + BACK_OF_HAIR : item.front) + (item.back ?? '');
+    // Hair tied behind is drawn by itself, after the rest, so a hat can leave it showing.
+    const behind = item.tied ? '' : (item.back ?? '');
+    return (slot === 'hair' ? item.front + BACK_OF_HAIR : item.front) + behind;
   };
   // What an item puts on these parts: every outline first, then every color, so two lengths
   // of a limb meet with no line across the joint.
@@ -190,7 +213,12 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     for (const part of parts) add(group, part, slot, on[part]?.fill);
   };
 
-  if (!away) for (const slot of order) add('back', HOME[slot], slot, worn.get(slot)?.item.back);
+  if (!away) {
+    for (const slot of order) {
+      const item = worn.get(slot)?.item;
+      add('back', HOME[slot], slot, item?.back, item?.tied === true);
+    }
+  }
   for (const limb of LIMBS) {
     for (const slot of order) pieces(limb, slot, [`${limb}.upper`, `${limb}.lower`]);
   }
@@ -203,7 +231,10 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
   }
   for (const slot of order) {
     pieces('head', slot, ['head']);
-    if (HOME[slot] === 'head') add('head', 'head', slot, facingArt(slot));
+    if (HOME[slot] !== 'head') continue;
+    add('head', 'head', slot, facingArt(slot));
+    const item = worn.get(slot)?.item;
+    if (away && item?.tied && item.rear === undefined) add('head', 'head', slot, item.back, true);
   }
   add('held', HOME.hand, 'hand', facingArt('hand'));
 

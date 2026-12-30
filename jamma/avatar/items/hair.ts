@@ -19,6 +19,50 @@ const hanging = (ends: string) =>
 const MOHAWK =
   'M100 70 L96 36 L108 44 L112 12 L122 34 L132 10 L136 42 L148 34 L142 70 Q120 60 100 70 Z';
 
+// Curls, as a row of round ones. Each is `x`, `y` and how big.
+const curls = (spots: readonly (readonly [number, number, number])[]) =>
+  spots.map(([x, y, r]) => circle(x, y, r, '{tint}')).join('');
+// The hair in among the curls, with no line round it.
+const UNDER_THE_CURLS = '<ellipse cx="120" cy="60" rx="54" ry="26" fill="{tint}"/>';
+const CURLY_TOP =
+  curls([
+    [64, 80, 21],
+    [176, 80, 21],
+    [74, 54, 22],
+    [166, 54, 22],
+    [96, 38, 22],
+    [144, 38, 22],
+    [120, 32, 22],
+  ]) + UNDER_THE_CURLS;
+// Curls pulled back: the same on top, and close to the head at the sides.
+const CURLS_PULLED_BACK =
+  curls([
+    [62, 80, 15],
+    [178, 80, 15],
+    [74, 56, 20],
+    [166, 56, 20],
+    [96, 40, 21],
+    [144, 40, 21],
+    [120, 34, 21],
+  ]) + UNDER_THE_CURLS;
+// Ringlets down each side of the face to the shoulders, and the hair between them.
+const RINGLETS = [
+  [55, 108, 17],
+  [51, 133, 17],
+  [54, 158, 16],
+  [61, 180, 14],
+] as const;
+// The curls at the ends of hair that is straight the rest of the way, on one side.
+const CURLED_ENDS = [
+  [52, 156, 14],
+  [66, 166, 13],
+  [84, 170, 12],
+] as const;
+const LONG_CURLS =
+  filled('M68 70 H172 V184 Q120 194 68 184 Z', '{tint}') +
+  curls(RINGLETS) +
+  curls(RINGLETS.map(([x, y, r]) => [240 - x, y, r] as const));
+
 export const hair: Record<string, Art> = {
   'hair.short': { color: BROWN, front: filled(swept, '{tint}') },
   'hair.spiky': {
@@ -50,17 +94,64 @@ export const hair: Record<string, Art> = {
       '{tint}',
     ),
   },
-  'hair.curly': {
+  'hair.curly': { color: BROWN, front: CURLY_TOP },
+  // Neat curls on top, and ringlets down to the shoulders. From behind it is all curls.
+  'hair.curly-long': {
     color: BROWN,
-    front:
-      circle(64, 80, 21, '{tint}') +
-      circle(176, 80, 21, '{tint}') +
-      circle(74, 54, 22, '{tint}') +
-      circle(166, 54, 22, '{tint}') +
-      circle(96, 38, 22, '{tint}') +
-      circle(144, 38, 22, '{tint}') +
-      circle(120, 32, 22, '{tint}') +
-      '<ellipse cx="120" cy="60" rx="54" ry="26" fill="{tint}"/>',
+    back: LONG_CURLS,
+    front: CURLS_PULLED_BACK,
+    rear:
+      filled(
+        'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L184 170 Q120 190 56 170 Z',
+        '{tint}',
+      ) +
+      curls(RINGLETS) +
+      curls(RINGLETS.map(([x, y, r]) => [240 - x, y, r] as const)) +
+      curls([
+        [88, 186, 15],
+        [120, 190, 15],
+        [152, 186, 15],
+      ]) +
+      CURLS_PULLED_BACK +
+      stroke(
+        'M96 96 q10 8 0 18 M140 84 q-10 8 0 18 M120 128 q10 8 0 18 M84 150 q10 8 0 16 M156 146 q-10 8 0 16',
+        '{shade}',
+        3,
+      ),
+  },
+  // Straight from a parting down to the shoulders, where it turns up into curls.
+  'hair.curly-ends': {
+    color: BROWN,
+    back:
+      filled('M48 98 C42 40 92 26 120 26 C148 26 198 40 192 98 V152 H48 Z', '{tint}') +
+      curls(CURLED_ENDS) +
+      curls(CURLED_ENDS.map(([x, y, r]) => [240 - x, y, r] as const)),
+    front: filled(parted, '{tint}'),
+    rear:
+      filled('M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L188 150 H52 Z', '{tint}') +
+      stroke('M96 62 Q91 106 95 148 M144 62 Q149 106 145 148', '{shade}', 3) +
+      curls([
+        [58, 158, 14],
+        [83, 164, 14],
+        [108, 167, 14],
+        [132, 167, 14],
+        [157, 164, 14],
+        [182, 158, 14],
+      ]),
+  },
+  // Curls pulled back and tied, with the rest of them in a bunch behind.
+  'hair.curly-ponytail': {
+    color: BROWN,
+    tied: true,
+    back:
+      curls([
+        [194, 58, 16],
+        [209, 78, 17],
+        [215, 102, 16],
+        [211, 124, 14],
+        [204, 141, 11],
+      ]) + circle(180, 50, 9, '#ff5fa2'),
+    front: CURLS_PULLED_BACK,
   },
   'hair.long': {
     color: BROWN,
@@ -108,6 +199,7 @@ export const hair: Record<string, Art> = {
   },
   'hair.ponytail': {
     color: BROWN,
+    tied: true,
     back:
       filled(
         'M168 44 C206 36 232 70 222 112 C216 138 226 160 212 178 C204 150 190 128 184 96 Z',

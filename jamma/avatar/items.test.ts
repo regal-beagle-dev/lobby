@@ -153,3 +153,33 @@ test('there are three bodies, and the one everybody had is the tallest', () => {
     ['body.small', 0.8],
   ]);
 });
+
+test('curly hair comes short, long, in a ponytail and only at the ends, all free', () => {
+  for (const id of ['hair.curly', 'hair.curly-long', 'hair.curly-ponytail']) {
+    expect(itemCalled(id)?.cost).toBe(0);
+    // Each has curls on top: the same round ones, more than a few.
+    expect(art[id]?.front?.match(/<circle/g)?.length).toBeGreaterThan(5);
+  }
+  expect(art['hair.curly']?.back).toBeUndefined();
+  // Long curls hang behind, down to the shoulders, and from behind are curls all over.
+  const long = art['hair.curly-long'];
+  expect(long?.back?.match(/<circle/g)?.length).toBe(8);
+  expect(long?.rear?.match(/<circle/g)?.length).toBeGreaterThan(15);
+  // The ponytail is a bunch of curls to one side, tied, and a hat doesn't hide it.
+  const tied = art['hair.curly-ponytail'];
+  expect(tied?.back?.match(/<circle/g)?.length).toBeGreaterThan(5);
+  expect(tied?.back).toContain('#ff5fa2');
+  expect(tied?.rear).toBeUndefined();
+  expect(tied?.tied).toBe(true);
+  expect(art['hair.ponytail']?.tied).toBe(true);
+  // Curly ends are straight on top, with the curls where the hair meets the shoulders.
+  const ends = art['hair.curly-ends'];
+  expect(itemCalled('hair.curly-ends')?.cost).toBe(0);
+  expect(ends?.front).not.toContain('<circle');
+  expect(ends?.back?.match(/<circle/g)?.length).toBe(6);
+  const low = [...(ends?.back ?? '').matchAll(/<circle cx="[\d.]+" cy="([\d.]+)"/g)].map((found) =>
+    Number(found[1]),
+  );
+  expect(Math.min(...low)).toBeGreaterThan(150);
+  expect(Math.max(...low)).toBeLessThan(175);
+});
