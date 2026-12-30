@@ -208,6 +208,8 @@ const SHIN = JOINTS.ground.y - JOINTS.kneeL.y;
 // down as far as a crouch seen from the front, and how far a knee lifted all the way comes up.
 const SQUATS = 65;
 const KNEE_UP = 80;
+// How far a shin leans back in a crouch seen side on, at most, in degrees.
+const SHIN_LEANS = 9;
 // Bent right over side on, the trunk leans this many degrees.
 const TIPS = 52;
 // Bent right over, the trunk looks this much shorter.
@@ -236,11 +238,15 @@ export type Bend = 1 | -1;
 export type Bends = { L?: number; R?: number };
 // How much better the other way has to be before an arm bends over to it.
 const STAYS_BENT = 0.6;
+// How far back from straight down an elbow points on a body turned side on, in degrees.
+const DOWN_AND_BACK = 24;
 
 /**
  * The shoulder and elbow that put a hand on a spot, with the trunk where `trunk` puts it and
- * leaning `lean` degrees, and `hang` is what a turned body takes off the shoulder. Of the two ways an arm can bend to get there, it takes the one
- * whose elbow points more down and out. A spot out of reach is reached for with a straight arm.
+ * leaning `lean` degrees. `hang` is what a turned body takes off the shoulder, and `turned`
+ * is how far round it is, from -1 to 1. Of the two ways an arm can bend to get there, it
+ * takes the one whose elbow points more down and out. A spot out of reach is reached for
+ * with a straight arm.
  */
 export function reach(
   side: Side,
@@ -249,13 +255,18 @@ export function reach(
   trunk: Matrix = about(JOINTS.waist, lean),
   hang = 0,
   before?: number,
+  turned = 0,
 ) {
   const { sign, shoulder, elbow } = SIDES[side];
   const from = moved(trunk, shoulder);
   const far = clamp(Math.hypot(spot.x - from.x, spot.y - from.y), 0.5, ARM * 2 - 0.01);
   const toward = Math.atan2(spot.y - from.y, spot.x - from.x);
   const open = Math.acos(far / (ARM * 2));
-  const downAndOut = (side === 'R' ? 45 : 135) * RADIANS;
+  // Out from a body turned side on is toward or away from whoever is looking, so there an
+  // elbow points down, and a little back from the way the body faces.
+  const out = side === 'R' ? 45 : 135;
+  const downAndOut =
+    (out + (90 + DOWN_AND_BACK * Math.sign(turned) - out) * Math.abs(turned)) * RADIANS;
   const good = (way: Bend) => Math.cos(toward + way * open - downAndOut);
   // An arm that is already bent one way stays that way until the other is clearly better.
   // Without that, a hand resting where the two are as good as each other flops between them.
@@ -336,13 +347,20 @@ export function stance(
   const headOn = Math.abs(Math.cos(side));
   // The knees go forward by one angle and the shins lean back by another, so that the feet
   // stay flat where they are.
-  const kneesOut = SQUATS * crouch * Math.abs(facing) * RADIANS;
-  const shinsBack = Math.asin((THIGH * Math.sin(kneesOut)) / SHIN);
-  const sunk =
-    crouch * LIFT * THIGH * headOn +
-    THIGH * (1 - Math.cos(kneesOut)) +
-    SHIN * (1 - Math.cos(shinsBack));
-  const pelvis = chain(slide(0, sunk), about(JOINTS.waist, pose.pelvis));
+  const bent = SQUATS * crouch * Math.abs(facing) * RADIANS;
+  const leant = Math.asin((THIGH * Math.sin(bent)) / SHIN);
+  const down = THIGH * (1 - Math.cos(bent)) + SHIN * (1 - Math.cos(leant));
+  // A shin only leans back so far, or the foot at the end of it would be up on its toes. A
+  // crouch deeper than that comes down as far by sitting back: the thighs go further round
+  // and the hips go back behind the feet.
+  const shinsBack = Math.min(SHIN_LEANS * RADIANS, leant);
+  const kneesOut =
+    shinsBack === leant
+      ? bent
+      : Math.acos(clamp(1 - (down - SHIN * (1 - Math.cos(shinsBack))) / THIGH, 0.03, 1));
+  const satBack = (THIGH * Math.sin(kneesOut) - SHIN * Math.sin(shinsBack)) * Math.sign(facing);
+  const sunk = crouch * LIFT * THIGH * headOn + down;
+  const pelvis = chain(slide(-satBack, sunk), about(JOINTS.waist, pose.pelvis));
   const torso = after(pelvis, about(JOINTS.waist, pose.torso + tipped));
   const lean = pose.pelvis + pose.torso + tipped;
 
@@ -382,6 +400,7 @@ export function stance(
   };
 
   const drop = slide(0, sunk);
+  const turned = clamp(pose.yaw, -1, 1);
   const holding: Side = hand === 'left' ? 'L' : 'R';
   const other: Side = holding === 'L' ? 'R' : 'L';
   // A hand with a spot of its own to go to takes its arm there, as far as the pose says.
@@ -392,7 +411,15 @@ export function stance(
         ? [pose.shoulderL, pose.elbowL, pose.reachL, pose.handLX, pose.handLY]
         : [pose.shoulderR, pose.elbowR, pose.reachR, pose.handRX, pose.handRY];
     if (clamp(share) === 0) return { shoulder, elbow };
-    const to = reach(side, moved(drop, { x, y }), lean, shoulders(side), hang, before[side]);
+    const to = reach(
+      side,
+      moved(drop, { x, y }),
+      lean,
+      shoulders(side),
+      hang,
+      before[side],
+      turned,
+    );
     bends[side] = to.wants;
     return toward({ shoulder, elbow }, to, clamp(share));
   };
@@ -421,6 +448,7 @@ export function stance(
       shoulders(other),
       hang,
       before[other],
+      turned,
     );
     bends[other] = onto.wants;
     angles[other] = toward(angles[other], onto, grip);

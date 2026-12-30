@@ -501,7 +501,8 @@ test('seen from behind the plate, a batter has the bat up by the back shoulder',
   expect(new Set(angles).size).toBeGreaterThan(5);
 });
 
-test('a swing and a bunt seen from behind start from that stance, and go on as they do from the front', () => {
+test('a swing and a bunt seen from behind start from that stance, and the body goes on as it does from the front', () => {
+  const round = (degrees: number) => ((degrees % 360) + 360) % 360;
   for (const name of ['swing', 'bunt']) {
     const move = MOVES[name];
     const behind = move?.behind;
@@ -513,13 +514,38 @@ test('a swing and a bunt seen from behind start from that stance, and go on as t
       expect(Math.abs(start.held - waits.held), `${name} in ${stance}`).toBeLessThan(20);
       expect(Math.abs(start.handRX - waits.handRX), `${name} in ${stance}`).toBeLessThan(3);
       expect(start.held, `${name} in ${stance}`).toBeLessThan(move.at(0, style).held - 10);
-      // Once the bat has left the shoulder there is one way to draw it.
+      // Once the bat has left the shoulder the body and the hands do the same thing.
       for (const share of name === 'swing' ? [0.4, 0.5, 0.7, 1] : [0.8, 1]) {
-        expect(behind(share, style), `${name} in ${stance} at ${share}`).toEqual(
-          move.at(share, style),
-        );
+        const back = behind(share, style);
+        const front = move.at(share, style);
+        expect({ ...back, held: 0, heldLong: 0 }, `${name} in ${stance} at ${share}`).toEqual({
+          ...front,
+          held: 0,
+          heldLong: 0,
+        });
       }
+      // And it ends with the bat where the front has it.
+      expect(round(behind(1, style).held)).toBeCloseTo(round(move.at(1, style).held), 6);
     }
+  }
+});
+
+test('from behind, a swing takes the bat round the far side of the body, not down past the knees', () => {
+  const behind = MOVES.swing?.behind;
+  const front = MOVES.swing;
+  if (!behind || !front) throw new Error('no swing');
+  // Out over the plate first, the same from either side.
+  expect(behind(0.37, USUAL).held).toBe(front.at(0.37, USUAL).held);
+  // Then, where the front has it pointing at whoever is looking and so straight down, it
+  // points away from them: up, and drawn short.
+  expect(front.at(0.44, USUAL).held).toBeGreaterThan(170);
+  expect(Math.abs(behind(0.44, USUAL).held)).toBeLessThan(10);
+  expect(behind(0.44, USUAL).heldLong).toBeLessThan(0.4);
+  // It never points down on the way round.
+  for (let share = 0.37; share <= 1; share += 0.01) {
+    const held = behind(share, USUAL).held;
+    expect(held, `at ${share.toFixed(2)}`).toBeLessThan(106);
+    expect(held, `at ${share.toFixed(2)}`).toBeGreaterThan(-100);
   }
 });
 

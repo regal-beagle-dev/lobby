@@ -348,16 +348,43 @@ test('side on, a crouch brings the knees forward and the body down as far, feet 
   const front = stance(posed({ crouch: 1 }));
   const side = stance(posed({ crouch: 1, yaw: 1 }));
   const knee = moved(side.parts['legL.upper'], JOINTS.kneeL);
+  const hip = moved(side.parts['legL.upper'], JOINTS.hipL);
 
-  // The thighs aren't drawn short: they turn, and the knees are out in front.
+  // The thighs aren't drawn short: they turn, and the knees are out in front of the hips.
   expect(side.parts['legL.upper'][3] ** 2 + side.parts['legL.upper'][2] ** 2).toBeCloseTo(1, 6);
-  expect(knee.x).toBeGreaterThan(120 + 15);
+  expect(knee.x).toBeGreaterThan(hip.x + 15);
   expect(pointOf(side, 'chest').y).toBeCloseTo(pointOf(front, 'chest').y, 0);
   expect(pointOf(side, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 0);
   expect(Math.abs(pointOf(side, 'foot-left').x - 120)).toBeLessThan(8);
   // Facing the other way, they are out in front that way.
-  const other = moved(stance(posed({ crouch: 1, yaw: -1 })).parts['legL.upper'], JOINTS.kneeL);
-  expect(other.x).toBeLessThan(120 - 15);
+  const turned = stance(posed({ crouch: 1, yaw: -1 }));
+  const other = moved(turned.parts['legL.upper'], JOINTS.kneeL);
+  expect(other.x).toBeLessThan(moved(turned.parts['legL.upper'], JOINTS.hipL).x - 15);
+});
+
+test('side on, a deep crouch sits back so the feet stay flat, and a shallow one doesn’t need to', () => {
+  // How far a shin is from straight up and down, in degrees.
+  const shinLeans = (pose: Pose) => {
+    const placed = stance(pose);
+    const knee = moved(placed.parts['legL.upper'], JOINTS.kneeL);
+    const foot = pointOf(placed, 'foot-left');
+    return Math.abs(Math.atan2(foot.x - knee.x, foot.y - knee.y)) * (180 / Math.PI);
+  };
+  const hipsBack = (pose: Pose) =>
+    120 -
+    (pointOf(stance(pose), 'chest').x + 0) +
+    (pointOf(stance(posed({ yaw: pose.yaw })), 'chest').x - 120);
+
+  for (const crouch of [0.1, 0.3, 0.6, 1]) {
+    expect(shinLeans(posed({ crouch, yaw: 1 })), `crouch ${crouch}`).toBeLessThan(9.5);
+    expect(shinLeans(posed({ crouch, yaw: -1 })), `crouch ${crouch}`).toBeLessThan(9.5);
+  }
+  // A little crouch keeps the hips over the feet. A deep one puts them well behind.
+  expect(Math.abs(hipsBack(posed({ crouch: 0.15, yaw: 1 })))).toBeLessThan(1);
+  expect(hipsBack(posed({ crouch: 0.7, yaw: 1 }))).toBeGreaterThan(6);
+  expect(hipsBack(posed({ crouch: 0.7, yaw: -1 }))).toBeLessThan(-6);
+  // Seen from the front nothing goes back at all.
+  expect(Math.abs(hipsBack(posed({ crouch: 0.7 })))).toBeLessThan(1e-9);
 });
 
 test('side on, a lifted knee comes up in front with the shin hanging under it', () => {
