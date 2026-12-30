@@ -160,7 +160,7 @@ test('left and right are the player’s own hands, so facing you a right hand is
   expect(motion.lead).toBe('left');
   void motion.play('bat', { hand: 'right', over: 0 }, 7000);
   expect(motion.lead).toBe('right');
-  expect(motion.at(7000)).toEqual(move('bat').at(0, as('over')));
+  expect(motion.at(7000)).toEqual(move('bat').behind?.(0, as('over')));
   // A move with no sides to it is the same whichever hand.
   void motion.play('jump', { hand: 'left', over: 0 }, 8000);
   expect(motion.at(8000 + lasting('jump') / 2)).toEqual(move('jump').at(0.5, as('over')));
@@ -304,6 +304,25 @@ test('a move with a feeling shows it while it lasts, and a slump stays sad until
   void motion.play('idle', { over: 0 }, 9000);
   motion.at(9001);
   expect(motion.mood).toBeUndefined();
+});
+
+test('a batter seen from behind is drawn the way a batter looks from there', () => {
+  const front = new Motion();
+  void front.play('bat', { over: 0 }, 0);
+  expect(front.at(0)).toEqual(seen(move('bat').at(0, USUAL)));
+
+  // From behind, a right-hander's bat is on the right of the picture, and up by the shoulder.
+  const behind = new Motion();
+  behind.away = true;
+  void behind.play('bat', { over: 0 }, 0);
+  expect(behind.at(0)).toEqual(move('bat').behind?.(0, USUAL));
+  expect(behind.at(0).held).toBeLessThan(40);
+  void behind.play('swing', { over: 0 }, 1000);
+  expect(behind.at(1000)).toEqual(move('swing').behind?.(0, USUAL));
+
+  // A move with one way of being drawn is drawn that way from behind too.
+  void behind.play('pitch', { over: 0 }, 5000);
+  expect(behind.at(5000)).toEqual(move('pitch').at(0, USUAL));
 });
 
 test('a figure turned to the side does every move that way round, and a walk goes sideways', () => {

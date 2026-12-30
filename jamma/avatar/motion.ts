@@ -215,7 +215,8 @@ export class Motion {
   // free unless a game has put something in it.
   private based(move: Move, share: number, style: Doing): Pose {
     const mirrored = this.lead === 'left';
-    const pose = move.at(share, { ...style, hand: this.hand, mirrored });
+    const drawn = this.away && move.behind ? move.behind : move.at;
+    const pose = drawn(share, { ...style, hand: this.hand, mirrored });
     if (move.handed) return mirrored ? flipped(pose) : pose;
     if (move.free) return this.carrying && mirrored ? flipped(pose) : pose;
     return pose;
