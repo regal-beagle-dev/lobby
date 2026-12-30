@@ -191,6 +191,14 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     back. A stance's turn is the `yaw` in its `body`.
   - From the front, no stance lets the bat cross the head, which would hide it: it is held
     out to the side. A test checks every stance at every moment.
+  - An elbow points down and out from the body. On a body turned side on, out is toward or
+    away from whoever is looking, so there it points down and a little back, and a folded
+    arm doesn't stick out in front.
+  - A crouch seen side on brings the knees forward with the shins under them. A shin leans
+    back 9 degrees at most, or the foot would be up on its toes: a deeper crouch than that
+    sits back, with the hips behind the feet.
+  - From behind, a swing takes the bat round the far side of the body, over the top of the
+    hands, where from the front it comes round underneath them.
   - From behind the plate the bat is this side of the head, so a stance, a swing and a bunt
     are drawn another way there (`behind` on the move): the hands by the back shoulder and
     the bat laid back over it, more in some stances than in others. Seen from behind a body turned side on, what the near hand

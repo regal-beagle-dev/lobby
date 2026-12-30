@@ -728,6 +728,8 @@ const bat: Move = {
 // nearly straight, with the bat on past them, and it comes all the way round in front of the
 // body at arm's length and out past the other shoulder. As it comes through the middle it
 // points at whoever is looking, so it is drawn short.
+// Seen from behind it points away from them there, on the far side of the body, so the bat
+// goes round over the top of the hands and not down past the knees.
 type Seen = `${StanceName}/${'front' | 'behind'}`;
 const seenAs = (seen: Seen) => {
   const [stance, view] = seen.split('/') as [StanceName, 'front' | 'behind'];
@@ -771,7 +773,7 @@ const swung = (seen: Seen) => {
     ],
     [
       0.44,
-      batting([130, 205], 178, {
+      batting([130, 205], behind ? 2 : 178, {
         yaw: 0.2,
         bow: 0.22,
         crouch: 0.32,
@@ -780,14 +782,14 @@ const swung = (seen: Seen) => {
         x: -3,
         head: 2,
         hipL: 14,
-        heldLong: 0.5,
+        heldLong: behind ? 0.35 : 0.5,
         wide: 1.03,
       }),
       steady,
     ],
     [
       0.51,
-      batting([88, 196], 262, {
+      batting([88, 196], behind ? -98 : 262, {
         yaw: -0.3,
         bow: 0.2,
         crouch: 0.28,
@@ -804,7 +806,7 @@ const swung = (seen: Seen) => {
     ],
     [
       0.64,
-      batting([86, 184], 304, {
+      batting([86, 184], behind ? -56 : 304, {
         yaw: -0.55,
         bow: 0.12,
         crouch: 0.22,
@@ -820,7 +822,7 @@ const swung = (seen: Seen) => {
     ],
     [
       1,
-      batting([90, 186], 292, {
+      batting([90, 186], behind ? -68 : 292, {
         yaw: -0.5,
         bow: 0.06,
         crouch: 0.18,
