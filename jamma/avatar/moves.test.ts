@@ -701,3 +701,39 @@ test('most stances are side on to the pitcher, and the open one shows its chest 
   // A bunt squares round to the pitcher, whatever the stance was.
   expect(at('bunt', 1).yaw).toBeLessThan(0.5);
 });
+
+test('a reach is a long step toward the throw with the glove right out, and back up with the ball', () => {
+  const reach = MOVES.reach;
+  if (!reach) throw new Error('no reach');
+  expect(reach.marks?.caught).toBeGreaterThan(0.3);
+  // To the glove's own side, which is the left of the picture as the moves are drawn.
+  const open = stance(reach.at(0.45, { ...USUAL, to: 'left' }), 'right', false);
+  const glove = pointOf(open, 'hand-left');
+  expect(glove.x).toBeLessThan(JOINTS.handL.x - 20);
+  expect(pointOf(open, 'chest').x).toBeLessThan(120 - 10);
+  // The other foot is left behind, so the feet are far apart.
+  expect(pointOf(open, 'foot-right').x - pointOf(open, 'foot-left').x).toBeGreaterThan(50);
+  // To the other side the body turns to face the throw, and the glove comes across.
+  const across = reach.at(0.45, { ...USUAL, to: 'right' });
+  expect(across.yaw).toBeGreaterThan(0.6);
+  expect(pointOf(stance(across, 'right', false), 'hand-left').x).toBeGreaterThan(120);
+  // It ends with both hands at the chest, ready to throw, like every catch.
+  const caught = MOVES.catch;
+  if (!caught) throw new Error('no catch');
+  expect(reach.at(1, USUAL)).toEqual(caught.at(1, USUAL));
+});
+
+test('a high five puts a hand up on the side it is to, off the ground, and comes back down', () => {
+  const five = MOVES['high-five'];
+  if (!five) throw new Error('no high five');
+  const right = stance(five.at(0.5, { ...USUAL, to: 'right' }));
+  const left = stance(five.at(0.5, { ...USUAL, to: 'left' }));
+  expect(pointOf(right, 'hand-right').y).toBeLessThan(JOINTS.shoulderR.y - 25);
+  expect(pointOf(right, 'hand-left').y).toBeGreaterThan(JOINTS.shoulderL.y);
+  expect(pointOf(left, 'hand-left').y).toBeLessThan(JOINTS.shoulderL.y - 25);
+  expect(pointOf(right, 'foot-left').y).toBeLessThan(JOINTS.ground.y - 5);
+  expect(five.marks?.clap).toBe(0.5);
+  expect(five.at(1, USUAL)).toEqual(REST);
+  // With no side said it is to the right.
+  expect(five.at(0.5, USUAL)).toEqual(five.at(0.5, { ...USUAL, to: 'right' }));
+});

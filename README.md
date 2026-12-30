@@ -236,6 +236,18 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A glove has one of three webs, `jamma.gloves`: the plain closed `web`, an `h-web` and a
     `cross`, set with `figure.glove({ web, color })`. It is drawn with the arm coming down
     into it, so its fingers are on past the hand.
+  - A `high-five` puts a hand up on the side `how.to` says, with a little hop into it, and
+    has the moment `clap` for when the hands would meet.
+  - A `reach` is a throw taken at a base at full stretch: a long step toward it with the
+    glove right out and the other foot left behind, then up with the ball at the chest. It
+    takes `how.to` too. To the glove's own side the glove goes straight out, and to the
+    other the body turns to face the throw, because an arm can't get across a chest.
+  - A skirt goes with the legs. One drawn stiff on the hips was left behind in a slide or
+    a high kick, with the legs sticking out of it. A skirt, and the skirt of a dress or a
+    robe, is now leant from the waistband so its middle is over the middle of the knees,
+    comes up with them in a crouch, and is a little wider when they are apart
+    (`skirted` in `jamma/avatar/pose.ts`). A dress and a robe are drawn in two for it: the
+    top on the torso, and the skirt on the hips under it.
   - A scoop and a dive take `how.to`, `left` or `right`, for the side of the picture the ball
     is to. To the glove's own side it is an open reach. To the other it is a backhand, the
     body turned right round. `across` works out which before a left-hander's move is turned.

@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import {
+  after,
   bentToward,
   flipped,
+  inverse,
   type Matrix,
   mix,
   moved,
@@ -12,6 +14,7 @@ import {
   reach,
   SECOND_GRIP,
   STILL,
+  skirted,
   stance,
 } from './pose';
 import { JOINTS, PARTS } from './rig';
@@ -469,4 +472,44 @@ test('side on, a lifted knee comes up in front with the shin hanging under it', 
   expect(Math.abs(foot.x - knee.x)).toBeLessThan(6);
   expect(foot.y).toBeLessThan(JOINTS.ground.y - 15);
   expect(pointOf(side, 'foot-right').y).toBeCloseTo(JOINTS.ground.y, 0);
+});
+
+test('a turn and a slide can be undone', () => {
+  for (const pose of [
+    posed({ turn: 20, x: 14, y: 9 }),
+    posed({ yaw: 0.8, crouch: 0.6, bow: 0.4 }),
+  ]) {
+    const { pelvis } = stance(pose).parts;
+    near(after(pelvis, inverse(pelvis)), STILL);
+    near(after(inverse(pelvis), pelvis), STILL);
+  }
+});
+
+test('a skirt hangs straight on somebody standing, and goes with the knees when they move', () => {
+  near(skirted(stance(REST)), STILL);
+
+  // Side on with both legs swung forward, as in a slide: the skirt's middle, at the height
+  // of the knees, is where the middle of the knees is.
+  const kneeLine = { x: 120, y: JOINTS.kneeL.y };
+  const sliding = stance(posed({ yaw: 1, hipL: 50, hipR: 50 }));
+  const knees = [
+    moved(sliding.parts['legL.upper'], JOINTS.kneeL),
+    moved(sliding.parts['legR.upper'], JOINTS.kneeR),
+  ] as const;
+  const middle = { x: (knees[0].x + knees[1].x) / 2, y: (knees[0].y + knees[1].y) / 2 };
+  const stiff = moved(sliding.parts.pelvis, kneeLine);
+  const swung = moved(after(sliding.parts.pelvis, skirted(sliding)), kneeLine);
+  expect(apart(stiff, middle)).toBeGreaterThan(8);
+  expect(apart(swung, middle)).toBeLessThan(0.01);
+  // The waistband stays where it is.
+  const band = { x: 120, y: 214 };
+  expect(apart(moved(skirted(sliding), band), band)).toBeLessThan(1e-9);
+
+  // Knees bent toward whoever is looking, the hem comes up with them.
+  const crouched = skirted(stance(posed({ crouch: 1 })));
+  expect(moved(crouched, { x: 120, y: 270 }).y).toBeLessThan(266);
+  // Legs apart, it is a little wider, and never much.
+  const astride = skirted(stance(posed({ hipL: 34, hipR: 34 })));
+  expect(astride[0]).toBeGreaterThan(1.02);
+  expect(astride[0]).toBeLessThanOrEqual(1.2);
 });

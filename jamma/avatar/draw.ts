@@ -93,6 +93,9 @@ const BACK_OF_HAIR = filled(
 );
 /** The name hair tied behind the head is drawn under. */
 export const TAIL = 'jamma-tail';
+/** A skirt, or the skirt of a dress, is marked too, so a figure can swing it with the legs. */
+export const SKIRT = 'jamma-skirt';
+const hung = (art: string | undefined) => (art ? `<g class="${SKIRT}">${art}</g>` : undefined);
 // How far a head has turned, as a share of all the way, by the time a tail is right round.
 const TAIL_IS_ROUND = 0.7;
 
@@ -250,7 +253,11 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
 
   for (const slot of order) {
     pieces('trunk', slot, TRUNK);
-    if (TRUNK.includes(HOME[slot])) add('trunk', HOME[slot], slot, facingArt(slot));
+    const item = worn.get(slot)?.item;
+    // The skirt of a dress hangs from the hips, under the rest of the dress.
+    add('trunk', 'pelvis', slot, hung(away ? (item?.skirtRear ?? item?.skirt) : item?.skirt));
+    if (!TRUNK.includes(HOME[slot])) continue;
+    add('trunk', HOME[slot], slot, item?.sways ? hung(facingArt(slot)) : facingArt(slot));
   }
   for (const slot of order) {
     pieces('head', slot, ['head']);

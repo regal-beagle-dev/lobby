@@ -21,6 +21,14 @@ export type Art = {
    * buttons, a cap without its peak. Without it the front does for the back as well.
    */
   rear?: string;
+  /**
+   * The skirt of a dress or a robe: the part that hangs from the hips, which is drawn under
+   * the rest of it and swings with the legs. `skirtRear` is the same seen from behind.
+   */
+  skirt?: string;
+  skirtRear?: string;
+  /** A bottom that is all skirt, and swings with the legs. */
+  sways?: boolean;
   /** Hair that leaves the sides and back of the head bare: a crest. */
   bare?: boolean;
   /** Hair tied behind the head, which a hat doesn't hide: a ponytail sticks out past it. */

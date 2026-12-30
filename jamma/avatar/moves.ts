@@ -1542,6 +1542,77 @@ const scoop: Move = {
   at: (t, doing) => [scoopedOpen, scooped, scoopedBack][across(doing) + 1]?.(t) ?? scooped(t),
 };
 
+// A throw taken at a base at full stretch: a long step toward it with the glove right out
+// in front, the other foot left behind on the base, and back up with the ball. To the
+// glove's own side it is an open reach, and to the other the glove comes across the body.
+const reached = (way: -1 | 1) => {
+  const open = way < 0;
+  const out: Spot = open ? [34, 170] : [172, 166];
+  const taken: Spot = open ? [42, 176] : [164, 172];
+  const lunge = {
+    armLOver: 1,
+    x: 20 * way,
+    turn: 9 * way,
+    // Across the body the glove only gets there with the body turned to face the throw.
+    yaw: (open ? 0.28 : 0.8) * way,
+    crouch: 0.32,
+    bow: 0.14,
+    // The leg on the side of the throw strides out, and the other stays back on the base.
+    hipL: open ? 40 : 30,
+    hipR: open ? 30 : 40,
+    kneeL: open ? -18 : 0,
+    kneeR: open ? 0 : -18,
+    shoulderR: open ? 44 : -30,
+    elbowR: 26,
+    head: 5 * way,
+    look: (open ? 0.3 : 0.15) * way,
+  };
+  return keyed([
+    [0, {}],
+    [
+      0.2,
+      {
+        ...hands(open ? [70, 186] : [140, 184], undefined),
+        armLOver: 1,
+        x: 6 * way,
+        crouch: 0.2,
+        hipL: 10,
+        hipR: 10,
+      },
+      smooth,
+    ],
+    [0.45, { ...hands(out, undefined), ...lunge, tall: 0.98, wide: 1.03 }, settling],
+    [0.58, { ...hands(taken, undefined), ...lunge, x: 18 * way, crouch: 0.38 }, settling],
+    [
+      0.82,
+      {
+        ...hands([104, 190], [120, 188]),
+        ...IN_FRONT,
+        x: 6 * way,
+        turn: 2 * way,
+        crouch: 0.2,
+        hipL: 10,
+        hipR: 10,
+      },
+      smooth,
+    ],
+    [1, CAUGHT, springy],
+  ]);
+};
+const reachedOpen = reached(-1);
+const reachedAcross = reached(1);
+const reach: Move = {
+  lasts: 780,
+  loops: false,
+  handed: true,
+  shows: 0.45,
+  eases: 80,
+  marks: { caught: 0.45 },
+  moods: [[0.1, 0.5, 'set']],
+  // With nowhere said, it is to the glove's own side.
+  at: (t, doing) => (across(doing) > 0 ? reachedAcross : reachedOpen)(t),
+};
+
 // A dive: a step the other way, then laid right out in the air with the glove reaching, down
 // on the grass, a skid, and it stays down with the glove up to show the ball.
 const DOVE = (way: -1 | 1): Partial<Pose> => ({
@@ -1686,6 +1757,40 @@ const slide: Move = {
 };
 
 // A small celebration: the fist drawn back by the shoulder and pulled down hard.
+// A hand up to slap somebody else's, on the side of the picture they are, with a little
+// hop into it.
+const slapped = (way: -1 | 1) => {
+  const hand = (spot: Spot) => (way > 0 ? hands(undefined, spot) : hands(spot, undefined));
+  const up: Spot = way > 0 ? [198, 98] : [42, 98];
+  return keyed([
+    [0, {}],
+    [
+      0.3,
+      { ...hand(way > 0 ? [176, 152] : [64, 152]), crouch: 0.24, turn: -2 * way, head: 3 * way },
+      settling,
+    ],
+    [
+      0.5,
+      { ...hand(up), y: 9, tall: 1.04, turn: 4 * way, head: -4 * way, look: 0.25 * way },
+      gathering,
+    ],
+    [0.64, { ...hand(up), y: 3, turn: 3 * way, look: 0.25 * way }, settling],
+    [1, {}, smooth],
+  ]);
+};
+const slappedLeft = slapped(-1);
+const slappedRight = slapped(1);
+const highFive: Move = {
+  lasts: 720,
+  loops: false,
+  shows: 0.5,
+  eases: 70,
+  marks: { clap: 0.5 },
+  moods: [[0, 1, 'glad']],
+  // With nowhere said, it is to the right of the picture.
+  at: (t, doing) => (doing.to === 'left' ? slappedLeft : slappedRight)(t),
+};
+
 const fistPump: Move = {
   lasts: 760,
   loops: false,
@@ -1783,9 +1888,11 @@ export const MOVES: Record<string, Move> = {
   catch: caught,
   'catch-high': caughtHigh,
   scoop,
+  reach,
   dive,
   slide,
   'fist-pump': fistPump,
+  'high-five': highFive,
   clap,
 };
 
