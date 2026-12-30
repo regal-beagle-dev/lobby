@@ -153,3 +153,21 @@ test('there are three bodies, and the one everybody had is the tallest', () => {
     ['body.small', 0.8],
   ]);
 });
+
+test('curly hair comes short, long and in a ponytail, all free', () => {
+  for (const id of ['hair.curly', 'hair.curly-long', 'hair.curly-ponytail']) {
+    expect(itemCalled(id)?.cost).toBe(0);
+    // Each has curls on top: the same round ones, more than a few.
+    expect(art[id]?.front?.match(/<circle/g)?.length).toBeGreaterThan(5);
+  }
+  expect(art['hair.curly']?.back).toBeUndefined();
+  // Long curls hang behind, down to the shoulders, and from behind are curls all over.
+  const long = art['hair.curly-long'];
+  expect(long?.back?.match(/<circle/g)?.length).toBe(8);
+  expect(long?.rear?.match(/<circle/g)?.length).toBeGreaterThan(15);
+  // The ponytail is a bunch of curls to one side, tied.
+  const tied = art['hair.curly-ponytail'];
+  expect(tied?.back?.match(/<circle/g)?.length).toBeGreaterThan(5);
+  expect(tied?.back).toContain('#ff5fa2');
+  expect(tied?.rear).toBeUndefined();
+});

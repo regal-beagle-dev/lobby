@@ -19,6 +19,44 @@ const hanging = (ends: string) =>
 const MOHAWK =
   'M100 70 L96 36 L108 44 L112 12 L122 34 L132 10 L136 42 L148 34 L142 70 Q120 60 100 70 Z';
 
+// Curls, as a row of round ones. Each is `x`, `y` and how big.
+const curls = (spots: readonly (readonly [number, number, number])[]) =>
+  spots.map(([x, y, r]) => circle(x, y, r, '{tint}')).join('');
+// The hair in among the curls, with no line round it.
+const UNDER_THE_CURLS = '<ellipse cx="120" cy="60" rx="54" ry="26" fill="{tint}"/>';
+const CURLY_TOP =
+  curls([
+    [64, 80, 21],
+    [176, 80, 21],
+    [74, 54, 22],
+    [166, 54, 22],
+    [96, 38, 22],
+    [144, 38, 22],
+    [120, 32, 22],
+  ]) + UNDER_THE_CURLS;
+// Curls pulled back: the same on top, and close to the head at the sides.
+const CURLS_PULLED_BACK =
+  curls([
+    [62, 80, 15],
+    [178, 80, 15],
+    [74, 56, 20],
+    [166, 56, 20],
+    [96, 40, 21],
+    [144, 40, 21],
+    [120, 34, 21],
+  ]) + UNDER_THE_CURLS;
+// Ringlets down each side of the face to the shoulders, and the hair between them.
+const RINGLETS = [
+  [50, 108, 22],
+  [44, 138, 22],
+  [48, 168, 21],
+  [60, 194, 18],
+] as const;
+const LONG_CURLS =
+  filled('M64 70 H176 V198 Q120 210 64 198 Z', '{tint}') +
+  curls(RINGLETS) +
+  curls(RINGLETS.map(([x, y, r]) => [240 - x, y, r] as const));
+
 export const hair: Record<string, Art> = {
   'hair.short': { color: BROWN, front: filled(swept, '{tint}') },
   'hair.spiky': {
@@ -50,17 +88,44 @@ export const hair: Record<string, Art> = {
       '{tint}',
     ),
   },
-  'hair.curly': {
+  'hair.curly': { color: BROWN, front: CURLY_TOP },
+  // The same curls on top, and ringlets down to the shoulders. From behind it is all curls.
+  'hair.curly-long': {
     color: BROWN,
-    front:
-      circle(64, 80, 21, '{tint}') +
-      circle(176, 80, 21, '{tint}') +
-      circle(74, 54, 22, '{tint}') +
-      circle(166, 54, 22, '{tint}') +
-      circle(96, 38, 22, '{tint}') +
-      circle(144, 38, 22, '{tint}') +
-      circle(120, 32, 22, '{tint}') +
-      '<ellipse cx="120" cy="60" rx="54" ry="26" fill="{tint}"/>',
+    back: LONG_CURLS,
+    front: CURLY_TOP,
+    rear:
+      filled(
+        'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L190 178 Q120 200 50 178 Z',
+        '{tint}',
+      ) +
+      curls(RINGLETS) +
+      curls(RINGLETS.map(([x, y, r]) => [240 - x, y, r] as const)) +
+      curls([
+        [84, 198, 18],
+        [120, 202, 18],
+        [156, 198, 18],
+      ]) +
+      CURLY_TOP +
+      stroke(
+        'M96 96 q10 8 0 18 M140 84 q-10 8 0 18 M120 128 q10 8 0 18 M84 150 q10 8 0 16 M156 146 q-10 8 0 16',
+        '{shade}',
+        3,
+      ),
+  },
+  // Curls pulled back and tied, with the rest of them in a bunch behind.
+  'hair.curly-ponytail': {
+    color: BROWN,
+    back:
+      curls([
+        [196, 58, 18],
+        [214, 80, 20],
+        [221, 108, 20],
+        [216, 136, 19],
+        [206, 160, 16],
+        [198, 178, 12],
+      ]) + circle(180, 50, 9, '#ff5fa2'),
+    front: CURLS_PULLED_BACK,
   },
   'hair.long': {
     color: BROWN,

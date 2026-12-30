@@ -8,6 +8,8 @@
     { "id": "hair.thick", "name": "Thick", "cost": 0 },
     { "id": "hair.shaggy", "name": "Shaggy", "cost": 0 },
     { "id": "hair.curly", "name": "Curly", "cost": 0 },
+    { "id": "hair.curly-long", "name": "Long curls", "cost": 0 },
+    { "id": "hair.curly-ponytail", "name": "Curly ponytail", "cost": 0 },
     { "id": "hair.long", "name": "Long", "cost": 0 },
     { "id": "hair.bob", "name": "Bob", "cost": 0 },
     { "id": "hair.pigtails", "name": "Pigtails", "cost": 0 },
