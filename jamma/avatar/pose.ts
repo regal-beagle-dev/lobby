@@ -296,6 +296,28 @@ const toward = (from: Bent, to: Bent, share: number): Bent => ({
   elbow: from.elbow + wrapped(to.elbow - from.elbow) * share,
 });
 
+/**
+ * How big a body is under its head, as shares of the usual: how `tall`, and how `wide` for
+ * its height, so a taller body of the same width is the same build.
+ */
+export type Size = { tall: number; wide: number };
+
+export const USUAL: Size = { tall: 1, wide: 1 };
+
+// A limb drawn from one joint to the next, made as much thicker across as the body is wider.
+// Its joints stay where they are.
+function thicker(from: Point, to: Point, wide: number): Matrix {
+  const far = Math.hypot(to.x - from.x, to.y - from.y);
+  const across = { x: -(to.y - from.y) / far, y: (to.x - from.x) / far };
+  const more = wide - 1;
+  const [a, b, d] = [
+    1 + more * across.x ** 2,
+    more * across.x * across.y,
+    1 + more * across.y ** 2,
+  ];
+  return [a, b, b, d, from.x - a * from.x - b * from.y, from.y - b * from.x - d * from.y];
+}
+
 /** Where each part of the body is, for a pose: a matrix for the art drawn on it. */
 export type Stance = {
   parts: Record<Part, Matrix>;
@@ -310,8 +332,9 @@ export type Stance = {
 /**
  * Works a pose out into where everything is. `hand` is the one that holds things, and
  * `both` says whether what it holds is long enough for the other hand to take hold of too.
- * `build` is how big the body is under the head, as a share of the tallest: a smaller
- * player has the same head, and holds the same sword. `before` is how each reaching arm
+ * `size` is how big the body is under the head: a smaller player has the same head, and
+ * holds the same sword, and a wider one has a wider trunk, thicker limbs, and shoulders and
+ * hips further apart. `before` is how each reaching arm
  * was bent the last time, for a figure that is moving, so an elbow never flops over: it stays
  * as it was, or swings across a little at a time.
  */
@@ -319,9 +342,11 @@ export function stance(
   pose: Pose,
   hand: Hand = 'right',
   both = false,
-  build = 1,
+  size: Size = USUAL,
   before: Bends = {},
 ): Stance {
+  const build = size.tall;
+  const girth = size.wide;
   const crouch = clamp(pose.crouch);
   const ground = JOINTS.ground;
   const root = chain(
@@ -364,11 +389,12 @@ export function stance(
   const torso = after(pelvis, about(JOINTS.waist, pose.torso + tipped));
   const lean = pose.pelvis + pose.torso + tipped;
 
-  const squeezed = scaled({ x: middle, y: waist }, 0.6 + 0.4 * Math.cos(side), upright);
+  const squeezed = scaled({ x: middle, y: waist }, (0.6 + 0.4 * Math.cos(side)) * girth, upright);
   const brought = (joint: Point, share: number) =>
     slide((middle - joint.x) * (1 - share), (waist - joint.y) * (1 - upright));
-  const shoulders = (side_: Side) => after(torso, brought(SIDES[side_].shoulder, Math.cos(side)));
-  const hips = 0.25 + 0.75 * Math.cos(side);
+  const shoulders = (side_: Side) =>
+    after(torso, brought(SIDES[side_].shoulder, Math.cos(side) * girth));
+  const hips = (0.25 + 0.75 * Math.cos(side)) * girth;
 
   // At rest the arms hang out a little to each side. Side on, that is toward and away from
   // whoever is looking, so they are drawn hanging straight down.
@@ -411,9 +437,11 @@ export function stance(
         ? [pose.shoulderL, pose.elbowL, pose.reachL, pose.handLX, pose.handLY]
         : [pose.shoulderR, pose.elbowR, pose.reachR, pose.handRX, pose.handRY];
     if (clamp(share) === 0) return { shoulder, elbow };
+    // A spot is where it is on a body of the usual width. On a wider one it is as much
+    // further from the middle as the shoulders are, so a hand by a shoulder stays by it.
     const to = reach(
       side,
-      moved(drop, { x, y }),
+      moved(drop, { x: middle + (x - middle) * girth, y }),
       lean,
       shoulders(side),
       hang,
@@ -459,6 +487,10 @@ export function stance(
   const legR = leg('R', pose.hipR, pose.kneeR, pose.stepR);
 
   const placed = (m: Matrix) => after(root, m);
+  const limb = (m: Matrix, from: Point, to: Point) =>
+    placed(girth === 1 ? m : after(m, thicker(from, to, girth)));
+  const { shoulderL, elbowL, handL, shoulderR, elbowR, handR } = JOINTS;
+  const { hipL, kneeL, footL, hipR, kneeR, footR } = JOINTS;
   return {
     parts: {
       head: placed(
@@ -471,14 +503,14 @@ export function stance(
       ),
       torso: placed(after(torso, squeezed)),
       pelvis: placed(after(pelvis, squeezed)),
-      'armL.upper': placed(arms.L.upper),
-      'armL.lower': placed(arms.L.lower),
-      'armR.upper': placed(arms.R.upper),
-      'armR.lower': placed(arms.R.lower),
-      'legL.upper': placed(legL.upper),
-      'legL.lower': placed(legL.lower),
-      'legR.upper': placed(legR.upper),
-      'legR.lower': placed(legR.lower),
+      'armL.upper': limb(arms.L.upper, shoulderL, elbowL),
+      'armL.lower': limb(arms.L.lower, elbowL, handL),
+      'armR.upper': limb(arms.R.upper, shoulderR, elbowR),
+      'armR.lower': limb(arms.R.lower, elbowR, handR),
+      'legL.upper': limb(legL.upper, hipL, kneeL),
+      'legL.lower': limb(legL.lower, kneeL, footL),
+      'legR.upper': limb(legR.upper, hipR, kneeR),
+      'legR.lower': limb(legR.lower, kneeR, footR),
     },
     held: placed(chain(inHand, holding === 'R' ? STILL : MIRROR, scaled(JOINTS.handR, full, full))),
     thing: placed(thing),

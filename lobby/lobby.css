@@ -568,6 +568,99 @@ button:disabled {
   font-size: 1rem;
 }
 
+.sizes {
+  width: min(100%, 26rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+}
+
+.sizes legend {
+  padding: 0 0 0.4rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.sizes label {
+  width: 100%;
+  display: grid;
+  gap: 0.2rem;
+  color: var(--soft);
+}
+
+/* A slider a small finger can take hold of: a fat track, and a thumb as big as a button. */
+.sizes input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background: transparent;
+}
+
+.sizes input[type="range"]::-webkit-slider-runnable-track {
+  height: 0.7rem;
+  border-radius: 0.35rem;
+  background: var(--tile-hover);
+}
+
+.sizes input[type="range"]::-moz-range-track {
+  height: 0.7rem;
+  border-radius: 0.35rem;
+  background: var(--tile-hover);
+}
+
+.sizes input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-top: -0.75rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--cool);
+}
+
+.sizes input[type="range"]::-moz-range-thumb {
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--cool);
+}
+
+.sizes input[type="range"]:disabled {
+  opacity: 0.55;
+}
+
+/* Each name sits under its own height: the first from the left end, the last from the right. */
+.sizes .marks {
+  position: relative;
+  width: 100%;
+  height: 1.4rem;
+  margin-top: -0.6rem;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+.sizes .mark {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.sizes .taller {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sizes .taller .lock {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
 .swatch {
   width: 2.75rem;
   height: 2.75rem;

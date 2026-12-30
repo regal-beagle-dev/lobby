@@ -215,8 +215,80 @@ test('a game can ask where a hand, a foot, the head or the chest is', () => {
   expect(pointOf(stood, 'chest')).toEqual({ x: 120, y: 190, turn: 0 });
 });
 
+test('a taller body stands on the same spot, with its head higher and the size it always is', () => {
+  const tall = stance(REST, 'right', false, { tall: 1.4, wide: 1 });
+
+  expect(pointOf(tall, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  const up = (JOINTS.ground.y - JOINTS.neck.y) * 0.4;
+  expect(pointOf(tall, 'head').y).toBeCloseTo(98 - up, 6);
+  near(tall.parts.head, [1, 0, 0, 1, 0, -up]);
+  expect(tall.parts.torso[0]).toBeCloseTo(1.4, 6);
+  expect(tall.held[0]).toBeCloseTo(1, 6);
+});
+
+test('a wider body has a wider trunk, thicker limbs and joints further apart, and is no taller', () => {
+  const wide = stance(REST, 'right', false, { tall: 1, wide: 1.3 });
+  const usual = stance(REST);
+
+  // The trunk is that much wider about its middle, and no taller. The head is as it was.
+  expect(wide.parts.torso[0]).toBeCloseTo(1.3, 6);
+  expect(wide.parts.torso[3]).toBeCloseTo(1, 6);
+  expect(pointOf(wide, 'chest')).toEqual(pointOf(usual, 'chest'));
+  near(wide.parts.head, usual.parts.head);
+  // The shoulders and the hips are that much further from the middle.
+  expect(moved(wide.parts['armL.upper'], JOINTS.shoulderL).x).toBeCloseTo(120 - 34 * 1.3, 6);
+  expect(moved(wide.parts['armR.upper'], JOINTS.shoulderR).x).toBeCloseTo(120 + 34 * 1.3, 6);
+  expect(moved(wide.parts['legL.upper'], JOINTS.hipL).x).toBeCloseTo(120 - 14 * 1.3, 6);
+  expect(pointOf(wide, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
+  expect(pointOf(wide, 'hand-left').x).toBeLessThan(pointOf(usual, 'hand-left').x);
+  expect(pointOf(wide, 'hand-left').y).toBeCloseTo(pointOf(usual, 'hand-left').y, 6);
+  // Each limb is as long as it was, and still meets the next one at the joint.
+  for (const [upper, lower, top, bend, end] of [
+    ['armL.upper', 'armL.lower', JOINTS.shoulderL, JOINTS.elbowL, JOINTS.handL],
+    ['legR.upper', 'legR.lower', JOINTS.hipR, JOINTS.kneeR, JOINTS.footR],
+  ] as const) {
+    expect(apart(moved(wide.parts[upper], bend), moved(wide.parts[lower], bend))).toBeCloseTo(0, 6);
+    expect(apart(moved(wide.parts[upper], top), moved(wide.parts[upper], bend))).toBeCloseTo(
+      apart(top, bend),
+      6,
+    );
+    expect(apart(moved(wide.parts[lower], bend), moved(wide.parts[lower], end))).toBeCloseTo(
+      apart(bend, end),
+      6,
+    );
+    // A spot ten to one side of the limb is thirteen to that side of it.
+    const far = apart(top, bend);
+    const beside = {
+      x: top.x - ((bend.y - top.y) / far) * 10,
+      y: top.y + ((bend.x - top.x) / far) * 10,
+    };
+    expect(apart(moved(wide.parts[upper], beside), moved(wide.parts[upper], top))).toBeCloseTo(
+      13,
+      6,
+    );
+  }
+  // What it holds is the size it always was.
+  near(
+    wide.held,
+    usual.held.map((value, index) => (index === 4 ? value + 34 * 0.3 : value)) as unknown as Matrix,
+  );
+});
+
+test('a wider body reaches for a spot as far out from its middle as it is wider', () => {
+  const spot = { x: 150, y: 150 };
+  const pose = posed({ reachR: 1, handRX: spot.x, handRY: spot.y });
+  const wide = stance(pose, 'right', false, { tall: 1, wide: 1.3 });
+
+  expect(apart(pointOf(wide, 'hand-right'), { x: 120 + 30 * 1.3, y: 150 })).toBeLessThan(0.01);
+  // So a hand beside a shoulder is still beside it, and not on top of it.
+  const beside = posed({ reachL: 1, handLX: 90, handLY: 176 });
+  const thin = stance(beside, 'right', false, { tall: 1, wide: 0.85 });
+  const shoulder = moved(thin.parts['armL.upper'], JOINTS.shoulderL);
+  expect(pointOf(thin, 'hand-left').x - shoulder.x).toBeCloseTo(4 * 0.85, 6);
+});
+
 test('a smaller body stands on the same spot, with shorter arms and the same head', () => {
-  const small = stance(REST, 'right', false, 0.8);
+  const small = stance(REST, 'right', false, { tall: 0.8, wide: 1 });
 
   expect(pointOf(small, 'foot-left').y).toBeCloseTo(JOINTS.ground.y, 6);
   expect(pointOf(small, 'chest').y).toBeGreaterThan(190 + 15);

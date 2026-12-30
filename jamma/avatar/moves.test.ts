@@ -13,7 +13,18 @@ import {
   WINDUPS,
   type WindUp,
 } from './moves';
-import { type Bends, bentToward, CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
+import {
+  type Bends,
+  bentToward,
+  CHANNELS,
+  moved,
+  type Pose,
+  pointOf,
+  REST,
+  type Size,
+  stance,
+  USUAL as USUAL_SIZE,
+} from './pose';
 import { JOINTS } from './rig';
 import { BAT_LONG } from './things';
 
@@ -426,12 +437,12 @@ test('walking and running sideways swing the legs past each other and bend the k
 
 // How far the elbows jump at most, from one moment to the next, played as a figure plays it:
 // each arm told how it was bent the moment before, and swinging over when it has to.
-const worstElbowJump = (poses: Pose[], both: boolean) => {
+const worstElbowJump = (poses: Pose[], both: boolean, size: Size = USUAL_SIZE) => {
   let bends: Bends = {};
   let before: { x: number; y: number }[] | undefined;
   let worst = 0;
   for (const pose of poses) {
-    const placed = stance(pose, 'right', both, 1, bends);
+    const placed = stance(pose, 'right', both, size, bends);
     bends = bentToward(bends, placed.bends, 0.05);
     const elbows = [
       moved(placed.parts['armL.upper'], JOINTS.elbowL),
@@ -445,6 +456,25 @@ const worstElbowJump = (poses: Pose[], both: boolean) => {
   }
   return worst;
 };
+
+test('a bigger, wider body and a smaller, thinner one keep their elbows where they were too', () => {
+  const sizes: Size[] = [
+    { tall: 1.4, wide: 1.35 },
+    { tall: 0.8, wide: 0.85 },
+  ];
+  for (const name of ['bat', 'swing', 'bunt', 'wind-up', 'pitch', 'throw', 'catch', 'scoop']) {
+    const move = MOVES[name];
+    if (!move) throw new Error(`no ${name}`);
+    for (const style of waysOf(name)) {
+      const poses = moments(400).map((share) => move.at(share, style));
+      for (const size of sizes) {
+        const told = `${name} as ${JSON.stringify(style)} at ${JSON.stringify(size)}`;
+        // A body that much taller moves its elbows that much further in the same moment.
+        expect(worstElbowJump(poses, true, size), told).toBeLessThan(10 * Math.max(1, size.tall));
+      }
+    }
+  }
+});
 
 test('no arm flops: in every move, every way, an elbow never jumps from one side to the other', () => {
   for (const [name, move] of Object.entries(MOVES)) {

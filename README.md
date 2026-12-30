@@ -27,6 +27,11 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A tile shows the player wearing that choice, and picking it wears it. "Nothing" takes
     it off, where a slot can go empty: a body, a face and clothes can't.
   - Colors sit under the rack, and "Any color" opens the browser's own picker.
+  - The body's rack is two sliders in place of tiles. "How tall" runs from Small to Tall,
+    which are children's heights, and "How wide" from thinner to chunkier. "Taller, for
+    grown-ups" asks for a grown-up's PIN, and then the slider goes on past Tall until the
+    page is left. A player who is taller than Tall has a slider that won't move until a
+    PIN again, so no kid shrinks a parent or outgrows one. How wide has no lock.
   - "Surprise me" is a new outfit out of what the player can wear, on the same body.
   - Every change shows at once and is saved a moment later, as the whole avatar. There is
     no Save button, so the page says "Saved! Your avatar is safe." each time. If a change
@@ -209,9 +214,18 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - A figure shows a feeling on its face: `glad`, `sad`, `ouch`, `set` or `wow`, drawn in
     `jamma/avatar/moods.ts`. A move can bring one for part of its length, and a game sets
     one with `figure.mood`. It fades in over the player's own face and never replaces it.
-  - How tall a player is, is their body: `body.small` and `body.medium` are the tallest
-    body's drawing at four fifths and nine tenths, under a head that stays the size it is,
-    so every hat and face still fits. A still picture is drawn the same way.
+  - How big a player is, is two numbers on their body, `tall` and `wide`, in percent. The
+    body under the head is drawn that much taller, and its trunk and limbs that much wider
+    for its height, with the shoulders and hips as much further apart. The head stays the
+    size it is, so every hat and face still fits, and so does what a hand holds. A limb
+    is made thicker across and no longer, so its joints stay where they are, and a spot a
+    hand reaches for is as much further from the middle as the shoulders are.
+    `body.small` and `body.medium`, the first way to be smaller, are still drawn at four
+    fifths and nine tenths for whoever wears one.
+  - A figure is the player's real size on the canvas every figure has, so a grown-up stands
+    over a child and their head can be above the top of the element. A still picture
+    always fits: one too tall for it is drawn smaller, all of it, from the ground up. A
+    close-up for a rack shows the body every item was drawn on.
   - A body bends over at the waist, by `bow` in the pose: the trunk is drawn shorter and the
     shoulders, head and hands come down. A fielder waits bent over, a scoop gets the glove
     to the grass, and a pitch ends bent right over the front leg.
