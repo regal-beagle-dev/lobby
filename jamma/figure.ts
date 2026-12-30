@@ -160,6 +160,9 @@ class Follow {
 // where it would start to cross the face. In radians.
 const OVER_THE_HEAD = (38 * Math.PI) / 180;
 
+// How far in toward the head a ponytail comes when the head is side on.
+const TAIL_TUCKS_IN = 16;
+
 // How long an elbow takes to swing half way over to the other side, in milliseconds.
 const BENDS_OVER = 70;
 
@@ -515,8 +518,13 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       // Hair is carried a little way round with a turning face, and what hangs behind slides
       // toward the back of the head. On the other side of the head both are the other way
       // round, so the tail is put back by as much.
-      const slid = facing === 'front' ? -Math.sin((drawn.look * Math.PI) / 2) * 18 : 0;
-      const at = `translate(${((1 - side) * (120 - slid)).toFixed(2)} 0) scale(${side.toFixed(3)} 1)`;
+      const turned = facing === 'front' ? Math.sin((drawn.look * Math.PI) / 2) : 0;
+      const slid = -turned * 18;
+      // Side on, the back of the head is narrower than the head is from the front, so the
+      // tail is tucked in against it.
+      const tucked = Math.abs(turned) * TAIL_TUCKS_IN;
+      const across = (1 - side) * (120 - slid) - side * tucked;
+      const at = `translate(${across.toFixed(2)} 0) scale(${side.toFixed(3)} 1)`;
       if (at !== tailAt) {
         tailAt = at;
         tail.setAttribute('transform', at);
