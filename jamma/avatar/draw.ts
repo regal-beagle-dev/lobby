@@ -162,16 +162,18 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
   };
 
   const layers: Layer[] = [];
-  const add = (group: Group, part: Part, slot: Slot, art: string | undefined) => {
+  // A hat hides the hair above its brim, but not hair that is `loose` of it.
+  const add = (group: Group, part: Part, slot: Slot, art: string | undefined, loose = false) => {
     const found = worn.get(slot);
     // The eyes are drawn by the face that shows them, not as a layer of their own.
     if (!found || !art || slot === 'iris') return;
     const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin), eyes));
+    const hidden = slot === 'hair' && underHat && !loose;
     layers.push({
       group,
       part,
       slot,
-      art: slot === 'hair' && underHat ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn,
+      art: hidden ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn,
     });
   };
   // From behind an item shows its back, and what hung behind the character hangs over it.
@@ -179,7 +181,9 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     const item = worn.get(slot)?.item;
     if (!item || !away) return item?.front;
     if (item.rear !== undefined) return item.rear;
-    return (slot === 'hair' ? item.front + BACK_OF_HAIR : item.front) + (item.back ?? '');
+    // Hair tied behind is drawn by itself, after the rest, so a hat can leave it showing.
+    const behind = item.tied ? '' : (item.back ?? '');
+    return (slot === 'hair' ? item.front + BACK_OF_HAIR : item.front) + behind;
   };
   // What an item puts on these parts: every outline first, then every color, so two lengths
   // of a limb meet with no line across the joint.
@@ -190,7 +194,12 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     for (const part of parts) add(group, part, slot, on[part]?.fill);
   };
 
-  if (!away) for (const slot of order) add('back', HOME[slot], slot, worn.get(slot)?.item.back);
+  if (!away) {
+    for (const slot of order) {
+      const item = worn.get(slot)?.item;
+      add('back', HOME[slot], slot, item?.back, item?.tied === true);
+    }
+  }
   for (const limb of LIMBS) {
     for (const slot of order) pieces(limb, slot, [`${limb}.upper`, `${limb}.lower`]);
   }
@@ -203,7 +212,10 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
   }
   for (const slot of order) {
     pieces('head', slot, ['head']);
-    if (HOME[slot] === 'head') add('head', 'head', slot, facingArt(slot));
+    if (HOME[slot] !== 'head') continue;
+    add('head', 'head', slot, facingArt(slot));
+    const item = worn.get(slot)?.item;
+    if (away && item?.tied && item.rear === undefined) add('head', 'head', slot, item.back, true);
   }
   add('held', HOME.hand, 'hand', facingArt('hand'));
 

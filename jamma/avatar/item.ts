@@ -23,6 +23,8 @@ export type Art = {
   rear?: string;
   /** Hair that leaves the sides and back of the head bare: a crest. */
   bare?: boolean;
+  /** Hair tied behind the head, which a hat doesn't hide: a ponytail sticks out past it. */
+  tied?: boolean;
   /** A body smaller than the tallest, as a share of it. The head stays the size it is. */
   build?: number;
   /** A boot whose leg goes on over the trousers. */

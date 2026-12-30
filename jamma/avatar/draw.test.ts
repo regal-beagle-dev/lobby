@@ -376,3 +376,20 @@ test('a cap’s peak is on the face, so it comes round with a head that turns an
     'data-down="86"',
   );
 });
+
+test('a hat hides the hair above its brim, but a ponytail sticks out past it', () => {
+  const clipped = (avatar: Record<string, unknown>, facing: 'front' | 'away' = 'front') =>
+    dressed(avatar, facing)
+      .layers.filter((layer) => layer.slot === 'hair')
+      .map((layer) => layer.art.includes('clip-path'));
+
+  const cap = { head: { item: 'head.cap' } };
+  // Long hair is hidden above the brim, behind the head as well as on top of it.
+  expect(clipped({ ...cap, hair: { item: 'hair.long' } })).toEqual([true, true]);
+  // A ponytail is behind the head and the hat, and whatever of it shows past them is there.
+  for (const item of ['hair.ponytail', 'hair.curly-ponytail']) {
+    expect(clipped({ ...cap, hair: { item } })).toEqual([false, true]);
+    expect(clipped({ ...cap, hair: { item } }, 'away')).toEqual([true, false]);
+    expect(clipped({ hair: { item } })).toEqual([false, false]);
+  }
+});

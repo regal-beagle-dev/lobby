@@ -47,13 +47,13 @@ const CURLS_PULLED_BACK =
   ]) + UNDER_THE_CURLS;
 // Ringlets down each side of the face to the shoulders, and the hair between them.
 const RINGLETS = [
-  [50, 108, 22],
-  [44, 138, 22],
-  [48, 168, 21],
-  [60, 194, 18],
+  [55, 108, 17],
+  [51, 133, 17],
+  [54, 158, 16],
+  [61, 180, 14],
 ] as const;
 const LONG_CURLS =
-  filled('M64 70 H176 V198 Q120 210 64 198 Z', '{tint}') +
+  filled('M68 70 H172 V184 Q120 194 68 184 Z', '{tint}') +
   curls(RINGLETS) +
   curls(RINGLETS.map(([x, y, r]) => [240 - x, y, r] as const));
 
@@ -89,24 +89,24 @@ export const hair: Record<string, Art> = {
     ),
   },
   'hair.curly': { color: BROWN, front: CURLY_TOP },
-  // The same curls on top, and ringlets down to the shoulders. From behind it is all curls.
+  // Neat curls on top, and ringlets down to the shoulders. From behind it is all curls.
   'hair.curly-long': {
     color: BROWN,
     back: LONG_CURLS,
-    front: CURLY_TOP,
+    front: CURLS_PULLED_BACK,
     rear:
       filled(
-        'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L190 178 Q120 200 50 178 Z',
+        'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L184 170 Q120 190 56 170 Z',
         '{tint}',
       ) +
       curls(RINGLETS) +
       curls(RINGLETS.map(([x, y, r]) => [240 - x, y, r] as const)) +
       curls([
-        [84, 198, 18],
-        [120, 202, 18],
-        [156, 198, 18],
+        [88, 186, 15],
+        [120, 190, 15],
+        [152, 186, 15],
       ]) +
-      CURLY_TOP +
+      CURLS_PULLED_BACK +
       stroke(
         'M96 96 q10 8 0 18 M140 84 q-10 8 0 18 M120 128 q10 8 0 18 M84 150 q10 8 0 16 M156 146 q-10 8 0 16',
         '{shade}',
@@ -116,13 +116,14 @@ export const hair: Record<string, Art> = {
   // Curls pulled back and tied, with the rest of them in a bunch behind.
   'hair.curly-ponytail': {
     color: BROWN,
+    tied: true,
     back:
       curls([
-        [196, 58, 18],
-        [214, 80, 20],
-        [220, 107, 19],
-        [215, 131, 16],
-        [207, 150, 12],
+        [194, 58, 16],
+        [209, 78, 17],
+        [215, 102, 16],
+        [211, 124, 14],
+        [204, 141, 11],
       ]) + circle(180, 50, 9, '#ff5fa2'),
     front: CURLS_PULLED_BACK,
   },
@@ -172,6 +173,7 @@ export const hair: Record<string, Art> = {
   },
   'hair.ponytail': {
     color: BROWN,
+    tied: true,
     back:
       filled(
         'M168 44 C206 36 232 70 222 112 C216 138 226 160 212 178 C204 150 190 128 184 96 Z',
