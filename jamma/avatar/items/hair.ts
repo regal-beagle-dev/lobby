@@ -52,6 +52,12 @@ const RINGLETS = [
   [54, 158, 16],
   [61, 180, 14],
 ] as const;
+// The curls at the ends of hair that is straight the rest of the way, on one side.
+const CURLED_ENDS = [
+  [52, 156, 14],
+  [66, 166, 13],
+  [84, 170, 12],
+] as const;
 const LONG_CURLS =
   filled('M68 70 H172 V184 Q120 194 68 184 Z', '{tint}') +
   curls(RINGLETS) +
@@ -112,6 +118,26 @@ export const hair: Record<string, Art> = {
         '{shade}',
         3,
       ),
+  },
+  // Straight from a parting down to the shoulders, where it turns up into curls.
+  'hair.curly-ends': {
+    color: BROWN,
+    back:
+      filled('M48 98 C42 40 92 26 120 26 C148 26 198 40 192 98 V152 H48 Z', '{tint}') +
+      curls(CURLED_ENDS) +
+      curls(CURLED_ENDS.map(([x, y, r]) => [240 - x, y, r] as const)),
+    front: filled(parted, '{tint}'),
+    rear:
+      filled('M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 L188 150 H52 Z', '{tint}') +
+      stroke('M96 62 Q91 106 95 148 M144 62 Q149 106 145 148', '{shade}', 3) +
+      curls([
+        [58, 158, 14],
+        [83, 164, 14],
+        [108, 167, 14],
+        [132, 167, 14],
+        [157, 164, 14],
+        [182, 158, 14],
+      ]),
   },
   // Curls pulled back and tied, with the rest of them in a bunch behind.
   'hair.curly-ponytail': {

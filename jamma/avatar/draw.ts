@@ -91,6 +91,23 @@ const BACK_OF_HAIR = filled(
   'M57 104 C51 58 86 34 120 34 C154 34 189 58 183 104 C182 130 158 146 120 146 C82 146 58 130 57 104 Z',
   '{tint}',
 );
+/** The name hair tied behind the head is drawn under. */
+export const TAIL = 'jamma-tail';
+// How far a head has turned, as a share of all the way, by the time a tail is right round.
+const TAIL_IS_ROUND = 0.7;
+
+/**
+ * Which side of the head hair tied behind it shows on: 1 for the right of the picture, where
+ * it is drawn, -1 for the left, and in between while it goes round the back. It is behind
+ * the head, so it is on the side the head has turned away from, and seen from behind it is
+ * on the other side from where the front shows it.
+ */
+export function tailSide(look: number, away: boolean): number {
+  if (away) return -1;
+  if (look <= 0) return 1;
+  return Math.cos(Math.PI * Math.min(1, look / TAIL_IS_ROUND));
+}
+
 // What there is to see of a face from behind.
 const FACE_SLOTS: readonly Slot[] = ['face', 'iris', 'nose', 'beard', 'eyes'];
 
@@ -169,11 +186,13 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     if (!found || !art || slot === 'iris') return;
     const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin), eyes));
     const hidden = slot === 'hair' && underHat && !loose;
+    // Hair tied behind is marked, so a figure can bring it round as the head turns.
+    const tail = loose ? `<g class="${TAIL}">${drawn}</g>` : drawn;
     layers.push({
       group,
       part,
       slot,
-      art: hidden ? `<g clip-path="url(#${clip})">${drawn}</g>` : drawn,
+      art: hidden ? `<g clip-path="url(#${clip})">${tail}</g>` : tail,
     });
   };
   // From behind an item shows its back, and what hung behind the character hangs over it.

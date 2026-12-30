@@ -258,6 +258,28 @@ test('a batter seen from behind has the bat up by the shoulder, whole and in fro
   expect((await drawn()).tilt).toBeGreaterThan(45);
 });
 
+test('a ponytail stays behind the head, whichever way the head has turned', async ({ page }) => {
+  await stand(page);
+  // How far across the figure the middle of the tail is, from 0 at the left to 1 at the right.
+  const tail = () =>
+    page.evaluate(async () => {
+      await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
+      const hair = document.querySelector('svg.jamma-figure .jamma-tail')?.getBoundingClientRect();
+      const all = document.querySelector('svg.jamma-figure')?.getBoundingClientRect();
+      return hair && all ? ((hair.left + hair.right) / 2 - all.left) / all.width : undefined;
+    });
+
+  await page.evaluate(() => window.figure.wear({ hair: { item: 'hair.ponytail' } }));
+  expect(await tail()).toBeGreaterThan(0.6);
+  await page.evaluate(() => window.figure.facing('left'));
+  await page.waitForTimeout(500);
+  expect(await tail()).toBeGreaterThan(0.6);
+  // Facing right, the back of the head is on the left, and so is the tail.
+  await page.evaluate(() => window.figure.facing('right'));
+  await page.waitForTimeout(500);
+  expect(await tail()).toBeLessThan(0.4);
+});
+
 test('a figure shows how it feels: a game says so, and a cheer is glad by itself', async ({
   page,
 }) => {

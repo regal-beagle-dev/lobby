@@ -5,7 +5,16 @@
 // `avatar`. This file is the part that is on the page. What a pose is, and what each move
 // is, are in `avatar/pose.ts` and `avatar/moves.ts`.
 
-import { dressed, type Eyes, type Facing, type Group, inColor, moodFace } from './avatar/draw';
+import {
+  dressed,
+  type Eyes,
+  type Facing,
+  type Group,
+  inColor,
+  moodFace,
+  TAIL,
+  tailSide,
+} from './avatar/draw';
 import { type How, Motion } from './avatar/motion';
 import { MOODS, MOVES, type Mood, STANCES, WINDUPS } from './avatar/moves';
 import {
@@ -230,6 +239,8 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let looking = Number.NaN;
   let ordered = '';
   let whole = false;
+  let tail: Element | undefined;
+  let tailAt = '';
   let stood: Stance = stance(motion.pose);
   let bent: Bends = {};
   let bentAt = 0;
@@ -272,6 +283,9 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       else runs.push({ name: layer.group, on, art });
     }
     nodes = runs.map((run) => group(run.name, run.on, run.art));
+    tail =
+      nodes.map((node) => node.mover.querySelector(`.${TAIL}`)).find((found) => found) ?? undefined;
+    tailAt = '';
     if (thing) {
       const fist = `<circle r="13" fill="${skin}" stroke="${LINE}" stroke-width="4"/>`;
       const held = group('held', 'thing', '');
@@ -495,6 +509,19 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       }
     }
     if (facing === 'away') trunk?.setAttribute('transform', written(stood.parts.torso));
+    if (tail) {
+      // Hair tied behind the head stays behind it: it goes round as the head turns.
+      const side = tailSide(drawn.look, facing === 'away');
+      // Hair is carried a little way round with a turning face, and what hangs behind slides
+      // toward the back of the head. On the other side of the head both are the other way
+      // round, so the tail is put back by as much.
+      const slid = facing === 'front' ? -Math.sin((drawn.look * Math.PI) / 2) * 18 : 0;
+      const at = `translate(${((1 - side) * (120 - slid)).toFixed(2)} 0) scale(${side.toFixed(3)} 1)`;
+      if (at !== tailAt) {
+        tailAt = at;
+        tail.setAttribute('transform', at);
+      }
+    }
     return motion.busy || lean.moving || slide.moving || bending;
   }
 
