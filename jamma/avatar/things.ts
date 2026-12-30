@@ -14,16 +14,20 @@ export type Thing = {
   long: boolean;
 };
 
+/** How far it is from where a bat is held to its end. */
+export const BAT_LONG = 140;
+
 export const THINGS: Record<string, Thing> = {
   bat: {
     long: true,
     art:
       outlined(
-        'M-3.5 24 L-3.5 -20 Q-8 -60 -8 -88 Q-8 -100 0 -100 Q8 -100 8 -88 Q8 -60 3.5 -20 L3.5 24 Z',
+        'M-4.5 26 L-4.5 -24 Q-11 -78 -11 -122 Q-11 -140 0 -140 Q11 -140 11 -122 Q11 -78 4.5 -24 L4.5 26 Z',
         '#d9a05b',
+        4.5,
       ) +
-      `<path d="M-4.5 -62 Q0 -58 4.5 -62" fill="none" stroke="#b5722f" stroke-width="2.5" stroke-linecap="round"/>` +
-      `<ellipse cx="0" cy="25" rx="7" ry="3.5" fill="#b5722f" stroke="${LINE}" stroke-width="3"/>`,
+      `<path d="M-6.5 -86 Q0 -80 6.5 -86" fill="none" stroke="#b5722f" stroke-width="3" stroke-linecap="round"/>` +
+      `<ellipse cx="0" cy="27" rx="8.5" ry="4" fill="#b5722f" stroke="${LINE}" stroke-width="3.5"/>`,
   },
   // A little above the fist that holds it, so it shows.
   ball: {

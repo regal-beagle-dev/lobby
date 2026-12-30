@@ -192,8 +192,8 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - From the front, no stance lets the bat cross the head, which would hide it: it is held
     out to the side. A test checks every stance at every moment.
   - From behind the plate the bat is this side of the head, so a stance, a swing and a bunt
-    are drawn another way there (`behind` on the move): the hands up by the back shoulder
-    and the bat nearly upright. Seen from behind a body turned side on, what the near hand
+    are drawn another way there (`behind` on the move): the hands by the back shoulder and
+    the bat laid back over it, more in some stances than in others. Seen from behind a body turned side on, what the near hand
     holds is drawn whole and over the head, where the body would otherwise hide it.
   - `figure.facing('away')` turns a figure's back. It has no face then, hair covers the back
     of its head, and an item with a `rear` is drawn that way: a cap shows its strap, a shirt

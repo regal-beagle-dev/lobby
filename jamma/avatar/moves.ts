@@ -536,12 +536,13 @@ type Stood = {
 // the side. The open one is turned to face the pitcher, and shows its back from there. Seen
 // from the front, every one has the hands out in front of the chest and holds the bat out far
 // enough that it never crosses the head, which would hide it. Seen from behind the plate the
-// bat is this side of the head, so it is where a batter has it: up by the back shoulder.
+// bat is this side of the head, so it is where a batter has it: the hands by the back
+// shoulder and the bat laid back over it, more in some stances than in others.
 const STOOD: Record<StanceName, Stood> = {
   classic: {
     hand: [146, 184],
     angle: 55,
-    behind: { hand: [140, 174], angle: 22 },
+    behind: { hand: [152, 178], angle: -42 },
     body: { bow: 0.08, yaw: 0.88, crouch: 0.2, torso: 2, hipL: 6, hipR: 6, kneeL: -4, kneeR: -4 },
     beats: 2,
     bounce: 0.035,
@@ -552,7 +553,7 @@ const STOOD: Record<StanceName, Stood> = {
   squat: {
     hand: [144, 190],
     angle: 60,
-    behind: { hand: [140, 182], angle: 30 },
+    behind: { hand: [150, 186], angle: -52 },
     body: {
       bow: 0.2,
       yaw: 0.6,
@@ -573,7 +574,7 @@ const STOOD: Record<StanceName, Stood> = {
   upright: {
     hand: [148, 178],
     angle: 47,
-    behind: { hand: [140, 168], angle: 8 },
+    behind: { hand: [150, 172], angle: -12 },
     body: { yaw: 0.95, crouch: 0.03, torso: 1, hipL: 2, hipR: 2, tall: 1.02 },
     beats: 1,
     bounce: 0.012,
@@ -584,7 +585,7 @@ const STOOD: Record<StanceName, Stood> = {
   open: {
     hand: [140, 188],
     angle: 58,
-    behind: { hand: [150, 180], angle: 32 },
+    behind: { hand: [160, 188], angle: 34 },
     body: {
       bow: 0.08,
       yaw: 0.15,
@@ -608,7 +609,7 @@ const STOOD: Record<StanceName, Stood> = {
   'high-hands': {
     hand: [150, 170],
     angle: 80,
-    behind: { hand: [143, 158], angle: 40, long: 0.75 },
+    behind: { hand: [154, 164], angle: -68, long: 0.85 },
     body: {
       bow: 0.05,
       yaw: 0.88,
@@ -629,7 +630,7 @@ const STOOD: Record<StanceName, Stood> = {
   'low-hands': {
     hand: [140, 200],
     angle: 62,
-    behind: { hand: [140, 198], angle: 30 },
+    behind: { hand: [150, 198], angle: -30 },
     body: { bow: 0.16, yaw: 0.82, crouch: 0.3, torso: 2, hipL: 10, hipR: 10, kneeL: -7, kneeR: -7 },
     beats: 2,
     bounce: 0.04,
@@ -640,7 +641,7 @@ const STOOD: Record<StanceName, Stood> = {
   'lean-back': {
     hand: [142, 188],
     angle: 62,
-    behind: { hand: [138, 180], angle: 26 },
+    behind: { hand: [150, 184], angle: -48 },
     body: {
       bow: 0.04,
       yaw: 1,
@@ -664,7 +665,7 @@ const STOOD: Record<StanceName, Stood> = {
   waggle: {
     hand: [146, 184],
     angle: 70,
-    behind: { hand: [140, 176], angle: 28 },
+    behind: { hand: [152, 180], angle: -32 },
     body: {
       bow: 0.1,
       yaw: 0.85,
@@ -738,7 +739,7 @@ const swung = (seen: Seen) => {
     [0, stood(stance, behind)],
     [
       0.24,
-      batting(behind ? [144, 172] : [150, 180], behind ? 14 : 66, {
+      batting(behind ? [150, 174] : [150, 180], behind ? -26 : 66, {
         yaw: 0.72,
         bow: 0.1,
         crouch: 0.28,

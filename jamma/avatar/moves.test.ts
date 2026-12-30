@@ -15,6 +15,7 @@ import {
 } from './moves';
 import { type Bends, bentToward, CHANNELS, moved, type Pose, pointOf, REST, stance } from './pose';
 import { JOINTS } from './rig';
+import { BAT_LONG } from './things';
 
 const stance_ = (pose: Pose) => stance(pose, 'right', true);
 
@@ -382,7 +383,7 @@ test('in no stance, at any moment of waiting, does the bat cross the head', () =
   for (const stance of STANCES) {
     for (const share of moments(60)) {
       const placed = stance_(at('bat', share, 'over', { stance }));
-      for (let up = 20; up <= 100; up += 8) {
+      for (let up = 20; up <= BAT_LONG; up += 8) {
         const spot = moved(placed.thing, { x: 0, y: -up });
         expect(onHead(placed, spot), `${stance} at ${share}, ${up} up the bat`).toBe(false);
       }
@@ -480,9 +481,10 @@ test('seen from behind the plate, a batter has the bat up by the back shoulder',
     for (const share of [0, 0.2, 0.4, 0.6, 0.8]) {
       const front = waiting.at(share, { ...USUAL, stance });
       const back = behind(share, { ...USUAL, stance });
-      // Nearer to straight up than from the front, where it is held out clear of the head.
+      // Up, or laid back over the shoulder: not held out over the plate, as it is from the
+      // front to keep it clear of the head.
       expect(back.held, `${stance} at ${share}`).toBeLessThan(front.held - 10);
-      expect(back.held, `${stance} at ${share}`).toBeGreaterThan(-10);
+      expect(back.held, `${stance} at ${share}`).toBeGreaterThan(-90);
       expect(back.held, `${stance} at ${share}`).toBeLessThan(50);
       // The body stands the same way. Only the hands and the bat are somewhere else.
       expect(back.yaw).toBe(front.yaw);
@@ -491,9 +493,12 @@ test('seen from behind the plate, a batter has the bat up by the back shoulder',
     }
     // The hands are by the shoulder, which is in to the body from where the front has them.
     const still = behind(0, { ...USUAL, stance });
-    expect(still.handRX, stance).toBeGreaterThan(134);
-    expect(still.handRX, stance).toBeLessThan(154);
+    expect(still.handRX, stance).toBeGreaterThan(140);
+    expect(still.handRX, stance).toBeLessThan(164);
   }
+  // The bat isn't at the same angle in every stance.
+  const angles = STANCES.map((stance) => Math.round(behind(0, { ...USUAL, stance }).held / 5));
+  expect(new Set(angles).size).toBeGreaterThan(5);
 });
 
 test('a swing and a bunt seen from behind start from that stance, and go on as they do from the front', () => {
