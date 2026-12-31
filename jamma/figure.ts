@@ -636,6 +636,9 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       if (next !== facing) {
         facing = next;
         dress();
+        // From its back to its side, or to its back from its side, it doesn't turn
+        // through its front on the way.
+        motion.turnAtOnce();
       }
       redraw();
     },

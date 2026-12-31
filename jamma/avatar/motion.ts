@@ -229,7 +229,9 @@ export class Motion {
     const far = Math.abs(this.faced);
     if (far === 0) return facing;
     const way = this.faced < 0 ? -1 : 1;
-    const sideways = move.side?.(share, style);
+    // Facing the right of the picture, the nearer hand is the one on the left of it.
+    const near = way > 0 === (this.lead === 'left');
+    const sideways = move.side?.(share, { ...style, hand: this.hand, near });
     const side = sideways ? (way < 0 ? flipped(sideways) : sideways) : sideOn(facing, way);
     return far >= 1 ? side : mix(facing, side, smooth(far));
   }
@@ -241,6 +243,15 @@ export class Motion {
     this.turnedAt = now;
     const step = this.still() ? 2 : passed / TURNS;
     this.faced += Math.max(-step, Math.min(step, wanted - this.faced));
+  }
+
+  /**
+   * Has it facing the way it is to face at once, with no moment taken over the turn. A
+   * figure's back is a different picture from its front, so going from one to the other
+   * there is nothing to turn through.
+   */
+  turnAtOnce(): void {
+    this.faced = this.toward === 'left' ? -1 : this.toward === 'right' ? 1 : 0;
   }
 
   /** How the figure feels just now, if the move it is in has a feeling. */

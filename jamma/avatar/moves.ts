@@ -49,6 +49,11 @@ export type Doing = Style & {
   /** Whether the pose will be turned round before it is shown, as it is for half of all figures. */
   mirrored?: boolean;
   to?: 'left' | 'right';
+  /**
+   * For a one-sided move seen from the side: whether the hand that throws is the one nearer
+   * whoever is looking. It is, unless the move is told otherwise.
+   */
+  near?: boolean;
 };
 
 export type Move = {
@@ -75,7 +80,10 @@ export type Move = {
   /** How it feels, from one share of the way through to another. Past the end, it lasts. */
   moods?: readonly (readonly [from: number, to: number, mood: Mood])[];
   at: (share: number, doing: Doing) => Pose;
-  /** The same move going sideways, to the right of the picture, where that is its own thing. */
+  /**
+   * The same move seen from the side, facing the right of the picture, where that is its own
+   * thing. It is turned round for a figure that faces the left.
+   */
   side?: (share: number, doing: Doing) => Pose;
   /** The same move as it is drawn for a figure seen from behind, where that is its own thing. */
   behind?: (share: number, doing: Doing) => Pose;
@@ -210,6 +218,125 @@ const sideways =
 // A foot comes down half way round, and the other as the walk comes round again.
 const STEPS = { step: [0.5, 1] } as const;
 
+/**
+ * A number that goes round and round: through each `[when, value]` in turn, from 0 up to 1
+ * and back to the first, without ever stopping on the way as an eased one would.
+ */
+const round = (keys: readonly (readonly [when: number, value: number])[]) => {
+  const count = keys.length;
+  // Any of them, counting on past the end and back before the start.
+  const key = (nth: number): readonly [number, number] => {
+    const [when, value] = keys[((nth % count) + count) % count] ?? [0, 0];
+    return [when + Math.floor(nth / count), value];
+  };
+  return (share: number): number => {
+    const t = share - Math.floor(share);
+    let nth = count - 1;
+    while (nth > 0 && key(nth)[0] > t) nth -= 1;
+    const [[t0, v0], [t1, v1], [t2, v2], [t3, v3]] = [
+      key(nth - 1),
+      key(nth),
+      key(nth + 1),
+      key(nth + 2),
+    ];
+    const u = (t - t1) / (t2 - t1);
+    // As fast through each as from the one before it to the one after.
+    const [m1, m2] = [((v2 - v0) / (t2 - t0)) * (t2 - t1), ((v3 - v1) / (t3 - t1)) * (t2 - t1)];
+    return (
+      (2 * u ** 3 - 3 * u ** 2 + 1) * v1 +
+      (u ** 3 - 2 * u ** 2 + u) * m1 +
+      (3 * u ** 2 - 2 * u ** 3) * v2 +
+      (u ** 3 - u ** 2) * m2
+    );
+  };
+};
+
+// A run seen from the front, or from behind. The knees come up high, each hand comes up to
+// the chest as the other knee does and goes back down past the hip, and the body is off the
+// ground between one foot and the next.
+const sprint = (t: number): Pose => {
+  const swing = wave(t);
+  const left = lifted(swing);
+  const right = lifted(-swing);
+  // In the air twice each time round, a little after each knee is at its highest.
+  const air = wave(t, 0.03) ** 2;
+  const hand = (up: number, side: -1 | 1): Spot => [120 + side * (58 - 36 * up), 218 - 34 * up];
+  return posed({
+    stepL: 0.95 * left,
+    stepR: 0.95 * right,
+    hipL: 6 * left,
+    hipR: 6 * right,
+    crouch: 0.14,
+    bow: 0.1,
+    y: 13 * air,
+    tall: 0.985 + 0.04 * air,
+    wide: 1.01 - 0.025 * air,
+    x: 4 * swing,
+    turn: 3.5 * swing,
+    torso: -2.5 * wave(t, 0.04),
+    head: -3 * wave(t, 0.1),
+    ...hands(hand(right, -1), hand(left, 1)),
+    ...IN_FRONT,
+    // Whatever is carried is held out to the side, clear of the face.
+    held: 38 + 8 * swing,
+  });
+};
+
+// One leg of a run seen from the side, from the moment its foot comes down: how far forward
+// the thigh is, and how far the knee is bent. The foot is on the ground for the first
+// quarter. Then the heel comes up behind, the knee drives through, and the leg reaches out.
+const THIGH_RUNS = round([
+  [0, 28],
+  [0.125, 2],
+  [0.25, -28],
+  [0.38, -24],
+  [0.6, 30],
+  [0.8, 55],
+  [0.92, 46],
+]);
+const KNEE_RUNS = round([
+  [0, 14],
+  [0.125, 38],
+  [0.25, 10],
+  [0.42, 80],
+  [0.6, 104],
+  [0.8, 60],
+  [0.92, 22],
+]);
+// The same run seen from the side, going to the right of the picture: leaning into it, and
+// in the air between one foot pushing off and the other coming down.
+const sprintSideways = (share: number): Pose => {
+  // The far foot comes down as the move starts, and the near one half way round.
+  const [far, near] = [share, share + 0.5];
+  // Lowest over the foot that is down, and highest half way to the next.
+  const air = (1 - Math.cos(2 * TURN * (share - 0.125))) / 2;
+  // Each arm drives forward as the other leg does.
+  const drive = Math.cos(TURN * (share - 0.8));
+  const arm = (forward: number) => ({ shoulder: -8 + 46 * forward, elbow: 85 + 18 * forward });
+  const [nearArm, farArm] = [arm(drive), arm(-drive)];
+  return posed({
+    yaw: 0.92,
+    look: 0.8,
+    turn: 12,
+    y: 14 * air - 7,
+    tall: 0.975 + 0.05 * air,
+    wide: 1.012 - 0.024 * air,
+    hipL: -THIGH_RUNS(near),
+    kneeL: KNEE_RUNS(near),
+    hipR: THIGH_RUNS(far),
+    kneeR: -KNEE_RUNS(far),
+    shoulderL: -nearArm.shoulder,
+    elbowL: -nearArm.elbow,
+    shoulderR: farArm.shoulder,
+    elbowR: farArm.elbow,
+    // The shoulders turn a little against the hips, and the head stays up.
+    torso: -1.5 * drive,
+    head: -4 - 1.5 * Math.cos(2 * TURN * (share - 0.2)),
+    // Whatever is carried is held out ahead, clear of the body.
+    held: 30,
+  });
+};
+
 const walk: Move = {
   lasts: 760,
   loops: true,
@@ -225,14 +352,8 @@ const run: Move = {
   shows: 0.25,
   eases: 140,
   marks: STEPS,
-  at: (t) => ({
-    ...stride(0.95, 8, 4, 14, 150)(t),
-    crouch: 0.12,
-    tall: 1 + 0.02 * wave(t * 2, 0.1),
-    // Whatever is carried is held out to the side, clear of the face.
-    held: 38 + 8 * wave(t),
-  }),
-  side: (t) => ({ ...sideways(40, 76, 7, 9, 42, 84)(t), crouch: 0.1 }),
+  at: sprint,
+  side: sprintSideways,
 };
 
 const jump: Move = {
@@ -1093,6 +1214,8 @@ const THROWN: Record<ArmSlot, Thrown> = {
 const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
   const { back, lets, past, through, lean } = THROWN[slot];
   const stride = { crouch: 0.34, hipL: 12, hipR: 6 };
+  // A pitcher finishes bent right over the front leg. A fielder's throw is shorter than that.
+  const over = quick ? 0.55 : 1;
   return keyed([
     [0, from],
     [
@@ -1152,9 +1275,9 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
         ...hands([105, 205], past),
         ...IN_FRONT,
         yaw: -0.13,
-        bow: 0.26,
+        bow: 0.26 * over,
         x: -5.5,
-        torso: lean * 0.65 - 4.5,
+        torso: lean * 0.65 - 4.5 * over,
         pelvis: -6,
         head: -lean * 0.25 + 2,
         crouch: 0.32,
@@ -1171,10 +1294,10 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
         ...stride,
         ...hands([105, 205], through),
         ...IN_FRONT,
-        yaw: -0.2,
-        bow: 0.4,
+        yaw: -0.2 * over,
+        bow: 0.4 * over,
         x: -6,
-        torso: lean * 0.3 - 9,
+        torso: lean * 0.3 - 9 * over,
         pelvis: -6,
         head: 4,
         crouch: 0.34,
@@ -1188,14 +1311,14 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
     [
       0.62,
       {
-        ...hands([106, 206], [100, 236]),
+        ...hands([106, 206], quick ? [102, 226] : [100, 236]),
         ...IN_FRONT,
-        yaw: -0.35,
-        bow: 0.62,
+        yaw: -0.35 * over,
+        bow: 0.62 * over,
         x: -7,
-        torso: -13,
-        pelvis: -5,
-        head: 8,
+        torso: -13 * over,
+        pelvis: -5 * over,
+        head: 8 * over,
         crouch: 0.3,
         wide: 1.03,
         stepR: 0.6,
@@ -1209,12 +1332,12 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
       {
         ...hands([104, 208], [106, 232]),
         ...IN_FRONT,
-        yaw: -0.15,
-        bow: 0.3,
+        yaw: -0.15 * over,
+        bow: 0.3 * over,
         x: -5,
-        torso: -8,
-        pelvis: -3,
-        head: 4,
+        torso: -8 * over,
+        pelvis: -3 * over,
+        head: 4 * over,
         crouch: 0.24,
         stepR: 0.25,
         hipR: 8,
@@ -1225,6 +1348,143 @@ const thrown = (slot: ArmSlot, from: Partial<Pose>, quick: boolean) => {
     [1, {}, smooth],
   ]);
 };
+
+// A fielder's throw seen from the side, to the right of the picture, which is where the ball
+// goes. The body leans back with the arm behind it and the glove out in front, steps into
+// it, and comes over the front leg as the arm comes through, with the back foot coming on
+// behind. The arm that throws is the near one, or the far one, which comes out from behind
+// the body.
+const SIDEWAYS = { yaw: 0.9, look: 0.8 };
+const thrownSideways = (near: boolean) => {
+  const arms = (throwing: Spot, glove: Spot, over = 0): Partial<Pose> =>
+    near
+      ? { ...hands(throwing, glove), armLOver: over, armROver: 0 }
+      : { ...hands(glove, throwing), armLOver: 0, armROver: 0 };
+  // The front leg is the glove's, so many degrees forward and its knee bent so far, and the
+  // back leg so many degrees behind.
+  const legs = (front: number, bent: number, back: number, trailing: number): Partial<Pose> =>
+    near
+      ? { hipR: front, kneeR: -bent, hipL: back, kneeL: trailing }
+      : { hipL: -front, kneeL: bent, hipR: -back, kneeR: -trailing };
+  return keyed([
+    [0, SIDEWAYS],
+    [
+      0.16,
+      {
+        ...SIDEWAYS,
+        ...arms([148, 190], [154, 186]),
+        ...legs(30, 44, 4, 0),
+        turn: -3,
+        x: -3,
+        crouch: 0.08,
+      },
+      smooth,
+    ],
+    // The hand goes down past the hip on its way back, as the front foot goes out.
+    [
+      0.26,
+      {
+        ...SIDEWAYS,
+        ...arms([110, 226], [166, 182]),
+        ...legs(36, 30, 8, 0),
+        turn: -6,
+        x: -4,
+        crouch: 0.12,
+      },
+      steady,
+    ],
+    [
+      0.36,
+      {
+        ...SIDEWAYS,
+        ...arms([62, 154], [172, 178], 2),
+        ...legs(34, 6, 16, 10),
+        turn: -9,
+        x: -5,
+        torso: -3,
+        head: 4,
+        crouch: 0.16,
+      },
+      smooth,
+    ],
+    // The arm comes over the top, out straight, and doesn't cut across the shoulder.
+    [
+      0.415,
+      {
+        ...SIDEWAYS,
+        ...arms([104, 116], [158, 188], 2),
+        ...legs(32, 14, 20, 8),
+        turn: -2,
+        x: -1,
+        torso: 1,
+        head: 1,
+        crouch: 0.18,
+        tall: 1.02,
+      },
+      steady,
+    ],
+    [
+      0.45,
+      {
+        ...SIDEWAYS,
+        ...arms([172, 128], [136, 200], 2),
+        ...legs(30, 22, 22, 6),
+        turn: 5,
+        x: 3,
+        torso: 4,
+        head: -2,
+        crouch: 0.2,
+        tall: 1.03,
+        wide: 0.98,
+      },
+      steady,
+    ],
+    [
+      0.5,
+      {
+        ...SIDEWAYS,
+        ...arms([188, 168], [134, 202], 1),
+        ...legs(28, 26, 10, 40),
+        turn: 9,
+        x: 5,
+        torso: 6,
+        head: -4,
+        crouch: 0.22,
+      },
+      steady,
+    ],
+    [
+      0.62,
+      {
+        ...SIDEWAYS,
+        ...arms([162, 226], [132, 204], 1),
+        ...legs(24, 30, -14, 56),
+        bow: 0.18,
+        turn: 10,
+        x: 8,
+        torso: 6,
+        head: -6,
+        crouch: 0.24,
+      },
+      settling,
+    ],
+    [
+      0.82,
+      {
+        ...SIDEWAYS,
+        ...arms([150, 208], [140, 206]),
+        ...legs(12, 12, -4, 16),
+        bow: 0.1,
+        turn: 4,
+        x: 4,
+        crouch: 0.1,
+      },
+      smooth,
+    ],
+    [1, SIDEWAYS, smooth],
+  ]);
+};
+const throwsSideways = each((near: 'near' | 'far') => thrownSideways(near === 'near'));
 
 const pitches = each((key: `${WindUp}/${ArmSlot}`) => {
   const [windup, slot] = key.split('/') as [WindUp, ArmSlot];
@@ -1255,6 +1515,7 @@ const toss: Move = {
   marks: LETS_GO,
   moods: [[0.25, 0.62, 'set']],
   at: (t, { slot }) => throws(slot)(t),
+  side: (t, { near }) => throwsSideways(near === false ? 'far' : 'near')(t),
 };
 
 // Catching is with the glove, which is on the hand that doesn't throw: the left of the
@@ -1613,12 +1874,14 @@ const reach: Move = {
   at: (t, doing) => (across(doing) > 0 ? reachedAcross : reachedOpen)(t),
 };
 
-// A dive: a step the other way, then laid right out in the air with the glove reaching, down
-// on the grass, a skid, and it stays down with the glove up to show the ball.
+// A dive: a step the other way, a push off both feet, then laid right out in the air with
+// the glove reaching and the feet trailing, down on the grass, a skid, and it stays down
+// with the glove up to show the ball. The whole body goes the way of the dive, not only
+// the head: it comes down most of its own length from where it stood.
 const DOVE = (way: -1 | 1): Partial<Pose> => ({
-  turn: 84 * way,
+  turn: 86 * way,
   y: 50,
-  x: 30 * way,
+  x: 96 * way,
   shoulderL: 118,
   elbowL: 8,
   armLOver: 2,
@@ -1633,28 +1896,48 @@ const dived = (way: -1 | 1) =>
   keyed([
     [0, {}],
     [
-      0.18,
-      { crouch: 0.55, bow: 0.2, turn: -6 * way, x: -6 * way, shoulderL: 20, shoulderR: 20 },
+      0.16,
+      { crouch: 0.6, bow: 0.22, turn: -7 * way, x: -7 * way, shoulderL: 20, shoulderR: 20 },
       settling,
+    ],
+    // Off both feet, the body going over and the arms going out.
+    [
+      0.3,
+      {
+        turn: 34 * way,
+        y: 26,
+        x: 12 * way,
+        tall: 1.06,
+        wide: 0.96,
+        shoulderL: 84,
+        elbowL: 10,
+        armLOver: 2,
+        shoulderR: 30,
+        elbowR: -14,
+        head: -6 * way,
+      },
+      gathering,
     ],
     [
       0.45,
       {
         ...DOVE(way),
-        turn: 66 * way,
-        y: 78,
-        x: 12 * way,
-        tall: 1.07,
-        wide: 0.96,
+        turn: 74 * way,
+        y: 80,
+        x: 52 * way,
+        tall: 1.08,
+        wide: 0.95,
         shoulderL: 126,
         elbowR: -10,
-        kneeR: -8,
+        hipL: 2,
+        hipR: 4,
+        kneeR: -4,
         head: -8 * way,
       },
-      gathering,
+      steady,
     ],
-    [0.6, { ...DOVE(way), turn: 86 * way, y: 46, x: 22 * way, tall: 0.95, wide: 1.06 }, gathering],
-    [0.8, { ...DOVE(way), turn: 83 * way, y: 51 }, settling],
+    [0.6, { ...DOVE(way), turn: 88 * way, y: 51, x: 80 * way, tall: 0.94, wide: 1.07 }, steady],
+    [0.8, { ...DOVE(way), turn: 84 * way, y: 53, x: 92 * way }, settling],
     [1, DOVE(way), smooth],
   ]);
 const divedOpen = dived(-1);
@@ -1669,6 +1952,40 @@ const dive: Move = {
   moods: [[0, 2, 'set']],
   // With nowhere said, it is to the glove's own side.
   at: (t, doing) => (across(doing) > 0 ? divedAcross : divedOpen)(t),
+};
+
+// Back on the feet after a dive or a slide. Whatever it was lying in, it comes up on to its
+// hands and knees first, then to its feet, hands on the knees, and straightens.
+const KNELT = {
+  ...hands([92, 262], [148, 262]),
+  ...IN_FRONT,
+  crouch: 0.95,
+  bow: 0.5,
+  hipL: 14,
+  hipR: 14,
+  kneeL: -10,
+  kneeR: -10,
+  tall: 0.96,
+  wide: 1.04,
+  head: 3,
+};
+const getUp: Move = {
+  lasts: 680,
+  loops: false,
+  shows: 0.3,
+  eases: 260,
+  moods: [[0, 0.6, 'set']],
+  at: keyed([
+    [0, KNELT],
+    [0.36, { ...KNELT, bow: 0.56, tall: 0.95, head: 5 }, smooth],
+    [
+      0.64,
+      { ...hands([96, 236], [144, 236]), ...IN_FRONT, crouch: 0.42, bow: 0.22, hipL: 8, hipR: 8 },
+      smooth,
+    ],
+    [0.86, { tall: 1.03, wide: 0.98, shoulderL: -6, shoulderR: -6 }, settling],
+    [1, {}, smooth],
+  ]),
 };
 
 // A slide into a base, feet first. Seen from the side, going to the right of the picture, it
@@ -1890,6 +2207,7 @@ export const MOVES: Record<string, Move> = {
   scoop,
   reach,
   dive,
+  'get-up': getUp,
   slide,
   'fist-pump': fistPump,
   'high-five': highFive,
