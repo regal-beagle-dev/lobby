@@ -14,10 +14,11 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   `/play/<game>/`. A game that says nothing about itself is still on the shelf, under its
   folder's name. Picking a player happens in each game, so the shelf doesn't ask. A link at
   the top, with the players' faces on it, leads to their page.
-- The arcade is light or dark as the device is set. A button at the foot of the shelf
-  changes it, and the device remembers the choice. `jamma` puts that choice on every page
-  that loads it, as `data-look` on the root element, so a game looks the way the lobby
-  does. With no choice made it sets nothing, and the page follows the device.
+- The arcade is light, however the device is set. A button at the foot of the shelf makes
+  it dark on that device, or light again, and the choice is kept there. `jamma` puts the
+  same look on every game.
+- A game's picture sits straight on its card. Its corners are its own, with nothing drawn
+  behind them.
 - The players, at `/players`: everyone in the group, drawn, and a box to add someone. A new
   player types their name, presses "Begin", and is made with a starting look out of what
   is free, and the browser's time zone. Anyone at home can add one.
