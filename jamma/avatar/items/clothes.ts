@@ -55,6 +55,12 @@ const collar = (color: string) =>
 const buttons = (...down: number[]) => down.map((y) => dot(120, y, 2.4, '{shade}')).join('');
 const line = (d: string, color: string, width: number) => stroke(d, color, width);
 
+// The top of a dress or a robe, from the shoulders down to the waist, where it is this wide.
+// It has no line along the bottom, where its skirt hangs from under it.
+const bodice = (left: number, right: number) =>
+  `<path d="M82 180 Q82 150 110 150 H130 Q158 150 158 180 L${right} 218 H${left} Z" fill="{tint}"/>` +
+  stroke(`M${left} 218 L82 180 Q82 150 110 150 H130 Q158 150 158 180 L${right} 218`, '{line}', 4);
+
 export const top: Record<string, Art> = {
   'top.tee': { color: '#3a86ff', front: tee, parts: shortSleeves('{tint}') },
   'top.stripes': {
@@ -91,24 +97,26 @@ export const top: Record<string, Art> = {
   },
   'top.dress': {
     color: '#3a86ff',
-    front:
-      filled('M82 180 Q82 150 110 150 H130 Q158 150 158 180 L178 256 Q120 270 62 256 Z', '{tint}') +
-      stroke('M84 208 H156', '{shade}', 5) +
+    front: bodice(73, 167) + stroke('M84 208 H156', '{shade}', 5),
+    skirt:
+      filled('M72 212 H168 L178 256 Q120 270 62 256 Z', '{tint}') +
       stroke('M68 248 Q120 260 172 248', '{light}', 4),
     parts: shortSleeves('{tint}'),
   },
   'top.wizard-robe': {
-    rear:
-      filled('M82 180 Q82 150 110 150 H130 Q158 150 158 180 L172 264 H68 Z', '{tint}') +
-      stroke('M72 256 H168', '{light}', 5) +
-      filled(star(120, 204, 13), '#fcbf49', 2),
+    rear: bodice(76, 164) + filled(star(120, 196, 12), '#fcbf49', 2),
+    skirtRear:
+      filled('M75 212 H165 L172 264 H68 Z', '{tint}') + stroke('M72 256 H168', '{light}', 5),
     color: '#6a3fa0',
     front:
-      filled('M82 180 Q82 150 110 150 H130 Q158 150 158 180 L172 264 H68 Z', '{tint}') +
+      bodice(76, 164) +
+      stroke('M120 160 V216', '{shade}', 3) +
+      filled(star(100, 198, 9), '#fcbf49', 2),
+    skirt:
+      filled('M75 212 H165 L172 264 H68 Z', '{tint}') +
       stroke('M72 256 H168', '{light}', 5) +
-      stroke('M120 160 V250', '{shade}', 3) +
-      filled(star(100, 204, 9), '#fcbf49', 2) +
-      filled(star(142, 232, 7), '#fcbf49', 2),
+      stroke('M120 214 V250', '{shade}', 3) +
+      filled(star(142, 236, 7), '#fcbf49', 2),
     parts: longSleeves('{tint}', 30),
   },
   'top.long-tee': {
@@ -309,12 +317,14 @@ export const bottom: Record<string, Art> = {
   'bottom.shorts': { color: '#f77f00', front: seat(34), parts: trouserLegs(258, 34) },
   'bottom.long-shorts': { color: '#37b877', front: seat(32), parts: trouserLegs(268, 32, pocket) },
   'bottom.long-skirt': {
+    sways: true,
     color: '#2a9d8f',
     front:
       filled('M84 214 H156 L170 282 Q120 292 70 282 Z', '{tint}') +
       stroke('M74 272 Q120 282 166 272', '{light}', 4),
   },
   'bottom.tutu': {
+    sways: true,
     color: '#ff5fa2',
     front:
       filled(
@@ -323,6 +333,7 @@ export const bottom: Record<string, Art> = {
       ) + filled('M84 212 H156 L168 232 Q120 244 72 232 Z', '{tint}'),
   },
   'bottom.skirt': {
+    sways: true,
     color: '#ff5fa2',
     front:
       filled('M84 214 H156 L174 258 Q120 270 66 258 Z', '{tint}') +

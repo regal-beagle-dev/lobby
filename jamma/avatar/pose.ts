@@ -197,6 +197,12 @@ export function bentToward(was: Bends, wants: { L?: Bend; R?: Bend }, step: numb
 /** How far a matrix turns what it moves, in degrees. */
 export const turnOf = (m: Matrix): number => Math.atan2(m[1], m[0]) / RADIANS;
 
+/** What undoes a turn and a slide. */
+export function inverse([a, b, c, d, e, f]: Matrix): Matrix {
+  const size = a * d - b * c;
+  return [d / size, -b / size, -c / size, a / size, (c * f - d * e) / size, (b * e - a * f) / size];
+}
+
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
 // A thigh is this long, and a knee lifted all the way hides this share of it.
@@ -516,6 +522,34 @@ export function stance(
     thing: placed(thing),
     bends,
   };
+}
+
+// A skirt hangs from the waistband, and is drawn with the knees this far below it.
+const WAISTBAND = 214;
+const TO_THE_KNEES = JOINTS.kneeL.y - WAISTBAND;
+const KNEES_APART = JOINTS.kneeR.x - JOINTS.kneeL.x;
+
+/**
+ * How a skirt hangs in a stance, for art drawn on the pelvis: leant from the waistband so
+ * that its middle is over the middle of the knees, wherever the legs have taken them,
+ * shorter when the knees come up, and a little wider when they are apart. So it goes with
+ * the legs in a slide or a high kick, where a stiff one would be left behind.
+ */
+export function skirted(stood: Stance): Matrix {
+  const back = inverse(stood.parts.pelvis);
+  const left = moved(back, moved(stood.parts['legL.upper'], JOINTS.kneeL));
+  const right = moved(back, moved(stood.parts['legR.upper'], JOINTS.kneeR));
+  const across = clamp(((left.x + right.x) / 2 - JOINTS.ground.x) / TO_THE_KNEES, -2, 2);
+  const down = clamp(((left.y + right.y) / 2 - JOINTS.kneeL.y) / TO_THE_KNEES, -0.6, 0.25);
+  const wider = 1 + clamp((Math.abs(right.x - left.x) / KNEES_APART - 1) * 0.2, 0, 0.2);
+  return [
+    wider,
+    0,
+    across,
+    1 + down,
+    JOINTS.ground.x * (1 - wider) - across * WAISTBAND,
+    -down * WAISTBAND,
+  ];
 }
 
 /** The points of the body a game can ask after. */

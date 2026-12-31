@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dressed, fitted, GROUPS, picture, TAIL, tailSide } from './draw';
+import { dressed, fitted, GROUPS, picture, SKIRT, TAIL, tailSide } from './draw';
 import { PARTS, VIEWS } from './rig';
 
 const plain = picture({});
@@ -465,4 +465,41 @@ test('hair tied behind the head stays behind it as the head turns', () => {
   expect(marked('hair.ponytail')).toBe(true);
   expect(marked('hair.curly-ponytail')).toBe(true);
   expect(marked('hair.long')).toBe(false);
+});
+
+test('a skirt, and the skirt of a dress or a robe, hangs from the hips and is marked to swing', () => {
+  const marked = `<g class="${SKIRT}">`;
+  const layersOf = (avatar: unknown, facing?: 'front' | 'away') =>
+    dressed(avatar, facing).layers.filter(
+      (layer) => layer.slot === 'top' || layer.slot === 'bottom',
+    );
+
+  // A skirt is all skirt, on the pelvis.
+  for (const id of ['bottom.skirt', 'bottom.long-skirt', 'bottom.tutu']) {
+    const [skirt] = layersOf({ bottom: { item: id } }).filter((layer) => layer.slot === 'bottom');
+    expect(skirt?.part).toBe('pelvis');
+    expect(skirt?.art.startsWith(marked)).toBe(true);
+  }
+  // Shorts have legs of their own to go with, and aren't.
+  expect(picture({ bottom: { item: 'bottom.shorts' } })).not.toContain(SKIRT);
+
+  // A dress is two: its skirt on the pelvis, drawn first, and the rest on the torso.
+  for (const id of ['top.dress', 'top.wizard-robe']) {
+    const trunk = layersOf({ top: { item: id } }).filter(
+      (layer) => layer.slot === 'top' && (layer.part === 'pelvis' || layer.part === 'torso'),
+    );
+    expect(trunk.map((layer) => layer.part)).toEqual(['pelvis', 'torso']);
+    expect(trunk[0]?.art.startsWith(marked)).toBe(true);
+    expect(trunk[1]?.art).not.toContain(SKIRT);
+  }
+  // From behind a robe's skirt has no line down the front.
+  const front = layersOf({ top: { item: 'top.wizard-robe' } }).find(
+    (layer) => layer.part === 'pelvis' && layer.slot === 'top',
+  );
+  const back = layersOf({ top: { item: 'top.wizard-robe' } }, 'away').find(
+    (layer) => layer.part === 'pelvis' && layer.slot === 'top',
+  );
+  expect(front?.art).toContain('M120 214 V250');
+  expect(back?.art).not.toContain('M120 214 V250');
+  expect(picture({ top: { item: 'top.dress' } })).not.toContain('{');
 });

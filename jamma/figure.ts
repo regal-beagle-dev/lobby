@@ -12,6 +12,7 @@ import {
   type Group,
   inColor,
   moodFace,
+  SKIRT,
   TAIL,
   tailSide,
 } from './avatar/draw';
@@ -30,6 +31,7 @@ import {
   pointOf,
   type Size,
   type Stance,
+  skirted,
   stance,
   USUAL,
   written,
@@ -246,6 +248,8 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   let whole = false;
   let tail: Element | undefined;
   let tailAt = '';
+  let skirts: Element[] = [];
+  let skirtAt = '';
   let stood: Stance = stance(motion.pose);
   let bent: Bends = {};
   let bentAt = 0;
@@ -291,6 +295,8 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
     tail =
       nodes.map((node) => node.mover.querySelector(`.${TAIL}`)).find((found) => found) ?? undefined;
     tailAt = '';
+    skirts = [...element.querySelectorAll(`.${SKIRT}`)];
+    skirtAt = '';
     if (thing) {
       const fist = `<circle r="13" fill="${skin}" stroke="${LINE}" stroke-width="4"/>`;
       const held = group('held', 'thing', '');
@@ -514,6 +520,14 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       }
     }
     if (facing === 'away') trunk?.setAttribute('transform', written(stood.parts.torso));
+    if (skirts.length > 0) {
+      // A skirt goes with the legs, wherever they have taken the knees.
+      const at = written(skirted(stood));
+      if (at !== skirtAt) {
+        skirtAt = at;
+        for (const skirt of skirts) skirt.setAttribute('transform', at);
+      }
+    }
     if (tail) {
       // Hair tied behind the head stays behind it: it goes round as the head turns.
       const side = tailSide(drawn.look, facing === 'away');
