@@ -52,8 +52,9 @@ test('in each slot the free things come first, ahead of what has to be earned', 
   }
 });
 
-test('an item’s art names only the colors a picture fills in', () => {
+test('an item’s art names only the colors a picture fills in, and the number', () => {
   const known = [
+    '{number}',
     '{tint}',
     '{shade}',
     '{light}',

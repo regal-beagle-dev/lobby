@@ -7,10 +7,14 @@ import { BRIGHT, EYES, HAIR, SKIN } from '../jamma/avatar/colors';
 import { buildOf, PLAIN } from '../jamma/avatar/draw';
 import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn, slotOf } from '../jamma/avatar/items';
+import { HIGHEST_NUMBER } from '../jamma/avatar/numbers';
 import { type Slot, VIEWS } from '../jamma/avatar/rig';
 
 /** An avatar as the contract keeps it. Only the body has a `tall` and a `wide`. */
-export type Avatar = Record<string, { item: string; color?: string; tall?: number; wide?: number }>;
+export type Avatar = Record<
+  string,
+  { item: string; color?: string; tall?: number; wide?: number; number?: number }
+>;
 
 /**
  * The heights the dressing room offers, in percent, with the ones that have names. Past
@@ -44,7 +48,7 @@ export function sizeOf(avatar: Avatar): Size {
  */
 export function sized(avatar: Avatar, size: Partial<Size>): Avatar {
   const { tall, wide } = { ...sizeOf(avatar), ...size };
-  const color = avatar.body?.color;
+  const { color, number } = avatar.body ?? {};
   return {
     ...avatar,
     body: {
@@ -52,8 +56,25 @@ export function sized(avatar: Avatar, size: Partial<Size>): Avatar {
       ...(color ? { color } : {}),
       ...(tall === 100 ? {} : { tall }),
       ...(wide === 100 ? {} : { wide }),
+      ...(number === undefined ? {} : { number }),
     },
   };
+}
+
+/** The number a player likes on a shirt, if they have picked one. */
+export const numberOn = (avatar: Avatar): number | undefined => {
+  const { number } = avatar.body ?? {};
+  return number !== undefined && Number.isInteger(number) && number >= 0 && number <= HIGHEST_NUMBER
+    ? number
+    : undefined;
+};
+
+/** The avatar with a number on its body, or with none. The rest of the body is as it was. */
+export function numbered(avatar: Avatar, number: number | undefined): Avatar {
+  const { number: _was, ...body } = avatar.body ?? { item: PLAIN.body as string };
+  const whole = number === undefined ? undefined : Math.round(number);
+  const kept = whole !== undefined && whole >= 0 && whole <= HIGHEST_NUMBER;
+  return { ...avatar, body: { ...body, ...(kept ? { number: whole } : {}) } };
 }
 
 /**
@@ -105,10 +126,14 @@ export function worn(avatar: Avatar, slot: Slot): Item | undefined {
   return named && slotOf(named) === slot ? named : itemCalled(PLAIN[slot]);
 }
 
-// A body's size is the player's, whatever else changes about the body.
+// A body's size and its number are the player's, whatever else changes about the body.
 const sizeIn = (avatar: Avatar, slot: Slot) => {
-  const { tall, wide } = avatar[slot] ?? {};
-  return { ...(tall === undefined ? {} : { tall }), ...(wide === undefined ? {} : { wide }) };
+  const { tall, wide, number } = avatar[slot] ?? {};
+  return {
+    ...(tall === undefined ? {} : { tall }),
+    ...(wide === undefined ? {} : { wide }),
+    ...(number === undefined ? {} : { number }),
+  };
 };
 
 /** Puts an item on. A color already chosen for that slot is kept, if the item takes one. */

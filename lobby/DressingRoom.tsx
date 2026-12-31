@@ -2,6 +2,8 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
 import { itemCalled, itemsIn } from '../jamma/avatar/items';
+import { HIGHEST_NUMBER } from '../jamma/avatar/numbers';
+import { VIEWS } from '../jamma/avatar/rig';
 import { unlocked } from '../jamma/card';
 import { type Held, justWon, news } from '../jamma/held';
 import type { Values } from '../jamma/settings';
@@ -15,6 +17,8 @@ import {
   colorsFor,
   comesOff,
   HEIGHTS,
+  numbered,
+  numberOn,
   type Avatar as Outfit,
   RACKS,
   type Rack,
@@ -119,11 +123,14 @@ function Room({ player, held, wins, adjusted }: RoomProps) {
         {/* There is one body, so its rack is how big it is and its colors. A rack whose
             things come off always has two choices: the thing, and nothing. */}
         {slot === 'body' && (
-          <Sizes
-            size={sizeOf(outfit)}
-            nickname={player.nickname}
-            onSize={(size) => change(sized(outfit, size))}
-          />
+          <>
+            <Sizes
+              size={sizeOf(outfit)}
+              nickname={player.nickname}
+              onSize={(size) => change(sized(outfit, size))}
+            />
+            <ShirtNumber outfit={outfit} onNumber={(number) => change(numbered(outfit, number))} />
+          </>
         )}
         {slot !== 'body' && (choices.length > 1 || comesOff(slot)) && (
           <ul className="rack">
@@ -445,6 +452,55 @@ function Sizes({ size, nickname, onSize }: SizesProps) {
     </fieldset>
   );
 }
+
+type ShirtNumberProps = {
+  outfit: Outfit;
+  onNumber: (number: number | undefined) => void;
+};
+
+/**
+ * The number a player likes on a shirt. A game that gives its players shirts with numbers
+ * puts this one on theirs, so it is shown here on such a shirt, whatever they are wearing.
+ */
+function ShirtNumber({ outfit, onNumber }: ShirtNumberProps) {
+  const number = numberOn(outfit);
+  const inAJersey = { ...outfit, top: { item: 'top.jersey', ...colorOf(outfit.top) } };
+  return (
+    <fieldset className="shirt-number">
+      <legend>Number</legend>
+      <Avatar className="numbered-shirt" avatar={inAJersey} view={VIEWS.top} />
+      <label>
+        <span>The number on your shirt in a game</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={HIGHEST_NUMBER}
+          placeholder="None"
+          value={number ?? ''}
+          onChange={(event) => {
+            const said = event.target.value.trim();
+            const whole = Math.round(Number(said));
+            onNumber(
+              said === '' || Number.isNaN(whole)
+                ? undefined
+                : Math.min(HIGHEST_NUMBER, Math.max(0, whole)),
+            );
+          }}
+        />
+      </label>
+      {number !== undefined && (
+        <button type="button" className="quiet" onClick={() => onNumber(undefined)}>
+          No number
+        </button>
+      )}
+    </fieldset>
+  );
+}
+
+// The color a player chose for what is in a slot, to try another item on in it.
+const colorOf = (worn: { color?: string } | undefined) =>
+  worn?.color ? { color: worn.color } : {};
 
 type ColorsProps = {
   offered: readonly string[];

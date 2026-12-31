@@ -13,6 +13,7 @@ import { itemCalled, slotOf } from './items';
 import { onFace, underNose } from './items/face';
 import { FACES } from './moods';
 import type { Mood } from './moves';
+import { drawnNumber, numberOf } from './numbers';
 import { REST, type Size, stance, USUAL, written } from './pose';
 import { BRIM, HEIGHT, HOME, JOINTS, LIMBS, LINE, type Part, SLOTS, type Slot, WIDTH } from './rig';
 import { filled, mirrored } from './shapes';
@@ -151,8 +152,12 @@ export function buildOf(avatar: unknown): Size {
   };
 }
 
-const painted = (art: string, tint: string, skin: string) =>
+// A shirt's number is the color of whatever is light on it.
+const NUMBER_COLOR = '#f2f4fb';
+
+const painted = (art: string, tint: string, skin: string, number?: number) =>
   art
+    .replaceAll('{number}', drawnNumber(number, NUMBER_COLOR))
     .replaceAll('{tint}', tint)
     .replaceAll('{shade}', turned(tint, -0.25))
     .replaceAll('{light}', turned(tint, 0.35))
@@ -179,6 +184,7 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     if (found) worn.set(slot, found);
   }
   const skin = worn.get('body')?.tint ?? LINE;
+  const number = numberOf(avatar);
   // A mustache or a beard is the color of the hair, until the player gives it one of its own.
   const beard = worn.get('beard');
   const hair = worn.get('hair');
@@ -210,7 +216,7 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
     const found = worn.get(slot);
     // The eyes are drawn by the face that shows them, not as a layer of their own.
     if (!found || !art || slot === 'iris') return;
-    const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin), eyes));
+    const drawn = onTheFace(slot, withEyes(painted(art, found.tint, skin, number), eyes));
     const hidden = slot === 'hair' && underHat && !loose;
     // Hair tied behind is marked, so a figure can bring it round as the head turns.
     const tail = loose ? `<g class="${TAIL}">${drawn}</g>` : drawn;

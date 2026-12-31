@@ -571,6 +571,52 @@ button:disabled {
   font-size: 1rem;
 }
 
+/* A player's number: a shirt with it on, and a box to type it in. */
+.shirt-number {
+  width: min(100%, 26rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 0.3rem 0.9rem;
+  align-items: center;
+}
+
+.shirt-number legend {
+  padding: 0.6rem 0 0.4rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.numbered-shirt {
+  grid-row: span 2;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+.shirt-number label {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--soft);
+}
+
+.shirt-number input {
+  width: 6rem;
+  padding: 0.4rem 0.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.8rem;
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.4rem;
+  text-align: center;
+}
+
+.shirt-number .quiet {
+  justify-self: start;
+}
+
 .sizes {
   width: min(100%, 26rem);
   margin: 0;

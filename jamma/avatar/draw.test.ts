@@ -503,3 +503,21 @@ test('a skirt, and the skirt of a dress or a robe, hangs from the hips and is ma
   expect(back?.art).not.toContain('M120 214 V250');
   expect(picture({ top: { item: 'top.dress' } })).not.toContain('{');
 });
+
+test('a jersey has its wearer’s number on the chest and bigger on the back, and is plain without one', () => {
+  const lines = (art: string) => art.match(/stroke="#f2f4fb" stroke-width="7"/g)?.length ?? 0;
+  const numbered = { body: { item: 'body.round', number: 42 }, top: { item: 'top.jersey' } };
+  expect(lines(picture(numbered))).toBe(2);
+  expect(picture(numbered)).toContain('translate(121 193)');
+  expect(lines(picture(numbered, { facing: 'away' }))).toBe(2);
+  expect(picture(numbered, { facing: 'away' })).toContain('translate(120 189) scale(1.3)');
+  // Nobody is given a number they didn't pick.
+  const plain = { body: { item: 'body.round' }, top: { item: 'top.jersey' } };
+  expect(lines(picture(plain))).toBe(0);
+  expect(picture(plain)).not.toContain('{number}');
+  // A top that came with a number shows that one.
+  const lent = { ...numbered, top: { item: 'top.jersey', number: 7 } };
+  expect(lines(picture(lent))).toBe(1);
+  // A number is only ever on a top that has a place for it.
+  expect(lines(picture({ ...numbered, top: { item: 'top.tee' } }))).toBe(0);
+});
