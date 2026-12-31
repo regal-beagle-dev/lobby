@@ -23,26 +23,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('with no choice made, the page is left to follow the device', () => {
+test('with no choice made, the page is light, however the device is set', () => {
+  deviceIsDark = true;
   wearLook();
 
-  expect(root.dataset.look).toBeUndefined();
+  expect(root.dataset.look).toBe('light');
   expect(look()).toBe('light');
-  deviceIsDark = true;
-  expect(look()).toBe('dark');
 });
 
 test('switching changes the look at once, and keeps the choice for the next page', () => {
-  deviceIsDark = true;
+  wearLook();
 
-  expect(switchLook()).toBe('light');
-  expect(root.dataset.look).toBe('light');
-  expect(look()).toBe('light');
+  expect(switchLook()).toBe('dark');
+  expect(root.dataset.look).toBe('dark');
+  expect(look()).toBe('dark');
 
   // The next page, in a game or the lobby, starts with nothing on its root.
   root.dataset = {};
   wearLook();
-  expect(root.dataset.look).toBe('light');
+  expect(root.dataset.look).toBe('dark');
 });
 
 test('switching twice comes back to where it was', () => {
@@ -55,7 +54,7 @@ test('something else kept under that name is not taken for a look', () => {
   kept.set('arcade-look', 'sepia');
   wearLook();
 
-  expect(root.dataset.look).toBeUndefined();
+  expect(root.dataset.look).toBe('light');
 });
 
 test('a browser that keeps nothing still changes its look, and nothing throws', () => {

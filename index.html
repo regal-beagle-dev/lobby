@@ -6,13 +6,14 @@
     <!-- The arcade's emblem. The lab's home page shows the same file on its tile. -->
     <link rel="icon" type="image/svg+xml" href="/arcade.svg" />
     <title>The Arcade</title>
-    <!-- The look someone chose on this device, put back before anything is drawn.
-         jamma/look.ts keeps it under the same name. -->
+    <!-- The arcade is light until somebody picks dark on this device. Their choice is put
+         back before anything is drawn. jamma/look.ts keeps it under the same name. -->
     <script>
+      let look = 'light';
       try {
-        const look = localStorage.getItem('arcade-look');
-        if (look === 'light' || look === 'dark') document.documentElement.dataset.look = look;
+        if (localStorage.getItem('arcade-look') === 'dark') look = 'dark';
       } catch {}
+      document.documentElement.dataset.look = look;
     </script>
   </head>
   <body>

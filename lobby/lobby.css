@@ -1,5 +1,6 @@
 /* The arcade's look: rounded and big enough for small hands, as its games are. It is light
-   or dark as the device is set, unless someone has chosen with the switch on the shelf. */
+   until someone makes it dark with the switch on the shelf, which the page's root says. A
+   page that hasn't been told either way follows the device. */
 :root {
   --bg: #eef1f8;
   --tile: #ffffff;
@@ -144,11 +145,13 @@ button {
   aspect-ratio: 1;
   align-self: start;
   border-radius: 1rem;
-  background: var(--bg);
   object-fit: cover;
 }
 
+/* A game's picture is its own shape, corners and all, straight on the card. Only the
+   letter that stands in for a missing picture has a square of its own behind it. */
 .card .no-picture {
+  background: var(--bg);
   display: grid;
   place-items: center;
   color: var(--cool);
