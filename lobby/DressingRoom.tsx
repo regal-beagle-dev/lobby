@@ -8,17 +8,23 @@ import type { Values } from '../jamma/settings';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
 import { isHidden, priced } from './costs';
+import { Door } from './Door';
 import { whereToWin } from './games';
 import {
   canWear,
   colorsFor,
   comesOff,
+  HEIGHTS,
   type Avatar as Outfit,
   RACKS,
   type Rack,
+  type Size,
+  sized,
+  sizeOf,
   surprise,
   takeOff,
   tint,
+  WIDTHS,
   wear,
   worn,
 } from './outfit';
@@ -110,9 +116,16 @@ function Room({ player, held, wins, adjusted }: RoomProps) {
       </div>
 
       <section role="tabpanel" aria-label={rack.name}>
-        {/* One body is all there is so far, so its rack is only its colors. A rack whose
+        {/* There is one body, so its rack is how big it is and its colors. A rack whose
             things come off always has two choices: the thing, and nothing. */}
-        {(choices.length > 1 || comesOff(slot)) && (
+        {slot === 'body' && (
+          <Sizes
+            size={sizeOf(outfit)}
+            nickname={player.nickname}
+            onSize={(size) => change(sized(outfit, size))}
+          />
+        )}
+        {slot !== 'body' && (choices.length > 1 || comesOff(slot)) && (
           <ul className="rack">
             {comesOff(slot) && (
               <li>
@@ -330,6 +343,108 @@ const Lock = () => (
     <rect x="4.5" y="11" width="15" height="10" rx="2.5" fill="currentColor" />
   </svg>
 );
+
+type SizesProps = {
+  size: Size;
+  nickname: string;
+  onSize: (size: Partial<Size>) => void;
+};
+
+// Where a height is along a slider that ends at `most`, as a share of its length.
+const along = (height: number, most: number) =>
+  (height - HEIGHTS.smallest) / (most - HEIGHTS.smallest);
+
+/**
+ * How tall and how wide a player is. Anybody chooses among children's heights. Past Tall is
+ * a grown-up's: the slider goes on, or moves at all for a player who is already taller,
+ * only once a grown-up has given their PIN. Width is anybody's to choose.
+ */
+function Sizes({ size, nickname, onSize }: SizesProps) {
+  const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (asking) box.current?.showModal();
+  }, [asking]);
+
+  const grown = size.tall > HEIGHTS.tallest;
+  const most = open || grown ? HEIGHTS.grownUp : HEIGHTS.tallest;
+  const marks = [
+    ...HEIGHTS.named,
+    ...(most > HEIGHTS.tallest ? [{ at: HEIGHTS.grownUp, name: 'Grown-up' }] : []),
+  ];
+  const within = (least: number, value: number, top: number) =>
+    Math.min(top, Math.max(least, value));
+
+  return (
+    <fieldset className="sizes">
+      <legend>Size</legend>
+      <label>
+        <span>How tall</span>
+        <input
+          type="range"
+          min={HEIGHTS.smallest}
+          max={most}
+          value={within(HEIGHTS.smallest, size.tall, most)}
+          disabled={grown && !open}
+          onChange={(event) => onSize({ tall: Number(event.target.value) })}
+        />
+      </label>
+      <div className="marks" aria-hidden="true">
+        {marks.map(({ at, name }) => {
+          const share = along(at, most) * 100;
+          return (
+            <span
+              key={at}
+              className="mark"
+              style={{ left: `${share}%`, transform: `translateX(-${share}%)` }}
+            >
+              {name}
+            </span>
+          );
+        })}
+      </div>
+      {open ? (
+        <p className="small">Grown-up heights are open until you leave this page.</p>
+      ) : (
+        <button type="button" className="quiet taller" onClick={() => setAsking(true)}>
+          <Lock />
+          {grown ? `Change how tall ${nickname} is` : 'Taller, for grown-ups'}
+        </button>
+      )}
+      <label>
+        <span>How wide</span>
+        <input
+          type="range"
+          min={WIDTHS.thinnest}
+          max={WIDTHS.widest}
+          value={within(WIDTHS.thinnest, size.wide, WIDTHS.widest)}
+          onChange={(event) => onSize({ wide: Number(event.target.value) })}
+        />
+      </label>
+      {asking && (
+        <dialog
+          ref={box}
+          className="buying"
+          aria-labelledby="taller-title"
+          onClose={() => setAsking(false)}
+        >
+          <h2 id="taller-title">Grown-ups only</h2>
+          <p>Heights past Tall are for grown-ups, so they stand over the kids in a game.</p>
+          <Door
+            onOpen={() => {
+              setOpen(true);
+              setAsking(false);
+            }}
+          />
+          <button type="button" className="quiet" onClick={() => setAsking(false)}>
+            Not now
+          </button>
+        </dialog>
+      )}
+    </fieldset>
+  );
+}
 
 type ColorsProps = {
   offered: readonly string[];

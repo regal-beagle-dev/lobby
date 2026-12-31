@@ -6,11 +6,15 @@ import {
   canWear,
   colorsFor,
   comesOff,
+  HEIGHTS,
   RACKS,
+  sized,
+  sizeOf,
   starter,
   surprise,
   takeOff,
   tint,
+  WIDTHS,
   wear,
   worn,
 } from './outfit';
@@ -154,4 +158,60 @@ test('a surprise never undresses anyone, and wears what was won only some of the
   const plain = surprise({}, theirs, never);
   expect(plain.head).toBeUndefined();
   expect(Object.keys(plain).sort()).toEqual(['bottom', 'face', 'feet', 'hair', 'top']);
+});
+
+test('a body is as tall and as wide as it says, and a smaller body is its own height', () => {
+  expect(sizeOf({})).toEqual({ tall: 100, wide: 100 });
+  expect(sizeOf({ body: { item: 'body.round', tall: 120, wide: 110 } })).toEqual({
+    tall: 120,
+    wide: 110,
+  });
+  expect(sizeOf({ body: { item: 'body.medium' } })).toEqual({ tall: 90, wide: 100 });
+  expect(sizeOf({ body: { item: 'body.small', wide: 125 } })).toEqual({ tall: 80, wide: 125 });
+});
+
+test('sizing a body keeps its skin, makes it the one body, and writes down only what isn’t usual', () => {
+  const brown = { body: { item: 'body.small', color: '#8d5a3b' }, top: { item: 'top.tee' } };
+
+  const wider = sized(brown, { wide: 120 });
+  // It was the small body, which is 80 tall. That is now said outright.
+  expect(wider.body).toEqual({ item: 'body.round', color: '#8d5a3b', tall: 80, wide: 120 });
+  expect(wider.top).toEqual({ item: 'top.tee' });
+  expect(sizeOf(wider)).toEqual({ tall: 80, wide: 120 });
+
+  const usual = sized(wider, { tall: 100, wide: 100 });
+  expect(usual.body).toEqual({ item: 'body.round', color: '#8d5a3b' });
+  expect(sized({}, { tall: 90 }).body).toEqual({ item: 'body.round', tall: 90 });
+  expectShaped(wider);
+});
+
+test('a new skin or a surprise leaves a body the size it was', () => {
+  const big = sized({ body: { item: 'body.round', color: '#8d5a3b' } }, { tall: 130, wide: 115 });
+
+  expect(tint(big, 'body', '#f2c9a0').body).toEqual({
+    item: 'body.round',
+    color: '#f2c9a0',
+    tall: 130,
+    wide: 115,
+  });
+  expect(wear(big, item('body.round')).body).toEqual(big.body);
+  expect(surprise(big, new Set(), first).body).toEqual(big.body);
+  // Nothing but a body has a size to keep.
+  expect(tint({ top: { item: 'top.tee' } }, 'top', '#d62828').top).toEqual({
+    item: 'top.tee',
+    color: '#d62828',
+  });
+});
+
+test('children’s heights end at Tall, and a grown-up’s goes on from there', () => {
+  expect(HEIGHTS.named.map(({ at, name }) => [at, name])).toEqual([
+    [80, 'Small'],
+    [90, 'Middle'],
+    [100, 'Tall'],
+  ]);
+  expect(HEIGHTS.smallest).toBe(80);
+  expect(HEIGHTS.tallest).toBe(100);
+  expect(HEIGHTS.grownUp).toBeGreaterThan(HEIGHTS.tallest);
+  expect(WIDTHS.thinnest).toBeLessThan(100);
+  expect(WIDTHS.widest).toBeGreaterThan(100);
 });

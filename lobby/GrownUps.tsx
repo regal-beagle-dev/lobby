@@ -1,5 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../jamma/avatar/item';
 import { slotOf } from '../jamma/avatar/items';
 import { FACTS, LEARNING } from '../jamma/math';
@@ -15,18 +15,16 @@ import {
 } from '../jamma/settings';
 import type { Player } from '../jamma/store';
 import { Avatar } from './Avatar';
-import { adjust, type Place, whose } from './adjusting';
+import { adjust, type Place } from './adjusting';
 import { COSTS, HIDING } from './costs';
 import { Dial } from './Dial';
+import { Door, type GrownUp } from './Door';
 import type { Game } from './games';
 import { RACKS, wear } from './outfit';
 
 const route = getRouteApi('/grown-ups');
 
 const UNREACHABLE = "The arcade can't be reached right now.";
-
-/** Who opened the page, and the PIN they opened it with. It is kept only while the page is. */
-type GrownUp = { pin: string; name: string };
 
 /** The page where a grown-up adjusts the arcade, behind their PIN. */
 export function GrownUps() {
@@ -59,53 +57,6 @@ export function GrownUps() {
         Back to the arcade
       </Link>
     </main>
-  );
-}
-
-/** Asks for a PIN, and opens for one that is a grown-up's. */
-function Door({ onOpen }: { onOpen: (by: GrownUp) => void }) {
-  const [pin, setPin] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [trouble, setTrouble] = useState('');
-
-  async function open(event: FormEvent) {
-    event.preventDefault();
-    setAsking(true);
-    setTrouble('');
-    try {
-      onOpen({ pin, name: await whose(pin) });
-    } catch (refusal) {
-      setTrouble(refusal instanceof Error ? refusal.message : String(refusal));
-      setPin('');
-      setAsking(false);
-    }
-  }
-
-  return (
-    <form className="pin" onSubmit={open}>
-      <label>
-        <span>Your PIN</span>
-        <input
-          type="password"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={8}
-          value={pin}
-          onChange={(event) => setPin(event.target.value.replace(/[^0-9]/g, ''))}
-        />
-      </label>
-      {trouble && (
-        <p className="trouble" role="alert">
-          {trouble}
-        </p>
-      )}
-      <button type="submit" disabled={asking || pin.length < 4}>
-        Open
-      </button>
-      <p className="small">
-        No PIN yet? An admin sets one on <a href="/admin/">the admin page</a>, on their own user.
-      </p>
-    </form>
   );
 }
 

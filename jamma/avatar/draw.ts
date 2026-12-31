@@ -13,8 +13,8 @@ import { itemCalled, slotOf } from './items';
 import { onFace, underNose } from './items/face';
 import { FACES } from './moods';
 import type { Mood } from './moves';
-import { REST, stance, written } from './pose';
-import { BRIM, HEIGHT, HOME, LIMBS, LINE, type Part, SLOTS, type Slot, WIDTH } from './rig';
+import { REST, type Size, stance, USUAL, written } from './pose';
+import { BRIM, HEIGHT, HOME, JOINTS, LIMBS, LINE, type Part, SLOTS, type Slot, WIDTH } from './rig';
 import { filled, mirrored } from './shapes';
 
 /** Nobody is drawn with no body, no face or no clothes: these stand in for a slot left empty. */
@@ -58,8 +58,8 @@ export type Dressed = {
   layers: Layer[];
   /** The color of the body, for a hand drawn over something it holds. */
   skin: string;
-  /** How big the body is under the head, as a share of the tallest. */
-  build: number;
+  /** How big the body is under the head: how tall, and how wide for its height. */
+  build: Size;
   /** The player's own eyes, for a face that is put on over theirs. */
   eyes: Eyes;
   /** The hair that covers the side of a head turned away, or nothing for a bare head. */
@@ -123,6 +123,29 @@ function wornIn(avatar: unknown, slot: Slot): Worn | undefined {
   const chosen =
     known && item.color && isRecord(sent) && isColor(sent.color) ? sent.color : undefined;
   return { item, tint: chosen ?? item.color ?? LINE, chose: chosen !== undefined };
+}
+
+// A size is a whole number of percent, as the contract has it. Anything else is the usual.
+const SMALLEST = 50;
+const BIGGEST = 200;
+const share = (percent: unknown, usual: number): number =>
+  typeof percent === 'number' &&
+  Number.isInteger(percent) &&
+  percent >= SMALLEST &&
+  percent <= BIGGEST
+    ? percent / 100
+    : usual;
+
+/**
+ * How big an avatar's body is. The body says, in percent. One of the smaller bodies is its
+ * own height until it does.
+ */
+export function buildOf(avatar: unknown): Size {
+  const body = isRecord(avatar) && isRecord(avatar.body) ? avatar.body : {};
+  return {
+    tall: share(body.tall, wornIn(avatar, 'body')?.item.build ?? 1),
+    wide: share(body.wide, 1),
+  };
 }
 
 const painted = (art: string, tint: string, skin: string) =>
@@ -244,7 +267,7 @@ export function dressed(avatar: unknown, facing: Facing = 'front'): Dressed {
       : '',
     layers,
     skin,
-    build: worn.get('body')?.item.build ?? 1,
+    build: buildOf(avatar),
     eyes,
     sideHair,
   };
@@ -258,11 +281,30 @@ export const inColor = (art: string, color: unknown, otherwise: string): string 
 export const moodFace = (mood: Mood, skin: string, eyes: Eyes): string =>
   withEyes(painted(FACES[mood], LINE, skin), eyes);
 
+const WHOLE = `0 0 ${WIDTH} ${HEIGHT}`;
+const NECK_UP = JOINTS.ground.y - JOINTS.neck.y;
+
+/**
+ * How much smaller a body this tall is drawn to fit the picture, from the ground up. Its
+ * head stands that much higher than the picture has room for, and so does a hat on it.
+ */
+export const fitted = (tall: number): number =>
+  Math.min(1, JOINTS.ground.y / (JOINTS.ground.y + NECK_UP * (tall - 1)));
+
 /** The whole picture, as the text of one `<svg>` element. */
 export function picture(avatar: unknown, { view, label, size, facing }: Drawing = {}): string {
-  const { defs, layers, build } = dressed(avatar, facing);
-  // A smaller body is the same drawing, moved to where a smaller body puts each part.
-  const stood = build === 1 ? undefined : stance(REST, 'right', false, build);
+  const { defs, layers, build: own } = dressed(avatar, facing);
+  // A close-up is framed for the body every item is drawn on, so that is the body it shows.
+  const build = view && view !== WHOLE ? USUAL : own;
+  // Another size is the same drawing, moved to where a body that size puts each part.
+  const stood =
+    build.tall === 1 && build.wide === 1 ? undefined : stance(REST, 'right', false, build);
+  const fits = fitted(build.tall);
+  const { x, y } = JOINTS.ground;
+  const all = (art: string) =>
+    fits === 1
+      ? art
+      : `<g transform="matrix(${fits} 0 0 ${fits} ${x * (1 - fits)} ${y * (1 - fits)})">${art}</g>`;
   const placed = ({ group, part, art }: Layer) =>
     stood
       ? `<g transform="${written(group === 'held' ? stood.held : stood.parts[part])}">${art}</g>`
@@ -275,7 +317,7 @@ export function picture(avatar: unknown, { view, label, size, facing }: Drawing 
     (size ? ` width="${size.width}" height="${size.height}"` : '') +
     `${says}>` +
     defs +
-    layers.map(placed).join('') +
+    all(layers.map(placed).join('')) +
     '</svg>'
   );
 }

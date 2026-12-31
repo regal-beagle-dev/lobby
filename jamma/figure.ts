@@ -28,8 +28,10 @@ import {
   POINTS,
   type Pose,
   pointOf,
+  type Size,
   type Stance,
   stance,
+  USUAL,
   written,
 } from './avatar/pose';
 import { HEIGHT, JOINTS, LINE, type Part, WIDTH } from './avatar/rig';
@@ -217,7 +219,7 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
   const hidden = `jamma-behind-${figures}`;
   let outfit: Record<string, unknown> = {};
   let facing: Facing = 'front';
-  let build = 1;
+  let build: Size = USUAL;
   let skin = LINE;
   let eyes: Eyes = { left: '', right: '' };
   let asked: Mood | undefined;

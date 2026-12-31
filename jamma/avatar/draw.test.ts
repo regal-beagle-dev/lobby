@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { dressed, GROUPS, picture, TAIL, tailSide } from './draw';
-import { PARTS } from './rig';
+import { dressed, fitted, GROUPS, picture, TAIL, tailSide } from './draw';
+import { PARTS, VIEWS } from './rig';
 
 const plain = picture({});
 
@@ -308,15 +308,70 @@ test('a shirt with something on its front has a plain back', () => {
 });
 
 test('a smaller body is the same drawing under a head the size it always is', () => {
-  expect(dressed({}).build).toBe(1);
-  expect(dressed({ body: { item: 'body.medium' } }).build).toBe(0.9);
-  expect(dressed({ body: { item: 'body.small' } }).build).toBe(0.8);
+  expect(dressed({}).build).toEqual({ tall: 1, wide: 1 });
+  expect(dressed({ body: { item: 'body.medium' } }).build).toEqual({ tall: 0.9, wide: 1 });
+  expect(dressed({ body: { item: 'body.small' } }).build).toEqual({ tall: 0.8, wide: 1 });
 
   const small = picture({ body: { item: 'body.small' } });
   // The body is drawn at four fifths, about the spot it stands on. The head is only moved.
   expect(small).toContain('<g transform="matrix(0.8 0 0 0.8 24 60)">');
   expect(small).toContain('<g transform="matrix(1 0 0 1 0 29.6)">');
   expect(plain).not.toContain('<g transform="matrix(1 0 0 1');
+});
+
+test('a body says how tall and how wide it is, in whole numbers of percent', () => {
+  const build = (body: unknown) => dressed({ body }).build;
+
+  expect(build({ item: 'body.round', tall: 120, wide: 110 })).toEqual({ tall: 1.2, wide: 1.1 });
+  expect(build({ item: 'body.round', wide: 85 })).toEqual({ tall: 1, wide: 0.85 });
+  // One of the smaller bodies is its own height until it is given another.
+  expect(build({ item: 'body.small', wide: 120 })).toEqual({ tall: 0.8, wide: 1.2 });
+  expect(build({ item: 'body.small', tall: 95 })).toEqual({ tall: 0.95, wide: 1 });
+  // A size that doesn't fit is left as it was.
+  for (const wrong of [49, 201, 90.5, '120', null, true, Number.NaN]) {
+    expect(build({ item: 'body.round', tall: wrong, wide: wrong })).toEqual({ tall: 1, wide: 1 });
+  }
+  // Only the body has one.
+  expect(dressed({ top: { item: 'top.tee', tall: 150 } }).build).toEqual({ tall: 1, wide: 1 });
+});
+
+test('a wider body is a wider trunk and limbs under the same head', () => {
+  const wide = picture({ body: { item: 'body.round', wide: 130 } });
+
+  expect(wide).toContain('<g transform="matrix(1.3 0 0 1 -36 0)">');
+  // The head is where it always is, so it isn't moved at all.
+  expect(wide).toContain('<g transform="matrix(1 0 0 1 0 0)">');
+  expect(wide).not.toBe(plain);
+});
+
+test('a body too tall for the picture is drawn smaller, all of it, to fit', () => {
+  expect(fitted(0.8)).toBe(1);
+  expect(fitted(1)).toBe(1);
+  expect(fitted(1.4)).toBeCloseTo(300 / (300 + 148 * 0.4), 9);
+
+  const child = picture({ body: { item: 'body.round', tall: 100 } });
+  expect(child).toBe(plain);
+  const grown = picture({ body: { item: 'body.round', tall: 140 } });
+  const fits = fitted(1.4);
+  expect(grown).toContain(
+    `<g transform="matrix(${fits} 0 0 ${fits} ${120 * (1 - fits)} ${300 * (1 - fits)})">`,
+  );
+  // Where the top of the picture was is still inside it: a hat that fitted still does.
+  const head = 148 * 0.4;
+  expect(300 - fits * (300 + head)).toBeCloseTo(0, 9);
+});
+
+test('a close-up shows the body every item is drawn on, whatever size the player is', () => {
+  const big = { body: { item: 'body.round', tall: 140, wide: 130 }, top: { item: 'top.tee' } };
+  const usual = { body: { item: 'body.round' }, top: { item: 'top.tee' } };
+
+  expect(picture(big, { view: VIEWS.top })).toBe(picture(usual, { view: VIEWS.top }));
+  expect(picture({ body: { item: 'body.small' } }, { view: VIEWS.hair })).toBe(
+    picture({}, { view: VIEWS.hair }),
+  );
+  // The body's own rack shows all of them, so it shows their size.
+  expect(picture(big, { view: VIEWS.body })).toBe(picture(big));
+  expect(picture(big)).not.toBe(picture(usual));
 });
 
 test('everybody has a nose and eyes, and a mouth that sits under the nose', () => {
