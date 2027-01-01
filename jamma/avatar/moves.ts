@@ -2184,6 +2184,39 @@ const clap: Move = {
   },
 };
 
+// A happy dance, for after a home run. The hips go from side to side, an arm goes right up
+// on the side they go to as the other comes down, and the knees dip on every beat, with
+// the foot they have swung away from coming off the ground.
+const dance: Move = {
+  lasts: 880,
+  loops: true,
+  shows: 0.25,
+  eases: 160,
+  moods: [[0, 2, 'glad']],
+  at: (t) => {
+    const sway = wave(t);
+    // Down on each beat: twice every time round.
+    const down = (1 - Math.cos(2 * TURN * t)) / 2;
+    const up = (side: -1 | 1) => (1 + side * sway) / 2;
+    // Right up and out, as far as the arm goes, and down across the hip.
+    const fist = (side: -1 | 1): Spot => [120 + side * (50 + 26 * up(side)), 224 - 102 * up(side)];
+    return posed({
+      ...hands(fist(-1), fist(1)),
+      x: 9 * sway,
+      turn: 2.5 * sway,
+      pelvis: 8 * sway,
+      torso: -6 * sway,
+      head: 6 * wave(t, 0.08),
+      crouch: 0.1 + 0.2 * down,
+      y: 4 * (1 - down),
+      tall: 1 - 0.025 * down,
+      wide: 1 + 0.02 * down,
+      stepL: 0.28 * Math.max(0, sway) ** 2,
+      stepR: 0.28 * Math.max(0, -sway) ** 2,
+    });
+  },
+};
+
 /** Every move, by the name a game asks for it with. */
 export const MOVES: Record<string, Move> = {
   idle,
@@ -2212,6 +2245,7 @@ export const MOVES: Record<string, Move> = {
   'fist-pump': fistPump,
   'high-five': highFive,
   clap,
+  dance,
 };
 
 export const moveCalled = (name: unknown): Move | undefined =>

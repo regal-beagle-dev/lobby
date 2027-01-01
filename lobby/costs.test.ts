@@ -92,7 +92,7 @@ test('a say on hiding that doesn’t fit is as if nothing was said', () => {
 test('everything new to unlock ships hidden, so a grown-up lets each one out', () => {
   const shipped = items.filter((item) => item.hidden).map((item) => item.id);
 
-  expect(shipped).toHaveLength(29);
+  expect(shipped).toHaveLength(32);
   for (const id of [
     'beard.mustache',
     'top.zip-jacket',
@@ -100,6 +100,10 @@ test('everything new to unlock ships hidden, so a grown-up lets each one out', (
     'socks.high',
     'feet.high-tops',
     'head.backwards-cap',
+    // A catcher's gear, which a game puts on its catcher whether or not anybody has it.
+    'head.catchers-helmet',
+    'top.chest-protector',
+    'feet.shin-guards',
   ]) {
     expect(shipped).toContain(id);
   }

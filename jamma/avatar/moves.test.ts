@@ -88,6 +88,7 @@ const PROMISED = [
   'slide',
   'fist-pump',
   'clap',
+  'dance',
 ];
 
 test('every move the contract names is there, and nothing else answers to a name', () => {
@@ -135,6 +136,7 @@ test('a move that keeps going ends each time round exactly where it began', () =
   expect(looping.map(([name]) => name).sort()).toEqual([
     'bat',
     'clap',
+    'dance',
     'idle',
     'ready',
     'run',
@@ -832,6 +834,33 @@ test('a reach is a long step toward the throw with the glove right out, and back
   const caught = MOVES.catch;
   if (!caught) throw new Error('no catch');
   expect(reach.at(1, USUAL)).toEqual(caught.at(1, USUAL));
+});
+
+test('a dance goes from side to side, with a fist up on the side it goes to and a dip on each beat', () => {
+  const dance = MOVES.dance;
+  if (!dance) throw new Error('no dance');
+  expect(dance.loops).toBe(true);
+  expect(dance.moods).toEqual([[0, 2, 'glad']]);
+  const [left, right] = [dance.at(0.75, USUAL), dance.at(0.25, USUAL)];
+  expect(right.x).toBeGreaterThan(5);
+  expect(left.x).toBeLessThan(-5);
+  // The fist on the side it has gone to is up by the head, and the other down by the hip.
+  const hands = (pose: Pose) => [
+    pointOf(stance(pose), 'hand-left').y,
+    pointOf(stance(pose), 'hand-right').y,
+  ];
+  const [toTheRight, toTheLeft] = [hands(right), hands(left)];
+  expect(toTheRight[1]).toBeLessThan(JOINTS.shoulderR.y - 10);
+  expect(toTheRight[0]).toBeGreaterThan(JOINTS.shoulderL.y + 25);
+  expect(toTheLeft[0]).toBeLessThan(JOINTS.shoulderL.y - 10);
+  expect(toTheLeft[1]).toBeGreaterThan(JOINTS.shoulderR.y + 25);
+  // Lowest on each beat, and up between them. Only one foot is ever off the ground.
+  expect(right.crouch).toBeGreaterThan(dance.at(0, USUAL).crouch + 0.1);
+  expect(left.crouch).toBeGreaterThan(dance.at(0.5, USUAL).crouch + 0.1);
+  for (const share of moments(40)) {
+    const pose = dance.at(share, USUAL);
+    expect(pose.stepL * pose.stepR).toBe(0);
+  }
 });
 
 test('a high five puts a hand up on the side it is to, off the ground, and comes back down', () => {

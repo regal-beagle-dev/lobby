@@ -213,6 +213,13 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     getting up, whichever way the figure was lying.
   - A figure's back is a different picture from its front, so one that turns from its back
     to its side, or the other way, is turned at once and never shows its front on the way.
+  - `dance` is a happy dance that keeps going: the hips from side to side, an arm right up
+    on the side they go to, and a dip on every beat.
+  - A catcher's gear is three items like any others, hidden until a grown-up shows them:
+    `head.catchers-helmet`, whose cage goes round with the face as a cap's peak does,
+    `top.chest-protector`, which from behind is its straps over the wearer's number, and
+    `feet.shin-guards`, which go on over the trousers. A game can put them on a figure
+    whether or not the player has them.
   - Most stances are side on to the pitcher, so from behind the plate the batter is seen
     from the side. The open one is turned to face the pitcher, so from behind it shows its
     back. A stance's turn is the `yaw` in its `body`.
