@@ -54,6 +54,9 @@ const collar = (color: string) =>
   filled('M136 151 L120 168 L134 175 L143 160 Z', color, 3);
 const buttons = (...down: number[]) => down.map((y) => dot(120, y, 2.4, '{shade}')).join('');
 const line = (d: string, color: string, width: number) => stroke(d, color, width);
+// A catcher's gear is the same dark gray on every team, with lighter padding.
+const GEAR = '#3a4152';
+const PADDING = '#5b6478';
 
 // The top of a dress or a robe, from the shoulders down to the waist, where it is this wide.
 // It has no line along the bottom, where its skirt hangs from under it.
@@ -183,6 +186,26 @@ export const top: Record<string, Art> = {
       line('M84 190 H156 M84 214 H156 M120 168 V224', '{light}', 2) +
       collar('{tint}'),
     parts: longSleeves('{tint}', 26, '{shade}'),
+  },
+  // A catcher's chest protector, on over a shirt in the team's color. From behind it is
+  // only its straps, with the wearer's number under them.
+  'top.chest-protector': {
+    color: '#2a6f97',
+    front:
+      tee +
+      neckline('#f2f4fb') +
+      filled('M94 160 Q120 172 146 160 L154 210 Q120 226 86 210 Z', GEAR) +
+      line('M92 178 Q120 190 148 178 M89 194 Q120 207 151 194', PADDING, 3.5) +
+      line('M120 170 V220', PADDING, 3),
+    rear:
+      tee +
+      '<g transform="translate(120 194) scale(1.15)">{number}</g>' +
+      line('M96 154 L120 174 L144 154 M120 174 V180', '{line}', 9) +
+      line('M96 154 L120 174 L144 154 M120 174 V180', GEAR, 5) +
+      '<rect x="84" y="210" width="72" height="9" fill="' +
+      GEAR +
+      '"/>',
+    parts: shortSleeves('{tint}'),
   },
   // A jersey has its wearer's number on it: on the chest, and bigger on the back.
   'top.jersey': {
@@ -394,6 +417,20 @@ export const feet: Record<string, Art> = {
       filled('M82 299 Q82 286 89 284 V256 H120 V299 Z', '{tint}') +
         '<rect x="91" y="258" width="27" height="8" fill="{light}"/>' +
         line('M84 292 H118', '{shade}', 4),
+    ),
+  },
+  // A catcher's shin guards, on over the trousers, with a cap for the knee, and sneakers
+  // under them.
+  'feet.shin-guards': {
+    color: '#f2f4fb',
+    front: '',
+    overTrousers: true,
+    parts: pair(
+      filled('M84 299 Q82 280 100 280 H114 Q120 282 120 299 Z', '{tint}') +
+        stroke('M88 293 H116', '{shade}', 4) +
+        filled('M94 258 H118 L116 284 Q106 289 96 284 Z', GEAR) +
+        line('M97 268 H115 M98 277 H114', PADDING, 3) +
+        filled('M92 258 Q106 244 120 258 Q106 266 92 258 Z', GEAR),
     ),
   },
   // Canvas shoes that come up over the ankle, with a white toe and laces.

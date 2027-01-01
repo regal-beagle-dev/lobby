@@ -19,8 +19,39 @@ const strap =
   stroke('M100 77 H140', '{shade}', 6) +
   stroke('M62 76 Q82 70 98 77 M142 77 Q158 70 178 76', '{shade}', 5);
 
+// A catcher's mask, the old way: a cap on backwards, and over the face a cage of bars in a
+// padded frame, held on by straps that go round the back of the head. The frame, the bars
+// and the straps are the same dark gray on every team, and the pads are leather.
+const GEAR = '#3a4152';
+const PAD = '#a8713a';
+const cage =
+  // The frame, with a pad across the forehead and another under the chin.
+  stroke('M80 92 Q78 152 120 156 Q162 152 160 92 Q120 78 80 92 Z', '{line}', 10) +
+  stroke('M80 92 Q78 152 120 156 Q162 152 160 92 Q120 78 80 92 Z', GEAR, 6) +
+  stroke('M88 88 Q120 78 152 88', '{line}', 11) +
+  stroke('M88 88 Q120 78 152 88', PAD, 7) +
+  stroke('M98 153 Q120 159 142 153', '{line}', 11) +
+  stroke('M98 153 Q120 159 142 153', PAD, 7) +
+  // The bars: two across and one down.
+  stroke('M80 110 H160 M83 130 H157 M120 86 V154', '{line}', 7) +
+  stroke('M80 110 H160 M83 130 H157 M120 86 V154', GEAR, 3.5);
+// The straps, seen from behind: one round the head and one over the top of it, meeting at
+// the back.
+const harness =
+  stroke('M60 92 Q120 106 180 92 M120 26 V98', '{line}', 9) +
+  stroke('M60 92 Q120 106 180 92 M120 26 V98', GEAR, 5) +
+  circle(120, 98, 6, GEAR, 3);
+
 // Hats. One that covers the hair sits down to the brim, and the hair above it is hidden.
 export const head: Record<string, Art> = {
+  'head.catchers-mask': {
+    color: '#2a6f97',
+    coversHair: true,
+    // The cap is on backwards, so its strap is at the front and its peak at the back. The
+    // cage goes round with the face, as a cap's peak does.
+    front: crown + strap + onFace(120, cage, 112, true),
+    rear: crown + peak + harness,
+  },
   'head.beanie': {
     color: '#2a9d8f',
     coversHair: true,

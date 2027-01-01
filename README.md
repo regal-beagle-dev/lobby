@@ -195,7 +195,31 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     come into view behind. That is how a pitcher turns side on and a batter swings through.
   - `figure.facing('left')` or `'right'` turns the whole figure to the side for every move.
     A walk and a run have a way of their own of going sideways, in `side`: the legs swing
-    past each other.
+    past each other. A run is not a fast walk. The foot is down for a quarter of the time,
+    the heel comes up behind, the knee drives through, and the body is off the ground
+    between one foot and the next, lowest over the foot that is down. `round` takes a leg
+    through those without ever stopping on the way, as an eased move would.
+  - A throw has a `side` too, so it goes the way the figure faces: the arm back behind the
+    body, the glove pointing where the ball is to go, a step into it, and the back foot
+    coming on behind. A one-sided move seen from the side is told whether the hand that
+    throws is the `near` one. Facing the right of the picture a right-hander's is, and
+    facing the left it is the far one, which comes out from behind the body. The hand goes
+    down past the hip on its way back and over the top on its way through, so the elbow
+    never cuts across the shoulder.
+  - A fielder's throw is shorter than a pitch: it doesn't finish bent over the front leg.
+  - A dive leaves the ground. The body goes the way of the dive, feet trailing, and comes
+    down most of its own length from where it stood. `get-up` is the way back: it starts on
+    hands and knees over where the figure stands, so easing into it from lying down is
+    getting up, whichever way the figure was lying.
+  - A figure's back is a different picture from its front, so one that turns from its back
+    to its side, or the other way, is turned at once and never shows its front on the way.
+  - `dance` is a happy dance that keeps going: the hips from side to side, an arm right up
+    on the side they go to, and a dip on every beat.
+  - A catcher's gear is three items like any others, hidden until a grown-up shows them:
+    `head.catchers-mask`, a cap on backwards under a cage that goes round with the face,
+    `top.chest-protector`, which from behind is its straps over the wearer's number, and
+    `feet.shin-guards`, which go on over the trousers. A game can put them on a figure
+    whether or not the player has them.
   - Most stances are side on to the pitcher, so from behind the plate the batter is seen
     from the side. The open one is turned to face the pitcher, so from behind it shows its
     back. A stance's turn is the `yaw` in its `body`.

@@ -84,9 +84,11 @@ const PROMISED = [
   'catch-high',
   'scoop',
   'dive',
+  'get-up',
   'slide',
   'fist-pump',
   'clap',
+  'dance',
 ];
 
 test('every move the contract names is there, and nothing else answers to a name', () => {
@@ -134,6 +136,7 @@ test('a move that keeps going ends each time round exactly where it began', () =
   expect(looping.map(([name]) => name).sort()).toEqual([
     'bat',
     'clap',
+    'dance',
     'idle',
     'ready',
     'run',
@@ -414,25 +417,72 @@ test('a swing turns the body through, from side on to past square', () => {
   expect(at('swing', 0.63).yaw).toBeLessThan(-0.4);
 });
 
-test('walking and running sideways swing the legs past each other and bend the knee coming through', () => {
-  for (const name of ['walk', 'run']) {
-    const side = MOVES[name]?.side;
-    if (!side) throw new Error(`${name} has no way of going sideways`);
-    const back = side(0, USUAL);
-    const forward = side(0.5, USUAL);
-    expect(back.yaw).toBeGreaterThan(0.9);
-    expect(back.hipL).toBeGreaterThan(15);
-    expect(forward.hipL).toBeLessThan(-15);
-    // The near leg bends as it comes through, and the far one as it does.
-    expect(side(0.25, USUAL).kneeL).toBeGreaterThan(20);
-    expect(side(0.75, USUAL).kneeR).toBeLessThan(-20);
-    // Each foot is down again when the walk seen from the front puts it down.
-    expect(side(0.5, USUAL).kneeL).toBeCloseTo(0, 6);
-    expect(side(1, USUAL).kneeR).toBeCloseTo(0, 6);
-    for (const channel of CHANNELS) {
-      expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
-    }
+test('walking sideways swings the legs past each other and bends the knee coming through', () => {
+  const side = MOVES.walk?.side;
+  if (!side) throw new Error('a walk has no way of going sideways');
+  const back = side(0, USUAL);
+  const forward = side(0.5, USUAL);
+  expect(back.yaw).toBeGreaterThan(0.9);
+  expect(back.hipL).toBeGreaterThan(15);
+  expect(forward.hipL).toBeLessThan(-15);
+  // The near leg bends as it comes through, and the far one as it does.
+  expect(side(0.25, USUAL).kneeL).toBeGreaterThan(20);
+  expect(side(0.75, USUAL).kneeR).toBeLessThan(-20);
+  // Each foot is down again when the walk seen from the front puts it down.
+  expect(side(0.5, USUAL).kneeL).toBeCloseTo(0, 6);
+  expect(side(1, USUAL).kneeR).toBeCloseTo(0, 6);
+  for (const channel of CHANNELS) {
+    expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
   }
+});
+
+test('running sideways leans into it, drives each knee through, and is off the ground between steps', () => {
+  const side = MOVES.run?.side;
+  if (!side) throw new Error('a run has no way of going sideways');
+  const feet = (share: number) => {
+    const stood = stance(side(share, USUAL));
+    return [pointOf(stood, 'foot-left').y, pointOf(stood, 'foot-right').y];
+  };
+  for (const share of moments(40)) {
+    expect(side(share, USUAL).yaw).toBeGreaterThan(0.9);
+    expect(side(share, USUAL).turn).toBeGreaterThan(8);
+  }
+  // Each foot comes down when the run seen from the front puts it down: reaching out in
+  // front, with the knee nearly straight, while the other heel is up behind.
+  const [farDown, nearDown] = [side(0, USUAL), side(0.5, USUAL)];
+  expect(nearDown.hipL).toBeLessThan(-15);
+  expect(Math.abs(nearDown.kneeL)).toBeLessThan(25);
+  expect(nearDown.kneeR).toBeLessThan(-60);
+  expect(farDown.hipR).toBeGreaterThan(15);
+  expect(Math.abs(farDown.kneeR)).toBeLessThan(25);
+  expect(farDown.kneeL).toBeGreaterThan(60);
+  // A quarter of the way round that foot is pushing off behind.
+  expect(side(0.25, USUAL).hipR).toBeLessThan(-15);
+  expect(side(0.75, USUAL).hipL).toBeGreaterThan(15);
+  // The body is lowest over the foot that is down, and highest half way to the next, with
+  // both feet clear of the ground.
+  expect(side(0.375, USUAL).y).toBeGreaterThan(side(0.125, USUAL).y + 8);
+  expect(side(0.875, USUAL).y).toBeGreaterThan(side(0.625, USUAL).y + 8);
+  for (const inTheAir of [0.375, 0.875]) {
+    for (const foot of feet(inTheAir)) expect(foot).toBeLessThan(JOINTS.ground.y - 6);
+  }
+  // Each arm drives forward as the other leg does.
+  expect(side(0.8, USUAL).shoulderL).toBeLessThan(-25);
+  expect(side(0.3, USUAL).shoulderR).toBeGreaterThan(25);
+  for (const channel of CHANNELS) {
+    expect(side(1, USUAL)[channel]).toBeCloseTo(side(0, USUAL)[channel], 6);
+  }
+});
+
+test('running at you, each hand comes up as the other knee does, and the body leaves the ground', () => {
+  const hand = (share: number, which: 'hand-left' | 'hand-right') =>
+    pointOf(stance(at('run', share)), which).y;
+  // The left knee is up a quarter of the way round, and the right hand with it.
+  expect(at('run', 0.25).stepL).toBeGreaterThan(0.8);
+  expect(hand(0.25, 'hand-right')).toBeLessThan(hand(0.25, 'hand-left') - 15);
+  expect(hand(0.75, 'hand-left')).toBeLessThan(hand(0.75, 'hand-right') - 15);
+  expect(at('run', 0.28).y).toBeGreaterThan(10);
+  expect(at('run', 0.03).y).toBeLessThan(1);
 });
 
 // How far the elbows jump at most, from one moment to the next, played as a figure plays it:
@@ -488,9 +538,12 @@ test('no arm flops: in every move, every way, an elbow never jumps from one side
     }
     const side = move.side;
     if (side) {
-      const round = moments(400).map((share) => side(share, USUAL));
-      const poses = move.loops ? [...round, ...round] : round;
-      expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
+      // With the hand that throws nearer whoever is looking, and with it on the far side.
+      for (const near of [true, false]) {
+        const round = moments(400).map((share) => side(share, { ...USUAL, near }));
+        const poses = move.loops ? [...round, ...round] : round;
+        expect(worstElbowJump(poses, false), `${name} sideways`).toBeLessThan(10);
+      }
     }
     const behind = move.behind;
     if (behind) {
@@ -627,11 +680,13 @@ test('a slide coming straight at you, or going straight away, is not a slide to 
   expect(slid).not.toEqual(REST);
 });
 
-test('a pitch and a throw end bent right over, and a slump hangs its head', () => {
-  for (const name of ['pitch', 'throw']) {
-    expect(at(name, 0.62).bow).toBeGreaterThan(0.5);
-    expect(at(name, 0.36).bow).toBe(0);
-  }
+test('a pitch ends bent right over, a throw less so, and a slump hangs its head', () => {
+  for (const name of ['pitch', 'throw']) expect(at(name, 0.36).bow).toBe(0);
+  expect(at('pitch', 0.62).bow).toBeGreaterThan(0.5);
+  // A fielder's throw is shorter: it doesn't finish down over the front leg.
+  expect(at('throw', 0.62).bow).toBeGreaterThan(0.25);
+  expect(at('throw', 0.62).bow).toBeLessThan(0.4);
+  expect(Math.abs(at('throw', 0.62).torso)).toBeLessThan(Math.abs(at('pitch', 0.62).torso));
   expect(at('slump', 1).bow).toBeGreaterThan(0.2);
   expect(at('ready', 0).bow).toBeGreaterThan(0.3);
 });
@@ -679,6 +734,64 @@ test('a dive lays the body right out to the side that was asked for, and stays d
   expect(MOVES.dive?.marks).toEqual({ caught: 0.5, down: 0.6 });
 });
 
+test('a dive goes somewhere: the feet leave the ground and come down well along from where they stood', () => {
+  const dive = MOVES.dive;
+  if (!dive) throw new Error('no dive');
+  const feet = (share: number) =>
+    pointOf(stance(dive.at(share, { ...USUAL, to: 'right' })), 'foot-left');
+  // Still on the ground for the push, and then both feet are off it and behind the body.
+  expect(feet(0.16).y).toBeGreaterThan(JOINTS.ground.y - 12);
+  expect(feet(0.45).y).toBeLessThan(JOINTS.ground.y - 40);
+  expect(dive.at(0.45, { ...USUAL, to: 'right' }).x).toBeGreaterThan(40);
+  // Down, it is further along than in the air, and stops there.
+  expect(dive.at(0.6, { ...USUAL, to: 'right' }).x).toBeGreaterThan(70);
+  expect(dive.at(1, { ...USUAL, to: 'right' }).x).toBeGreaterThan(90);
+  expect(dive.at(1, { ...USUAL, to: 'left' }).x).toBeLessThan(-90);
+});
+
+test('getting up is on to hands and knees first, and ends standing', () => {
+  const up = MOVES['get-up'];
+  if (!up) throw new Error('no getting up');
+  expect(up.loops).toBe(false);
+  const knelt = stance(up.at(0, USUAL));
+  expect(up.at(0, USUAL).crouch).toBeGreaterThan(0.8);
+  expect(pointOf(knelt, 'hand-left').y).toBeGreaterThan(255);
+  expect(pointOf(knelt, 'hand-right').y).toBeGreaterThan(255);
+  expect(pointOf(knelt, 'head').y).toBeGreaterThan(pointOf(stance(REST), 'head').y + 40);
+  // It stays down long enough to be seen there, however it was lying before.
+  expect(up.at(0.3, USUAL).crouch).toBeGreaterThan(0.8);
+  expect(up.eases).toBeLessThan(lastsOf(up, USUAL) * 0.45);
+  expect(up.at(0.64, USUAL).crouch).toBeLessThan(0.5);
+  same(up.at(1, USUAL), REST);
+});
+
+test('seen from the side, a throw goes the way the figure faces, with the near arm or the far one', () => {
+  const side = MOVES.throw?.side;
+  if (!side) throw new Error('a throw has no way of being seen from the side');
+  for (const near of [true, false]) {
+    const throwing = near ? 'hand-left' : 'hand-right';
+    const glove = near ? 'hand-right' : 'hand-left';
+    const hand = (share: number, which: 'hand-left' | 'hand-right' = throwing) =>
+      pointOf(stance(side(share, { ...USUAL, near })), which);
+    const chest = (share: number) => pointOf(stance(side(share, { ...USUAL, near })), 'chest');
+    for (const share of moments(20)) expect(side(share, { ...USUAL, near }).yaw).toBe(0.9);
+    // Cocked, the hand is back behind the body and the glove points where the ball is to go.
+    expect(hand(0.36).x).toBeLessThan(chest(0.36).x - 35);
+    expect(hand(0.36, glove).x).toBeGreaterThan(chest(0.36).x + 35);
+    expect(side(0.36, { ...USUAL, near }).turn).toBeLessThan(-5);
+    // The ball goes from up in front, and the hand comes down past the front leg after it.
+    expect(hand(0.45).x).toBeGreaterThan(chest(0.45).x + 30);
+    expect(hand(0.45).y).toBeLessThan(150);
+    expect(hand(0.62).x).toBeGreaterThan(chest(0.62).x);
+    expect(hand(0.62).y).toBeGreaterThan(210);
+    expect(side(0.62, { ...USUAL, near }).turn).toBeGreaterThan(5);
+    // It steps into it with the glove's leg, which is the other one.
+    const stepping = side(0.36, { ...USUAL, near });
+    expect(near ? stepping.hipR : -stepping.hipL).toBeGreaterThan(25);
+    same(side(1, { ...USUAL, near }), { ...REST, yaw: 0.9, look: 0.8 });
+  }
+});
+
 test('most stances are side on to the pitcher, and the open one shows its chest to them', () => {
   const turned = (stance: StanceName) => at('bat', 0, 'over', { stance }).yaw;
 
@@ -721,6 +834,33 @@ test('a reach is a long step toward the throw with the glove right out, and back
   const caught = MOVES.catch;
   if (!caught) throw new Error('no catch');
   expect(reach.at(1, USUAL)).toEqual(caught.at(1, USUAL));
+});
+
+test('a dance goes from side to side, with a fist up on the side it goes to and a dip on each beat', () => {
+  const dance = MOVES.dance;
+  if (!dance) throw new Error('no dance');
+  expect(dance.loops).toBe(true);
+  expect(dance.moods).toEqual([[0, 2, 'glad']]);
+  const [left, right] = [dance.at(0.75, USUAL), dance.at(0.25, USUAL)];
+  expect(right.x).toBeGreaterThan(5);
+  expect(left.x).toBeLessThan(-5);
+  // The fist on the side it has gone to is up by the head, and the other down by the hip.
+  const hands = (pose: Pose) => [
+    pointOf(stance(pose), 'hand-left').y,
+    pointOf(stance(pose), 'hand-right').y,
+  ];
+  const [toTheRight, toTheLeft] = [hands(right), hands(left)];
+  expect(toTheRight[1]).toBeLessThan(JOINTS.shoulderR.y - 10);
+  expect(toTheRight[0]).toBeGreaterThan(JOINTS.shoulderL.y + 25);
+  expect(toTheLeft[0]).toBeLessThan(JOINTS.shoulderL.y - 10);
+  expect(toTheLeft[1]).toBeGreaterThan(JOINTS.shoulderR.y + 25);
+  // Lowest on each beat, and up between them. Only one foot is ever off the ground.
+  expect(right.crouch).toBeGreaterThan(dance.at(0, USUAL).crouch + 0.1);
+  expect(left.crouch).toBeGreaterThan(dance.at(0.5, USUAL).crouch + 0.1);
+  for (const share of moments(40)) {
+    const pose = dance.at(share, USUAL);
+    expect(pose.stepL * pose.stepR).toBe(0);
+  }
 });
 
 test('a high five puts a hand up on the side it is to, off the ground, and comes back down', () => {

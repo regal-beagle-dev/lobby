@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Motion, poseFrom } from './motion';
 import { lastsOf, MOVES, type Style, USUAL } from './moves';
-import { flipped, pointOf, REST, stance } from './pose';
+import { CHANNELS, flipped, type Pose, pointOf, REST, stance } from './pose';
 
 // A promise that is kept says so by the next turn of the loop.
 async function kept(promise: Promise<void>): Promise<boolean> {
@@ -351,6 +351,58 @@ test('a figure turned to the side does every move that way round, and a walk goe
 
   motion.toward = undefined;
   expect(motion.at(1000 + lasting('walk') * 4.25)).toEqual(move('walk').at(0.25, USUAL));
+});
+
+test('a figure can be turned at once, for when its back is shown in place of its front', () => {
+  const motion = new Motion();
+  motion.at(0);
+  motion.toward = 'right';
+  motion.turnAtOnce();
+  expect(motion.at(1).yaw).toBeCloseTo(0.9, 6);
+  expect(motion.busy).toBe(false);
+
+  motion.toward = undefined;
+  motion.turnAtOnce();
+  expect(motion.at(2).yaw).toBe(0);
+
+  motion.toward = 'left';
+  motion.turnAtOnce();
+  expect(motion.at(3).yaw).toBeCloseTo(-0.9, 6);
+});
+
+test('a throw seen from the side is with the hand that throws, whichever side of the body that is', () => {
+  const thrown = (hand: 'left' | 'right', toward: 'left' | 'right') => {
+    const motion = new Motion();
+    motion.toward = toward;
+    motion.at(0);
+    motion.at(1000);
+    void motion.play('throw', { over: 0, hand }, 1000);
+    return motion.at(1000 + lasting('throw') * 0.36);
+  };
+  const side = move('throw').side;
+  if (!side) throw new Error('a throw has no way of being seen from the side');
+  const near = side(0.36, { ...USUAL, near: true });
+  const far = side(0.36, { ...USUAL, near: false });
+
+  // A right-hander's throwing hand is on the left of the picture, which is the near side
+  // of a body facing the right of it, and the far side of one facing the left.
+  // The same pose, give or take the rounding of a sum.
+  const alike = (pose: Pose, other: Pose) => {
+    for (const channel of CHANNELS) expect(pose[channel], channel).toBeCloseTo(other[channel], 6);
+  };
+  alike(thrown('right', 'right'), near);
+  alike(thrown('right', 'left'), flipped(far));
+  alike(thrown('left', 'left'), flipped(near));
+  alike(thrown('left', 'right'), far);
+  // Either way the hand that is back is the one that throws: on the left of the picture
+  // for a right-hander, whichever way they face.
+  for (const toward of ['left', 'right'] as const) {
+    const cocked = stance(thrown('right', toward));
+    const back = toward === 'right' ? -1 : 1;
+    expect((pointOf(cocked, 'hand-left').x - pointOf(cocked, 'chest').x) * back).toBeGreaterThan(
+      35,
+    );
+  }
 });
 
 test('a game is told the moments of a move as they pass, by name', () => {
