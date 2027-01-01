@@ -303,7 +303,7 @@ test('seen from behind, hair that hung behind the body hangs over the back', () 
 test('a catcher’s gear is a cage in front of the face, pads on the chest and shins, and straps behind', () => {
   const catcher = {
     body: { item: 'body.round', number: 14 },
-    head: { item: 'head.catchers-helmet', color: '#2a6f97' },
+    head: { item: 'head.catchers-mask', color: '#2a6f97' },
     top: { item: 'top.chest-protector', color: '#2a6f97' },
     feet: { item: 'feet.shin-guards' },
   };
@@ -313,11 +313,16 @@ test('a catcher’s gear is a cage in front of the face, pads on the chest and s
   // Every piece has the same dark gray in it, and the shirt and the shell are the team's.
   expect(front.split(GEAR).length).toBeGreaterThan(6);
   expect(front).toContain('#2a6f97');
-  // The cage turns with the face, as a cap's peak does. From behind there is no cage.
-  const cage = 'M80 90 Q80 150 120 154 Q160 150 160 90';
+  // The cage turns with the face, as a cap's peak does. From behind there is no cage: only
+  // the straps that hold it on, over a cap that is on backwards, so its peak is there.
+  const cage = 'M80 92 Q78 152 120 156 Q162 152 160 92';
+  const peak = 'M62 72 Q120 52 178 72';
   expect(front).toContain(cage);
-  expect(front).toMatch(/jamma-on-face[^>]*>[^<]*<path d="M80 90/);
+  expect(front).toMatch(/jamma-on-face[^>]*>[^<]*<path d="M80 92/);
+  expect(front).not.toContain(peak);
   expect(behind).not.toContain(cage);
+  expect(behind).toContain(peak);
+  expect(behind).toContain('M60 92 Q120 106 180 92');
   // The number is on the back only, under the straps, where the pad is on the front.
   const pad = 'M94 160 Q120 172 146 160';
   expect(front).toContain(pad);

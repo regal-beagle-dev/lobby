@@ -97,7 +97,7 @@
     { "id": "head.cap", "name": "Cap", "cost": 20 },
     { "id": "head.sideways-cap", "name": "Sideways cap", "cost": 30, "hidden": true },
     { "id": "head.backwards-cap", "name": "Backwards cap", "cost": 30, "hidden": true },
-    { "id": "head.catchers-helmet", "name": "Catcher's helmet", "cost": 80, "hidden": true },
+    { "id": "head.catchers-mask", "name": "Catcher's mask", "cost": 80, "hidden": true },
     { "id": "head.propeller-cap", "name": "Propeller cap", "cost": 60 },
     { "id": "head.wizard-hat", "name": "Wizard hat", "cost": 100 },
     { "id": "head.pirate-hat", "name": "Pirate hat", "cost": 80 },

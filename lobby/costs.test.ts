@@ -101,7 +101,7 @@ test('everything new to unlock ships hidden, so a grown-up lets each one out', (
     'feet.high-tops',
     'head.backwards-cap',
     // A catcher's gear, which a game puts on its catcher whether or not anybody has it.
-    'head.catchers-helmet',
+    'head.catchers-mask',
     'top.chest-protector',
     'feet.shin-guards',
   ]) {

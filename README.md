@@ -216,7 +216,7 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   - `dance` is a happy dance that keeps going: the hips from side to side, an arm right up
     on the side they go to, and a dip on every beat.
   - A catcher's gear is three items like any others, hidden until a grown-up shows them:
-    `head.catchers-helmet`, whose cage goes round with the face as a cap's peak does,
+    `head.catchers-mask`, a cap on backwards under a cage that goes round with the face,
     `top.chest-protector`, which from behind is its straps over the wearer's number, and
     `feet.shin-guards`, which go on over the trousers. A game can put them on a figure
     whether or not the player has them.
