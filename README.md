@@ -118,6 +118,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
   is newer, conduit's or the copy.
   - `load` waits up to five seconds for conduit when the device has a copy, and for conduit's
     answer when it has none, rather than guess that there is no save.
+  - `jamma.loadFor(player)` reads the save of anybody else in the arcade the same way, for
+    a game that puts a brother or a sister on the player's side. It only reads: nothing is
+    ever saved in another player's name.
   - With nobody picked, a save stays on that device, and `load` gives it back there. It is
     never sent.
   - A save conduit refuses, such as one over 64 KB, is kept on the device with the reason.

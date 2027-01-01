@@ -137,6 +137,38 @@ test('a player with no save gets null', async () => {
   expect(await saves.load()).toBeNull();
 });
 
+test('a game reads what it kept for somebody else, and whoever is playing keeps their own', async () => {
+  elsewhere(bo.id, '2026-12-19T09:00:00Z', { build: { speed: 5 } });
+  await playing.pick(ada.id);
+  saves.save({ build: { power: 4 } });
+
+  expect(await saves.loadFor(bo)).toEqual({ build: { speed: 5 } });
+  expect(await saves.load()).toEqual({ build: { power: 4 } });
+  // Whoever is playing can be asked after by name too.
+  expect(await saves.loadFor(ada)).toEqual({ build: { power: 4 } });
+  // It is kept here, so it is there with no connection.
+  expect(await store.knownSave('test-game', bo.id)).toEqual({
+    savedAt: '2026-12-19T09:00:00Z',
+    data: { build: { speed: 5 } },
+  });
+  conduit = noConnection;
+  expect(await saves.loadFor(bo)).toEqual({ build: { speed: 5 } });
+  // Nothing was sent in Bo's name: it is only read.
+  expect(
+    requests.filter((request) => request.method === 'PUT' && request.path.includes(bo.id)),
+  ).toEqual([]);
+});
+
+test('somebody with no save, and somebody who isn’t anybody, have nothing kept', async () => {
+  await playing.pick(ada.id);
+
+  expect(await saves.loadFor(bo)).toBeNull();
+  for (const nobody of [undefined, null, {}, { id: 7 }, { id: '../games' }, 'plr_bo']) {
+    expect(await saves.loadFor(nobody)).toBeNull();
+  }
+  expect(requests.some((request) => request.path.includes('..'))).toBe(false);
+});
+
 test('a save made on another computer is loaded here, and a copy is kept', async () => {
   elsewhere(ada.id, '2026-12-19T09:00:00Z', { chapter: 'tomb' });
   await playing.pick(ada.id);

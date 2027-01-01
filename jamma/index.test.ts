@@ -20,6 +20,7 @@ test('jamma has the calls the contract gives a game so far', () => {
     'figure',
     'gloves',
     'load',
+    'loadFor',
     'math',
     'moods',
     'moves',
