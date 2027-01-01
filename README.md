@@ -33,6 +33,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     grown-ups" asks for a grown-up's PIN, and then the slider goes on past Tall until the
     page is left. A player who is taller than Tall has a slider that won't move until a
     PIN again, so no kid shrinks a parent or outgrows one. How wide has no lock.
+  - Under the sliders is the number the player likes on a shirt, from 0 to 99, with a
+    jersey beside it that shows it. A game that gives its players numbered shirts puts
+    theirs on it. "No number" takes it away again.
   - "Surprise me" is a new outfit out of what the player can wear, on the same body.
   - Every change shows at once and is saved a moment later, as the whole avatar. There is
     no Save button, so the page says "Saved! Your avatar is safe." each time. If a change
@@ -174,7 +177,8 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     hand takes hold of it too, 13 below the first. The player's own sword or wand stays
     upright whatever the arm does.
   - `figure.wear(outfit)` takes what an avatar does, a slot to an item and a color, and puts
-    it on over the player's own, for this figure only. `null` takes it off again.
+    it on over the player's own, for this figure only. `null` takes it off again. A top can
+    come with a `number`, which a jersey shows in place of the player's own.
   - The head follows the body a moment late and long hair swings, on top of whatever the
     move says, and the eyes blink. None of that happens on a device set to reduce motion,
     where a move is the one pose that tells what it is, held for as long as the move lasts.

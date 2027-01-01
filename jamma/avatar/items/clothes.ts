@@ -184,13 +184,18 @@ export const top: Record<string, Art> = {
       collar('{tint}'),
     parts: longSleeves('{tint}', 26, '{shade}'),
   },
+  // A jersey has its wearer's number on it: on the chest, and bigger on the back.
   'top.jersey': {
     color: '#d62828',
     front:
       tee +
       '<rect x="84" y="214" width="72" height="8" fill="{shade}"/>' +
-      line('M111 178 H131 L119 208', '#f2f4fb', 7) +
+      '<g transform="translate(121 193)">{number}</g>' +
       neckline('#f2f4fb'),
+    rear:
+      tee +
+      '<rect x="84" y="214" width="72" height="8" fill="{shade}"/>' +
+      '<g transform="translate(120 189) scale(1.3)">{number}</g>',
     parts: shortSleeves('{tint}'),
   },
   'top.zip-jacket': {

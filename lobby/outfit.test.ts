@@ -7,6 +7,8 @@ import {
   colorsFor,
   comesOff,
   HEIGHTS,
+  numbered,
+  numberOn,
   RACKS,
   sized,
   sizeOf,
@@ -214,4 +216,35 @@ test('children’s heights end at Tall, and a grown-up’s goes on from there', 
   expect(HEIGHTS.grownUp).toBeGreaterThan(HEIGHTS.tallest);
   expect(WIDTHS.thinnest).toBeLessThan(100);
   expect(WIDTHS.widest).toBeGreaterThan(100);
+});
+
+test('a player picks the number they like on a shirt, from 0 to 99, or has none', () => {
+  expect(numberOn({})).toBeUndefined();
+  const twelve = numbered({ body: { item: 'body.round', color: '#c98a5e', tall: 90 } }, 12);
+  expect(twelve.body).toEqual({ item: 'body.round', color: '#c98a5e', tall: 90, number: 12 });
+  expect(numberOn(twelve)).toBe(12);
+  expect(numberOn(numbered(twelve, 0))).toBe(0);
+  // With none, the rest of the body is as it was.
+  expect(numbered(twelve, undefined).body).toEqual({
+    item: 'body.round',
+    color: '#c98a5e',
+    tall: 90,
+  });
+  // A number that can't be on a shirt is no number.
+  expect(numberOn(numbered(twelve, 140))).toBeUndefined();
+  expect(numberOn(numbered(twelve, -3))).toBeUndefined();
+  // A player who hasn't dressed yet gets a body to put it on.
+  expect(numbered({}, 7).body).toEqual({ item: 'body.round', number: 7 });
+});
+
+test('a number stays with a body whose size or skin changes', () => {
+  const twelve: Avatar = { body: { item: 'body.round', color: '#c98a5e', number: 12 } };
+  expect(numberOn(sized(twelve, { tall: 90 }))).toBe(12);
+  expect(sized(twelve, { wide: 120 }).body).toEqual({
+    item: 'body.round',
+    color: '#c98a5e',
+    wide: 120,
+    number: 12,
+  });
+  expect(numberOn(tint(twelve, 'body', '#8d5a3b'))).toBe(12);
 });
