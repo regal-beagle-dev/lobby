@@ -60,7 +60,26 @@ export async function load(): Promise<unknown> {
 
   // A save still being written down is the newest there is.
   await saving;
-  const player = (await nowPlaying())?.player.id;
+  return newestFor(game, (await nowPlaying())?.player.id);
+}
+
+/**
+ * What this game last saved for somebody else, or null: any player of the arcade. It is
+ * only read. A save is always made for whoever is playing.
+ */
+export async function loadFor(player: unknown): Promise<unknown> {
+  const game = gameHere();
+  const id = (player as { id?: unknown } | null)?.id;
+  if (!game || typeof id !== 'string' || !/^\w+$/.test(id)) return null;
+
+  // Whoever is playing may be the one asked after, with a save still being written down.
+  await saving;
+  return newestFor(game, id);
+}
+
+// The newer of conduit's save for a player and the device's copy of it. With nobody, it is
+// the one this device keeps for a game nobody was picked for.
+async function newestFor(game: string, player: string | undefined): Promise<unknown> {
   const copy = await knownSave(game, player);
   if (!player) return copy?.data ?? null;
 

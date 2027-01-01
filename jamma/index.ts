@@ -15,7 +15,7 @@ import { type Figure, figure, gloves, moods, moves, stances, things, windups } f
 import { mathHere, usualMath } from './math';
 import { onIdle, pick, player, players, stop } from './playing';
 import { noRun, type Run, startRun } from './runs';
-import { load, save } from './saves';
+import { load, loadFor, save } from './saves';
 import { settingsHere } from './settings';
 import { start } from './start';
 
@@ -62,6 +62,8 @@ export const jamma = {
   onIdle: (back: () => void): void => quietly(() => onIdle(back)),
   /** What this game last saved for whoever is playing, or null. */
   load: () => load().catch(() => null),
+  /** What this game last saved for another player of the arcade, or null. Only to read. */
+  loadFor: (player: unknown) => loadFor(player).catch(() => null),
   /** Keeps a new version of the save for whoever is playing, in this game. */
   save: (data: unknown): void => quietly(() => save(data)),
   /** Every setting this game declares, as a grown-up set them. Ask when a round starts. */
