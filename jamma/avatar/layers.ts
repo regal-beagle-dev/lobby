@@ -14,13 +14,15 @@ export type Layered = Group | 'fist' | 'gloveL' | 'gloveR';
  * in front of the chest.
  *
  * A hand that is `tucked` is in the glove: the glove is then in front of both arms, and of
- * the hand and whatever small thing is in it, as a pitcher's is before they throw.
+ * the hand and whatever small thing is in it, as a pitcher's is before they throw. A thigh
+ * that is `skirted` is under a skirt, and stays under it when the knee comes up in front
+ * of the body: the shin is what shows.
  */
 export const order = (
   group: Layered,
   pose: Pose,
   away: boolean,
-  { tucked = false } = {},
+  { tucked = false, skirted = false } = {},
 ): number => {
   // Which side is nearer whoever is looking: the left of the picture, the right, or neither.
   const facing = pose.yaw > 0.2 ? 1 : pose.yaw < -0.2 ? -1 : 0;
@@ -32,7 +34,7 @@ export const order = (
   };
   // A leg in front of the body is hidden by it when the body is seen from behind.
   const leg = (side: 'L' | 'R', said: number, usual: number) =>
-    said > 0.5 && !away ? 5.5 : near === '' ? usual : near === side ? 2 : 1;
+    said > 0.5 && !away && !skirted ? 5.5 : near === '' ? usual : near === side ? 2 : 1;
   // Whichever arm is nearer the front.
   const inFront = Math.max(arm('L', pose.armLOver, 3), arm('R', pose.armROver, 4));
   switch (group) {

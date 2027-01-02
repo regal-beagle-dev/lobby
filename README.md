@@ -279,6 +279,9 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     glove right out and the other foot left behind, then up with the ball at the chest. It
     takes `how.to` too. To the glove's own side the glove goes straight out, and to the
     other the body turns to face the throw, because an arm can't get across a chest.
+  - A knee that comes up in front of the body doesn't come up through a skirt. The thigh
+    stays under it, where it was, and the shin is what shows in front: a pitcher's wind-up
+    in a skirt had the whole leg drawn over it.
   - A skirt goes with the legs. One drawn stiff on the hips was left behind in a slide or
     a high kick, with the legs sticking out of it. A skirt, and the skirt of a dress or a
     robe, is now leant from the waistband so its middle is over the middle of the knees,

@@ -45,3 +45,17 @@ test('a hand that is out of the glove is in front of it again, with what it hold
   const over = posed({ heldBack: 1 });
   expect(order('held', over, false)).toBeLessThan(order('head', over, false));
 });
+
+test('a knee that comes up is in front of the body, but a thigh under a skirt stays under it', () => {
+  const up = posed({ legLOver: 1 });
+  expect(order('legL', up, false)).toBeGreaterThan(order('trunk', up, false));
+  expect(order('legL', up, false, { skirted: true })).toBeLessThan(order('trunk', up, false));
+  // It is where it is at rest, so the skirt hangs over it as it did.
+  expect(order('legL', up, false, { skirted: true })).toBe(order('legL', REST, false));
+  expect(order('legR', posed({ legROver: 1 }), false, { skirted: true })).toBe(
+    order('legR', REST, false),
+  );
+  // A leg that isn't lifted is the same either way, and so is one seen from behind.
+  expect(order('legR', up, false, { skirted: true })).toBe(order('legR', up, false));
+  expect(order('legL', up, true, { skirted: true })).toBe(order('legL', up, true));
+});

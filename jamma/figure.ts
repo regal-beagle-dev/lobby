@@ -434,7 +434,12 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
       !long &&
       Math.hypot(hands.throws.x - hands.catches.x, hands.throws.y - hands.catches.y) <=
         IN_THE_GLOVE;
-    const ranks = nodes.map((node) => order(node.group, layered, facing === 'away', { tucked }));
+    const ranks = nodes.map((node) =>
+      order(node.group, layered, facing === 'away', {
+        tucked,
+        skirted: skirts.length > 0 && (node.on === 'legL.upper' || node.on === 'legR.upper'),
+      }),
+    );
     const key = ranks.join();
     if (key !== ordered) {
       ordered = key;
