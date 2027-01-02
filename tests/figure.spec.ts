@@ -437,6 +437,54 @@ test('a figure has a bat and a ball of its own, by name, and a glove for its oth
   expect(await glove()).toBeNull();
 });
 
+test('a ball in the hand is inside the glove when the hands come together', async ({ page }) => {
+  await stand(page);
+  await page.evaluate(() => {
+    window.figure.glove(true);
+    window.figure.hold('ball');
+  });
+  // Where the glove, the ball and the hand round it come among what is drawn, which is
+  // from the back of the picture to the front.
+  const drawn = async () => {
+    await nextFrame(page);
+    return page.evaluate(() => {
+      const all = [...document.querySelectorAll('svg.jamma-figure > g')];
+      const at = (has: string) => all.map((g) => g.innerHTML.includes(has)).lastIndexOf(true);
+      return {
+        glove: at('M-17 -8 Q-27 10'),
+        ball: at('r="8.5"'),
+        bat: at('#d9a05b'),
+        hand: at('<circle r="13"'),
+      };
+    });
+  };
+  // Standing, with the hands apart, the ball and the hand are in front of everything.
+  let order = await drawn();
+  expect(order.ball).toBeGreaterThan(order.glove);
+  expect(order.hand).toBeGreaterThan(order.ball);
+
+  // Wound up, the hands are together at the chest: the glove is in front of the hand, and
+  // the hand of the ball, as a pitcher hides it.
+  await page.evaluate(() => window.figure.pose('wind-up', { over: 0 }));
+  order = await drawn();
+  expect(order.glove).toBeGreaterThan(order.hand);
+  expect(order.hand).toBeGreaterThan(order.ball);
+
+  // Out of the glove again, it shows.
+  await page.evaluate(() => window.figure.pose('idle', { over: 0 }));
+  order = await drawn();
+  expect(order.ball).toBeGreaterThan(order.glove);
+
+  // A bat is too long to go in a glove, wherever the hands are.
+  await page.evaluate(() => {
+    window.figure.hold('bat');
+    window.figure.pose('wind-up', { over: 0 });
+  });
+  order = await drawn();
+  expect(order.bat).toBeGreaterThan(order.glove);
+  expect(order.hand).toBeGreaterThan(order.glove);
+});
+
 test('a game is told when the ball leaves the hand, and where the hand is then', async ({
   page,
 }) => {

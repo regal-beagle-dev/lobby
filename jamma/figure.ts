@@ -16,6 +16,7 @@ import {
   TAIL,
   tailSide,
 } from './avatar/draw';
+import { type Layered, order } from './avatar/layers';
 import { type How, Motion } from './avatar/motion';
 import { MOODS, MOVES, type Mood, STANCES, WINDUPS } from './avatar/moves';
 import {
@@ -77,55 +78,12 @@ const STYLE = `
 }
 `;
 
-// From the back of the picture to the front. An arm moves in front of the trunk, or of the
-// head too, and a held thing behind the head, when the pose says so. A body turned to the
-// side has a near arm and leg, in front, and a far arm and leg, behind. Seen from behind,
-// the arms stay behind the trunk, which hides what the hands do in front of the chest.
-const order = (group: Group | 'fist' | 'gloveL' | 'gloveR', pose: Pose, away: boolean): number => {
-  // Which side is nearer whoever is looking: the left of the picture, the right, or neither.
-  const facing = pose.yaw > 0.2 ? 1 : pose.yaw < -0.2 ? -1 : 0;
-  const near = facing === 0 ? '' : facing > 0 !== away ? 'L' : 'R';
-  const arm = (side: 'L' | 'R', said: number, behind: number) => {
-    const turned = near === side ? 6.5 : behind;
-    if (away) return turned;
-    return Math.max(turned, said > 1.5 ? behind + 7.5 : said > 0.5 ? behind + 3 : behind);
-  };
-  // A leg in front of the body is hidden by it when the body is seen from behind.
-  const leg = (side: 'L' | 'R', said: number, usual: number) =>
-    said > 0.5 && !away ? 5.5 : near === '' ? usual : near === side ? 2 : 1;
-  switch (group) {
-    case 'back':
-      return 0;
-    case 'legL':
-      return leg('L', pose.legLOver, 1);
-    case 'legR':
-      return leg('R', pose.legROver, 2);
-    case 'armL':
-      return arm('L', pose.armLOver, 3);
-    case 'armR':
-      return arm('R', pose.armROver, 4);
-    // A glove is on its arm, just in front of it.
-    case 'gloveL':
-      return arm('L', pose.armLOver, 3) + 0.45;
-    case 'gloveR':
-      return arm('R', pose.armROver, 4) + 0.45;
-    case 'trunk':
-      return 5;
-    case 'held':
-      return pose.heldBack > 0.5 ? 8 : 12;
-    case 'fist':
-      return pose.heldBack > 0.5 ? 9 : 13;
-    case 'head':
-      return 10;
-  }
-};
-
 type Node = {
   /** What is on the page, in its place from back to front. */
   element: Element;
   /** What is moved: the same, unless the element is a window that the art moves behind. */
   mover: Element;
-  group: Group | 'fist' | 'gloveL' | 'gloveR';
+  group: Layered;
   /** Where it gets its place from: a part of the body, or the hand that holds things. */
   on: Part | 'held' | 'thing' | 'hand' | 'other-hand' | 'glove';
   set: string;
@@ -193,6 +151,10 @@ const chain3 = (a: Matrix, b: Matrix, c: Matrix): Matrix => after(a, after(b, c)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// How near the glove the hand that throws is before it is in it, on the figure's canvas.
+// Together, at a pitcher's chest, they are 6 apart, and after a catch 13.
+const IN_THE_GLOVE = 24;
 
 // Everywhere but the trunk, on the canvas of the character at rest: where something held in
 // front of the chest still shows from behind.
@@ -462,7 +424,22 @@ export function figure(who: { avatar?: unknown } | null | undefined): Figure {
         else node.element.setAttribute('clip-path', `url(#${hidden})`);
       }
     }
-    const ranks = nodes.map((node) => order(node.group, layered, facing === 'away'));
+    // With a glove on, a hand that comes to it is in it, with anything small it is holding.
+    const hands = {
+      throws: pointOf(stood, `hand-${motion.lead}`),
+      catches: pointOf(stood, `hand-${motion.lead === 'left' ? 'right' : 'left'}`),
+    };
+    const tucked =
+      gloved !== undefined &&
+      !long &&
+      Math.hypot(hands.throws.x - hands.catches.x, hands.throws.y - hands.catches.y) <=
+        IN_THE_GLOVE;
+    const ranks = nodes.map((node) =>
+      order(node.group, layered, facing === 'away', {
+        tucked,
+        skirted: skirts.length > 0 && (node.on === 'legL.upper' || node.on === 'legR.upper'),
+      }),
+    );
     const key = ranks.join();
     if (key !== ordered) {
       ordered = key;
