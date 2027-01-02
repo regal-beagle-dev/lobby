@@ -265,6 +265,11 @@ order, is in [Lobby and jamma: architecture](https://claude.ai/artifact/Nt5H7wWz
     `jamma/avatar/things.ts`, so every game's bat is the same bat. `figure.glove(true)` puts
     a glove on the hand that doesn't throw, in leather or a color. Catching is with the
     glove hand: `catch` for a throw, `catch-high` for a fly ball, `scoop` for a grounder.
+  - A ball in the hand goes into the glove when the hands come together. The glove is then
+    drawn in front of both arms, and of the hand and the ball, which are in it: a pitcher
+    hides the ball until it is thrown. The hand is in the glove when the two are within 24
+    of each other on the canvas, and out of it, and in front again, when they part. What
+    is in front of what is `order` in `jamma/avatar/layers.ts`.
   - A glove has one of three webs, `jamma.gloves`: the plain closed `web`, an `h-web` and a
     `cross`, set with `figure.glove({ web, color })`. It is drawn with the arm coming down
     into it, so its fingers are on past the hand.
